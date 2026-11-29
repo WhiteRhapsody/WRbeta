@@ -390,7 +390,11 @@
       var strong = function (g) { return g.reads.length >= 2 || g.reads.some(function (r) { return r.kind !== 'col'; }); }, mx = 0;
       ks.forEach(function (k) { if (strong(groups[k])) mx = Math.max(mx, groups[k].n); });
       // Carbon 審查建議只清「跟別格重複」的；但 rv1127 的假格子（正式 #11–#16）不是重複、是讀歪的 col → 這版不採用，列在已知問題
-      if (mx > 0) ks.forEach(function (k) { if (!strong(groups[k]) && groups[k].n > mx) groups[k].reads = []; }); // 整段都只有 col 讀法 → 不清
+      // v3.2.2：照片最底那幾發常常只有 col 讀得到 → 另一套辨識（Paddle 整行讀，opt.ppRows）同一段、同一發號讀到一模一樣的分數＋X＋Y＝真的發，不清（記在 opt.ppKept，之後黃燈請核對）
+      var ppHit = function (g) { var L = opt.ppRows; if (!L || !L.length) return false;
+        return g.reads.some(function (r) { var p = r.p || {}, d = p.dec != null ? p.dec : p.iv, fin = function (u) { return typeof u === 'number' && isFinite(u); }; if (!fin(d) || !fin(p.x) || !fin(p.y) || (d === 0 && p.x === 0 && p.y === 0)) return false; // 只認真的數字、全 0 那種空白列不算（Gemini 審查）
+          return L.some(function (z) { return z.sec === g.sec && z.n === g.n && fin(z.d) && fin(z.x) && fin(z.y) && Math.round(z.d * 10) === Math.round(d * 10) && Math.abs(z.x - p.x) < 0.005 && Math.abs(z.y - p.y) < 0.005; }); }); };
+      if (mx > 0) ks.forEach(function (k) { var g = groups[k]; if (!strong(g) && g.n > mx) { if (ppHit(g)) { if (opt.ppKept) opt.ppKept.push(g.sec + g.n); return; } g.reads = []; } }); // 整段都只有 col 讀法 → 不清
     });
     Object.keys(groups).forEach(function (k) { if (!groups[k].reads.length) delete groups[k]; });
   }
@@ -496,7 +500,7 @@
     // v3.2.0【White 2026-11-28 00:44】試射／正式只看每行的 P 和 Qualification／Match 標題（不看時間範圍、不看預設發數）：讀得到 P 的單子用 byP；
     //   時間只拿來對齊（同一個時間字串＝同一發、被抄到別格的讀法搬回去）。整張都沒讀到 P 才用舊的時間範圍。
     var anyP = Object.keys(groups).some(function (k) { return groups[k].reads.some(function (r) { return r.p && r.p.P; }); });
-    if (opt.splitByTime !== false) splitByTime(groups, P, Object.keys(subs).length > 0 || totals.length > 0 || Object.keys(groups).filter(function (k) { return groups[k].sec === 'M'; }).length >= 10, practice || multiBlk, { byP: anyP && opt.byP !== false });
+    if (opt.splitByTime !== false) splitByTime(groups, P, Object.keys(subs).length > 0 || totals.length > 0 || Object.keys(groups).filter(function (k) { return groups[k].sec === 'M'; }).length >= 10, practice || multiBlk, { byP: anyP && opt.byP !== false, ppRows: opt.ppRows || null, ppKept: opt.ppKept || null });
 
     // 槍種、發數、日期投票與格式推斷
     var gv = voteWeighted(hdr.filter(function (h) { return h.kind === 'event'; }).map(function (h) { return { v: h.gun, w: 1 }; }));

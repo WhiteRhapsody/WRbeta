@@ -781,6 +781,8 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
     var viaXHR = function () { return new Promise(function (ok, no) { try { var x = new XMLHttpRequest(); x.open('GET', file, true); x.onload = function () { if ((x.status === 200 || x.status === 0) && x.responseText) ok(x.responseText); else no(0); }; x.onerror = function () { no(0); }; x.send(); } catch (e) { no(e); } }); };
     var viaCache = function () { return root.caches && caches.match ? caches.match(file, { ignoreSearch: true }).then(function (r) { if (!r) throw 0; return r.text(); }) : Promise.reject(0); };
     var viaFetch = function () { if (typeof fetch !== 'function') return Promise.reject(0); return fetch(file, /^https?:$/.test(location.protocol) ? { cache: 'no-cache' } : {}).then(function (r) { if (!r.ok) throw 0; return r.text(); }); };
+    var emb = root.WR_DOCS && root.WR_DOCS[file]; if (emb) return Promise.resolve(emb); // v3.2.2：單檔版內嵌的隱私權政策（build.py）
+    if (location.protocol === 'file:') return viaXHR().catch(viaCache); // v3.2.2：file: 下 fetch 一定被 CORS 擋、會在主控台留一行錯誤 → 直接走 XHR
     return viaFetch().catch(viaCache).catch(viaXHR);
   }
   function openPrivacy() {

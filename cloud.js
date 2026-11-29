@@ -97,7 +97,16 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
     if (!Number.isInteger(cur) || cur < 0 || !Number.isInteger(n) || n < 1 || n > SERIAL_CAP || cur + n > SERIAL_MAX) return null;
     return { start: cur + 1, next: cur + n };
   }
-  var pure = { SERIAL_CAP: SERIAL_CAP, SERIAL_MAX: SERIAL_MAX, serialPlan: serialPlan, SDK: SDK, MAX_DATA: MAX_DATA, ts: ts, toDoc: toDoc, fromDoc: fromDoc, mergeSessions: mergeSessions, isRelayEmail: isRelayEmail, validId: validId,
+  // v3.2.2：同一個帳號 1 小時內發超過 SN_WARN 個序號 → 前端提示＋記一筆異常（不擋發號）。log＝[[時間 ms, 張數], …]；回傳修剪過的 log、1 小時內合計、是否超過
+  var SN_WARN = 100, SN_WIN = 3600000, LS_SN = 'wr_sn_log_v1';
+  function serialTrack(log, now, n) {
+    var a = (Array.isArray(log) ? log : []).filter(function (e) { return Array.isArray(e) && typeof e[0] === 'number' && typeof e[1] === 'number' && e[0] > now - SN_WIN && e[0] <= now + 60000; });
+    if (n > 0) a.push([now, n]);
+    var sum = a.reduce(function (t, e) { return t + e[1]; }, 0);
+    return { log: a.slice(-400), sum: sum, over: sum > SN_WARN };
+  }
+  function serialShouldWarn(warnedAt, now) { return !warnedAt || now - warnedAt >= SN_WIN; } // 同一個 1 小時內只提示／記錄一次
+  var pure = { SERIAL_CAP: SERIAL_CAP, SERIAL_MAX: SERIAL_MAX, serialPlan: serialPlan, SN_WARN: SN_WARN, SN_WIN: SN_WIN, serialTrack: serialTrack, serialShouldWarn: serialShouldWarn, SDK: SDK, MAX_DATA: MAX_DATA, ts: ts, toDoc: toDoc, fromDoc: fromDoc, mergeSessions: mergeSessions, isRelayEmail: isRelayEmail, validId: validId,
     countPending: countPending, profileDoc: profileDoc, validProfile: validProfile, validRecordDoc: validRecordDoc, webOK: webOK };
   if (typeof module !== 'undefined' && module.exports) { module.exports = pure; return; }
 
@@ -273,9 +282,37 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
           throw e;
         });
       };
-      return run(3);
-    }
+      return run(3).then(function (start) { try { track(n); } catch (e) {} return start; });
+    },
+    _note: function (uid, n, now) { return note(uid, n, now || Date.now()); } // 測試用：只動這台裝置的計數＋提示，不寫雲端
   };
+  /* v3.2.2 發號異常：只在這台裝置、照帳號（uid 的 SHA-256，不存 uid 本身）記最近 1 小時發了幾個號；
+   * 超過 SN_WARN → 提示（不擋）＋寫一筆 serialAnomalies/{uh}_{小時}（規則：只能本人新增、任何人都不能讀／改／刪，站長在 Firebase 主控台看）。 */
+  function sha256hex(t) {
+    var c = root.crypto && root.crypto.subtle; if (!c || typeof TextEncoder === 'undefined') return Promise.reject(new Error('crypto'));
+    return c.digest('SHA-256', new TextEncoder().encode(t)).then(function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return (x < 16 ? '0' : '') + x.toString(16); }).join(''); });
+  }
+  // 記一次發號（這台裝置、這個帳號）；超過就提示。回傳 { uh, sum, warn }（e2e 測試也用 serial._note）
+  function note(uid, n, now) {
+    return sha256hex(String(uid)).then(function (uh) {
+      var all = ls(LS_SN) || {}, me = all[uh] || {}, r = serialTrack(me.log, now, n);
+      me.log = r.log; all[uh] = me;
+      var warn = r.over && serialShouldWarn(me.warned, now); if (warn) me.warned = now;
+      Object.keys(all).forEach(function (k) { if (k !== uh && !(all[k] && all[k].log && all[k].log.some(function (e) { return e[0] > now - SN_WIN; }))) delete all[k]; }); // 別的帳號 1 小時沒發號就清掉
+      ls(LS_SN, all);
+      if (warn) { try { var A = root.WRApp; if (A && A.toast) A.toast(wrT('cloud.sn_warn', [r.sum]), 6000); } catch (e) {} try { console.warn('[WRbeta] serial anomaly', r.sum); } catch (e) {} }
+      return { uh: uh, sum: r.sum, warn: warn };
+    });
+  }
+  function track(n) {
+    if (!user || !user.uid) return;
+    var u = user, now = Date.now();
+    note(u.uid, n, now).then(function (r) {
+      if (!r.warn || !M || !db || user !== u) return;
+      var h = Math.floor(now / SN_WIN);
+      return M.F.setDoc(M.F.doc(db, 'serialAnomalies', r.uh + '_' + h), { uh: r.uh, h: h, n: Math.min(r.sum, 100000), win: 60, at: M.F.serverTimestamp(), app: String(root.WRApp && root.WRApp.APP_VERSION || '').slice(0, 20) }); // 同一小時已經記過（規則不給覆寫）就算了
+    }).catch(function () {});
+  }
   root.WRCloud = { enabled: !!cfg, state: state, init: init, signIn: signIn, signOut: signOut, syncNow: syncNow, markDirty: markDirty, remove: remove,
     pending: pending, serial: serial, deleteAccount: deleteAccount, on: on, fb: fb, get lastPush() { var m = meta(); return m.lastPush || null; }, _pure: pure };
 })(typeof window !== 'undefined' ? window : this);

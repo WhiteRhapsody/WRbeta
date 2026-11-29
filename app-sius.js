@@ -347,10 +347,11 @@
     var O = OWN(); if (!O || st.recId) return '';
     O.preload();
     var m = st.model, h = '<div class="sius-own" id="siusOwn" role="group" aria-label="' + esc(wrT('sius.own_title')) + '"><div class="sius-own-h"><b>' + esc(wrT('sius.own_title')) + '</b><small>' + esc(wrT('sius.own_only')) + '</small></div><div class="sius-own-b">';
-    if (m) h += '<button type="button" class="wr-pill" id="siusOwnRaw">' + esc(wrT('sius.own_raw')) + '</button><button type="button" class="wr-pill" id="siusOwnAs">' + esc(wrT('sius.own_as')) + '</button>';
-    if (m) h += '<button type="button" class="wr-pill" id="siusOwnKeep"' + (st.keeping ? ' disabled' : '') + '>' + esc(wrT(st.scanId ? 'sius.own_keep_upd' : 'sius.own_keep')) + '</button>'; // v3.1.2 原樣存檔
-    if (m) h += '<button type="button" class="wr-pill" id="siusOwnRv"' + (st.rvBusy ? ' disabled' : '') + '>' + esc(wrT('sius.own_rv', [st.files.length])) + '</button>'; // v3.1.2 上傳檢視資料
-    if (st.files.length) h += '<button type="button" class="wr-pill" id="siusOwnUp">' + esc(wrT('sius.own_up', [st.files.length])) + '</button>';
+    var bz = st.busy ? ' disabled' : ''; // v3.2.2：分析中（第二輪補拍也是）站長按鈕全部停用，避免存到／傳到分析到一半的資料
+    if (m) h += '<button type="button" class="wr-pill" id="siusOwnRaw"' + bz + '>' + esc(wrT('sius.own_raw')) + '</button><button type="button" class="wr-pill" id="siusOwnAs"' + bz + '>' + esc(wrT('sius.own_as')) + '</button>';
+    if (m) h += '<button type="button" class="wr-pill" id="siusOwnKeep"' + (st.keeping || st.busy ? ' disabled' : '') + '>' + esc(wrT(st.scanId ? 'sius.own_keep_upd' : 'sius.own_keep')) + '</button>'; // v3.1.2 原樣存檔
+    if (m) h += '<button type="button" class="wr-pill" id="siusOwnRv"' + (st.rvBusy || st.busy ? ' disabled' : '') + '>' + esc(wrT('sius.own_rv', [st.files.length])) + '</button>'; // v3.1.2 上傳檢視資料
+    if (st.files.length) h += '<button type="button" class="wr-pill" id="siusOwnUp"' + (st.upBusy || st.busy ? ' disabled' : '') + '>' + esc(wrT('sius.own_up', [st.files.length])) + '</button>';
     if (!st.busy) h += '<button type="button" class="wr-pill" id="siusOwnList">' + esc(wrT('sius.own_list')) + '</button>';
     return h + '</div><small class="sius-own-st" id="siusOwnSt" aria-live="polite">' + esc(ownSt()) + '</small></div>';
   }
@@ -363,9 +364,10 @@
     return { m: m0, ck: CHK(m0) };
   }
   function ownSave(kind) {
-    var O = OWN(); if (!O || !st.model) return;
+    var O = OWN(); if (!O || !st.model || st.busy) return;
     var def = (kind === 'raw' ? 'xx' : 'oo') + O.stamp();
     O.askName(wrT(kind === 'raw' ? 'sius.own_raw_q' : 'sius.own_as_q'), def, function (nm) {
+      if (!st || st.busy || !st.model) return; // v3.2.2：問檔名期間開始分析 → 不存（Gemini 審查）
       var name = O.safeName(nm, def), r = kind === 'raw' ? rawModel() : { m: st.model, ck: st.ck };
       var txt = O.serialize(r.m, r.ck, kind === 'raw' ? 'raw' : 'edited', { app: App.APP_LABEL || '', photos: st.files.length });
       O.download(name, txt); toast(wrT('sius.own_saved', [name]), 3200);
@@ -375,7 +377,7 @@
   function strHash(t) { var h = 5381; t = String(t || ''); for (var i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return h.toString(36) + ':' + t.length; }
   function filesFp(fs) { return fs.map(function (f) { return [f.name || '', f.size || 0, f.lastModified || 0].join('/'); }).join('|'); }
   function ownUpload() {
-    var O = OWN(); if (!O || !st.files.length) return;
+    var O = OWN(); if (!O || !st.files.length || st.busy) return;
     if (!O.hasClient()) { toast(wrT('sius.own_drive_pending'), 4200); return; }
     if (st.upBusy) return;
     var files = st.files.slice(), b = $('siusOwnUp'); if (b) b.disabled = true;
@@ -670,7 +672,7 @@
   function num(v) { v = String(v).replace(/,/g, '.').replace(/[−–—]/g, '-').replace(/\s+/g, '').trim(); return v === '' || isNaN(+v) ? null : +v; }
   // 時間輸入：「1234.56」「12:34.56」「12.34.56」都接受 → mm:ss.ss；看不懂就照原樣（會標黃）
   function normT(v) { v = String(v).trim(); var m = v.replace(/[^\d]/g, ''); if (/^\d{6}$/.test(m)) return m.slice(0, 2) + ':' + m.slice(2, 4) + '.' + m.slice(4); if (/^\d{5}$/.test(m)) return '0' + m.slice(0, 1) + ':' + m.slice(1, 3) + '.' + m.slice(3); return v; }
-  var WHY3 = { tgMis: 'sius.why3_tgmis', dupT: 'sius.why3_dupt', sReads: 'sius.why3_sreads', fieldW: 'sius.why3_fieldw', sub: 'sius.why3_sub', xyAlt: 'sius.why3_xyalt', inner: 'sius.why3_inner', 'sign:x': 'sius.why3_sign', 'sign:y': 'sius.why3_sign', fb: 'sius.why3_fb', arrow: 'sius.why3_arrow', arrowFix: 'sius.why3_arrowfix', demo: 'sius.why3_demo', miss: 'sius.why3_miss', practiceGap: 'sius.why3_pgap', tFix: 'sius.why3_tfix', xyFix: 'sius.why3_xyfix', decSub: 'sius.why3_decsub', decCalc: 'sius.why3_deccalc', noxy: 'sius.why_noxy', subBad: 'sius.why3_subbad', dupRow: 'sius.why3_duprow', decXY: 'sius.why3_decxy', ppConf: 'sius.why3_ppconf', scoreWins: 'sius.why3_scorewins', notime: 'sius.why3_notime', soft: 'sius.why3_soft' };
+  var WHY3 = { tgMis: 'sius.why3_tgmis', dupT: 'sius.why3_dupt', sReads: 'sius.why3_sreads', fieldW: 'sius.why3_fieldw', sub: 'sius.why3_sub', xyAlt: 'sius.why3_xyalt', inner: 'sius.why3_inner', 'sign:x': 'sius.why3_sign', 'sign:y': 'sius.why3_sign', fb: 'sius.why3_fb', arrow: 'sius.why3_arrow', arrowFix: 'sius.why3_arrowfix', demo: 'sius.why3_demo', miss: 'sius.why3_miss', practiceGap: 'sius.why3_pgap', tFix: 'sius.why3_tfix', xyFix: 'sius.why3_xyfix', decSub: 'sius.why3_decsub', decCalc: 'sius.why3_deccalc', noxy: 'sius.why_noxy', subBad: 'sius.why3_subbad', dupRow: 'sius.why3_duprow', decXY: 'sius.why3_decxy', ppConf: 'sius.why3_ppconf', scoreWins: 'sius.why3_scorewins', tailKeep: 'sius.why3_tailkeep', notime: 'sius.why3_notime', soft: 'sius.why3_soft' };
   function whyArg(w, q) { // v3.0.3：箭頭改值要列出原本讀到的
     if (w === 'arrowFix') { var o = q && q.ocr && q.ocr.arrowFix, f = o && o.from || {}; return [f.x == null ? '–' : f2(f.x), f.y == null ? '–' : f2(f.y), q.x == null ? '–' : f2(q.x), q.y == null ? '–' : f2(q.y)]; }
     if (w === 'xyFix') { var xf = q && q.ocr && q.ocr.xyFix, fr = xf && xf.from || {}; return [fr.x == null ? '–' : f2(fr.x), fr.y == null ? '–' : f2(fr.y), q.x == null ? '–' : f2(q.x), q.y == null ? '–' : f2(q.y)]; }

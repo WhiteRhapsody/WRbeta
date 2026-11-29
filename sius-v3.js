@@ -62,6 +62,7 @@
     // v3.0.3：練習單（全試射）中間沒讀到的列 → 黃燈「沒讀到」，不擋存檔（存檔時空列略過）
     if (model.practice) rows.forEach(function (r) { var q = shots[r.i]; if (r.status === 'bad' && r.missing && q.x == null && q.dec == null) { r.status = 'near'; (r.why = r.why || []).push('practiceGap'); } });
     if (opt.fbCap) rows.forEach(function (r) { if (shots[r.i].fb) down(r, 'fb'); }); // v3.0.2（White 2026-11-27 11:07）：拿掉 v3.0.1 的「備援自己也核對綠」護欄，備援列只要座標跟單上分數對得上就綠
+    rows.forEach(function (r) { var o = shots[r.i].ocr; if (o && o.tailKeep) down(r, 'tailKeep'); }); // v3.2.2：最底只有 col＋Paddle 確認而保留的發 → 黃燈請核對
     // v3.1.0 紅黃燈新規則（White 2026-11-27）：紅燈＝這發沒有分數（整行沒讀到、分數讀不到也算不出來）；有分數的發最多黃燈、不擋存檔
     // v3.2.0：很多發「分數跟座標差 ≥0.2」＝多半是靶種選錯（例：步槍單用手槍靶面算）→ 這些發維持紅燈（tgMis），不放寬成黃燈
     var nMisR = rows.filter(function (r) { var q = shots[r.i]; return r.status === 'bad' && q && q.dec != null && q.x != null && q.y != null && r.diff != null && r.diff >= 0.2; }).length;
@@ -78,7 +79,10 @@
       if (weak && !q.decSub && !q.ed) return; // 只有一次很弱的讀法：分數本身沒把握 → 維持紅燈
       var noxy = q.x == null || q.y == null || !isFinite(q.x) || !isFinite(q.y);
       if (tgMis && !noxy && r.diff != null && r.diff >= 0.2 && !q.ed) { (r.why = r.why || []).push('tgMis'); return; }
-      r.status = 'near'; r.soft = 1; (r.why = r.why || []).push(noxy ? 'noxy' : (r.diff != null && r.diff >= 0.2) ? 'scoreWins' : (r.miss || []).indexOf('t') >= 0 ? 'notime' : 'soft');
+      // v3.2.2：每個符合的原因都記（以前三選一只記第一個）；時間類（notime）照 v3.1.3 只進時間記號、不影響燈號
+      r.status = 'near'; r.soft = 1; r.why = r.why || []; var sw0 = [];
+      if (noxy) sw0.push('noxy'); if (!noxy && r.diff != null && r.diff >= 0.2) sw0.push('scoreWins'); if ((r.miss || []).indexOf('t') >= 0) sw0.push('notime'); if (!sw0.length) sw0.push('soft');
+      sw0.forEach(function (c) { if (r.why.indexOf(c) < 0) r.why.push(c); });
       if (!noxy && r.diff != null && r.diff >= 0.2) r.orange = true;
     });
     // v3.1.2（White 2026-11-27 20:22）最後一道一致性檢查：只因 OCR 把握不足而黃（票數不一、X/Y 備選、正負號備選、箭頭、試射讀次少、soft），
@@ -105,10 +109,10 @@
         if (w.length && !(opt.consist && w.every(function (c) { return CONS_OK.test(c) || c === 'soft'; }))) return;
         if ((r.conflict || []).some(function (c) { return c !== 't' || !tm.length; }) || (r.miss || []).some(function (c) { return c !== 't' || !tm.length; }) || r.innerOk === false || r.tWarn && !tm.length) return;
         if (q.dec == null || !isFinite(q.dec) || q.x == null || q.y == null || !isFinite(q.x) || !isFinite(q.y)) return;
-        if (!r.calc || r.diff !== 0 || q.decCalc || q.decSub || o.xyFix || o.decXY || o.scoreWins || o.demo || o.miss || o.arrowBad) return;
+        if (!r.calc || r.diff !== 0 || q.decCalc || q.decSub || o.xyFix || o.decXY || o.scoreWins || o.demo || o.miss || o.arrowBad || o.tailKeep) return; // v3.2.2 tailKeep 不升綠（Gemini 審查）
         if (ck.series.some(function (sr) { return sr.status !== 'ok' && sr.status !== 'nosub' && sr.rows.indexOf(r.i) >= 0; })) return;
         var A0 = AR(); if (A0 && o.arw && A0.sure(o.arw) && !A0.compat(q.x, q.y, o.arw.dir)) return; // 箭頭有把握卻跟 X/Y 不同方向
-        // down() 只記第一個原因，所以自己重查正負號備選：換號分數不變，要方向箭頭確定且同方向才算對得上
+        // （v3.2.0 起 down() 每個原因都記；這裡照舊自己重查正負號備選，連 o.alt／o.rd 裡的讀法一起看）：換號分數不變，要方向箭頭確定且同方向才算對得上
         var sg = !o.xyPick && ['x', 'y'].some(function (f) { var vals = [].concat(o.alt && o.alt[f] || []); (o.rd || []).forEach(function (d) { if (d[f] != null) vals.push(d[f]); }); return vals.some(function (v) { return flip(v, q[f]); }); });
         if ((sg || w.some(function (c) { return /^sign:/.test(c); })) && !(A0 && o.arw && A0.sure(o.arw) && A0.compat(q.x, q.y, o.arw.dir))) return;
         var cw = w.filter(function (c) { return c !== 'soft'; }); r.status = 'ok'; r.soft = 0; if (cw.length) r.cons = cw; r.why = [];
@@ -280,7 +284,8 @@
     var C = C0(), T = C.TARGETS[model.targetId] || C.TARGETS.ar10, shots = model.shots, pis = !!model.intSheet;
     shots.forEach(function (q) { // decCalc：分數空白、座標完整
       if (q.ed || (q.dec != null && !q.decCalc) || q.x == null || q.y == null || !isFinite(q.x) || !isFinite(q.y)) return;
-      var sc = C.scoreShot(T, q.x, q.y); q.dec = pis || q.decInt ? sc.ring : sc.dec; q.inner = sc.inner; q.decCalc = 1; if (pis) q.decInt = true;
+      var sc = C.scoreShot(T, q.x, q.y); q.dec = pis ? sc.ring : sc.dec; q.inner = sc.inner; q.decCalc = 1; // v3.2.2：算出來的分數只看「整張是不是整數單」（不看讀法留下的 decInt）；整數章蓋 decIntS（stampInt 換槍種時會先拿掉），換成步槍不殘留整數比對
+      if (pis) { if (!q.decInt) { q.decInt = true; q.decIntS = 1; } } else { delete q.decInt; delete q.decIntS; }
     });
     var M = shots.filter(function (q) { return !q.sighter; });
     for (var k = 0; k * 10 < M.length; k++) { // decSub：一組只缺一發分數
@@ -290,7 +295,7 @@
       var v = (Math.round(pr.dec * 10) - sum) / 10, vi = pr.inner != null ? pr.inner - inn : null;
       var okv = pis ? v >= 0 && v <= 10 && Math.abs(v - Math.round(v)) < 1e-9 : v >= 0 && v <= 10.9;
       if (!okv || (vi != null && (vi < 0 || vi > 1)) || (vi === 1 && v < 10)) continue;
-      var q0 = no[0]; q0.dec = v; q0.inner = vi === 1; q0.decSub = 1; if (pis) q0.decInt = true;
+      var q0 = no[0]; q0.dec = v; q0.inner = vi === 1; q0.decSub = 1; if (pis) { if (!q0.decInt) { q0.decInt = true; q0.decIntS = 1; } } else { delete q0.decInt; delete q0.decIntS; } // v3.2.2：同上（decIntS）
       if (q0.ocr) q0.ocr.missing = false;
     }
   }
@@ -524,7 +529,11 @@
   }
   // 讀法 → 模型：M6b 合併；有備援讀法就補紅列
   function build(passes, fbPasses, mopt, ppPasses) {
-    var t0 = now(), m = X().merge(passes, mopt || {}), t1 = now(), nf = 0;
+    var mo = {}, k0; for (k0 in (mopt || {})) mo[k0] = mopt[k0];
+    // v3.2.2：先把 Paddle 讀到的整行（分數＋X＋Y 都有）給對齊那一步參考：照片最底只有 col 讀到的發，Paddle 也讀到一樣的值 → 不當假格子清掉
+    if (ppPasses && ppPasses.length && RULES.pp) { try { mo.ppRows = X().merge(ppPasses, { targetId: mo.targetId }).shots.filter(function (f) { return f.dec != null && f.x != null && f.y != null && f.n != null; }).map(function (f) { return { sec: f.sighter ? 'Q' : 'M', n: f.n, d: f.dec, x: f.x, y: f.y }; }); mo.ppKept = []; } catch (e) { mo.ppRows = null; } }
+    var t0 = now(), m = X().merge(passes, mo), t1 = now(), nf = 0;
+    if (mo.ppKept && mo.ppKept.length) m.shots.forEach(function (q) { if (mo.ppKept.indexOf((q.sighter ? 'Q' : 'M') + q.n) >= 0) (q.ocr = q.ocr || {}).tailKeep = 1; });
     if (fbPasses && fbPasses.length) { var fm = S0().merge(fbPasses, { targetId: m.targetId }); nf = fill(m, fm); }
     var t2 = now(); if (ppPasses && ppPasses.length && RULES.pp) { try { hybrid(m, ppPasses); } catch (e) { m.pp = { err: String(e && e.message || e) }; } } // v3.1.4 混合引擎
     m.v3 = { merge: Math.round(t1 - t0), fill: Math.round(t2 - t1), filled: nf, pp: Math.round(now() - t2) };

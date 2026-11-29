@@ -1726,7 +1726,13 @@
   "tgt.page": "Page {0} / {1}",
   "tgt.gen": "Generated",
   "tgt.tz": "Taipei",
-  "home.v321_1": "SIUS slips: the analysis page has a new \"Export 1:1 target PDF\" — one card per 10 shots (sighters and match separate), printed at true ISSF size; rings, ring numbers, holes, scores and the card number are all vector. Paper colour, black zone, ring line width, the serial, the 6-cell box and the WR mark follow measurements of a real card. Card numbers are issued only after the record has uploaded (offline or not-yet-uploaded records print \"UNNUMBERED\")."
+  "home.v321_1": "SIUS slips: the analysis page has a new \"Export 1:1 target PDF\" — one card per 10 shots (sighters and match separate), printed at true ISSF size; rings, ring numbers, holes, scores and the card number are all vector. Paper colour, black zone, ring line width, the serial, the 6-cell box and the WR mark follow measurements of a real card. Card numbers are issued only after the record has uploaded (offline or not-yet-uploaded records print \"UNNUMBERED\").",
+  "sius.why3_tailkeep": "Bottom-of-photo shot read only once; the second reader read the same score and coordinates, so it was kept. Check it against the slip",
+  "cloud.sn_warn": "Heads-up: this account has issued {0} target serial numbers in the last hour (more than 100). Serials are shared by everyone, so please don't re-export just to test. This export was numbered as usual.",
+  "home.v322_1": "Fix: opening the privacy policy in the single-file version no longer logs a load error; help-page and version tests follow the current screens.",
+  "home.v322_2": "SIUS slips: a bottom-of-photo shot read only once is kept (yellow, please check) when the second reader read the same values, instead of being cleared as a phantom row; every light reason is recorded per shot; switching gun type no longer leaves integer scoring on scores computed from coordinates.",
+  "home.v322_3": "Owner tools: raw-scan photos are stored separately from the data (existing scans are migrated automatically, nothing is lost), so the list opens faster; owner buttons are disabled while a scan is being analysed.",
+  "home.v322_4": "1:1 target serials: if one account issues more than 100 serials within an hour, the app shows a reminder and logs it (serials are still issued)."
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = D["en"];
 })(typeof globalThis !== 'undefined' ? globalThis : this);

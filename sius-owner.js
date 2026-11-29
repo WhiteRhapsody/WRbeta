@@ -113,28 +113,54 @@
   // ---- v3.1.2 原樣檔（只存在這台裝置的 IndexedDB；最多 MAXS 筆，舊的自動刪） ----
   // v3.2.0：清單另外放一個小的 'list' store（只有名稱、燈號、照片張數、時間），開清單不用把每筆的照片和模型整個讀出來；
   // 空間滿（QuotaExceededError）時先刪最舊的一筆再重試（最多 QUOTA_TRY 次），還是不行才回報失敗。
-  var DBN = 'wrbeta-sius-scans', OS = 'scans', LS = 'list', MAXS = 30, QUOTA_TRY = 5, dbP = null;
-  function brief(d) { return { id: d.id, name: d.name || '', lights: d.lights || {}, nPhotos: (d.photos || []).length, sent: d.sent || null, updated: d.updated || 0, created: d.created || 0, targetId: d.targetId || null }; }
+  // v3.2.2：照片（Blob）另外放 'photos' store（{ id, photos:[{name,type,blob}] }），'scans' 只放模型＋讀法＋手改紀錄（nPhotos 記張數）；
+  //   開舊檔、送分析才讀照片。v2 → v3 升級在同一個 versionchange 交易裡把每筆的照片搬過去（中途失敗整個交易取消、舊資料原封不動）。
+  var DBN = 'wrbeta-sius-scans', DBV = 3, OS = 'scans', LS = 'list', PH = 'photos', MAXS = 30, QUOTA_TRY = 5, dbP = null;
+  function nPh(d) { return d.nPhotos != null ? d.nPhotos : (d.photos || []).length; }
+  function brief(d) { return { id: d.id, name: d.name || '', lights: d.lights || {}, nPhotos: nPh(d), sent: d.sent || null, updated: d.updated || 0, created: d.created || 0, targetId: d.targetId || null }; }
+  function strip(d) { var o = {}, k; for (k in d) if (k !== 'photos') o[k] = d[k]; o.nPhotos = nPh(d); return o; }
+  // v3.2.2 照片分開存（Gemini 審查）：升級時只建 store＋補清單，不在升級交易裡搬照片（整批搬＝新舊兩份同時佔空間，空間不夠會整個升級失敗、之後連清單都打不開）
+  //   打開之後一筆一筆搬（每筆自己一個交易：先寫照片、同一交易再把資料那筆拿掉照片）；哪一筆失敗就停，那筆照片還在原處，scanGet 兩邊都會讀 → 不會掉資料
+  function migrate(db) {
+    return new Promise(function (done) {
+      var ids = [];
+      try {
+        var t0 = db.transaction([OS], 'readonly'), c = t0.objectStore(OS).openCursor();
+        c.onsuccess = function () { var k = c.result; if (!k) return; var v = k.value; if (v && v.id != null && 'photos' in v) ids.push(v.id); k.continue(); };
+        t0.oncomplete = function () { next(); }; t0.onerror = t0.onabort = function () { done(); };
+      } catch (e) { done(); return; }
+      function next() {
+        if (!ids.length) { done(); return; }
+        var id = ids.shift();
+        try {
+          var t = db.transaction([OS, PH], 'readwrite'), os = t.objectStore(OS), g = os.get(id);
+          g.onsuccess = function () { var v = g.result; if (!v || !('photos' in v)) return; if (v.photos && v.photos.length) t.objectStore(PH).put({ id: v.id, photos: v.photos }); os.put(strip(v)); };
+          t.oncomplete = next; t.onerror = t.onabort = function (ev) { if (ev && ev.preventDefault) ev.preventDefault(); done(); };
+        } catch (e) { done(); }
+      }
+    });
+  }
   function idb() {
     if (!dbP) dbP = new Promise(function (res, rej) {
       if (!root.indexedDB) { rej(new Error('idb')); return; }
-      var r = root.indexedDB.open(DBN, 2);
-      r.onupgradeneeded = function () {
-        var db = r.result, t = r.transaction;
-        if (!db.objectStoreNames.contains(OS)) db.createObjectStore(OS, { keyPath: 'id' });
-        if (!db.objectStoreNames.contains(LS)) {
-          var ls = db.createObjectStore(LS, { keyPath: 'id' });
-          var c = t.objectStore(OS).openCursor(); // 舊版（v1）留下的原樣檔補進清單
-          c.onsuccess = function () { var k = c.result; if (!k) return; try { ls.put(brief(k.value)); } catch (e) {} k.continue(); };
-        }
+      var r = root.indexedDB.open(DBN, DBV);
+      r.onupgradeneeded = function (ev) {
+        var db = r.result, t = r.transaction, ov = ev.oldVersion || 0;
+        var os = db.objectStoreNames.contains(OS) ? t.objectStore(OS) : db.createObjectStore(OS, { keyPath: 'id' });
+        var ls = null;
+        if (!db.objectStoreNames.contains(LS)) ls = db.createObjectStore(LS, { keyPath: 'id' }); // 舊版（v1）留下的原樣檔補進清單（清單一筆很小）
+        if (!db.objectStoreNames.contains(PH)) db.createObjectStore(PH, { keyPath: 'id' });
+        if (ov === 0 || !ls) return;
+        var c = os.openCursor();
+        c.onsuccess = function () { var k = c.result; if (!k) return; var v = k.value; if (v && v.id != null) ls.put(brief(v)); k.continue(); };
       };
-      r.onsuccess = function () { var db = r.result; db.onclose = function () { dbP = null; }; db.onversionchange = function () { try { db.close(); } catch (e) {} dbP = null; }; res(db); };
+      r.onsuccess = function () { var db = r.result; db.onclose = function () { dbP = null; }; db.onversionchange = function () { try { db.close(); } catch (e) {} dbP = null; }; migrate(db).then(function () { res(db); }); };
       r.onerror = function () { dbP = null; rej(r.error || new Error('idb')); }; r.onblocked = function () { dbP = null; rej(new Error('idb blocked')); };
     });
     return dbP;
   }
   function tx(mode, fn, stores) {
-    stores = stores || [OS, LS];
+    stores = stores || [OS, LS, PH];
     return idb().then(function (db) {
       return new Promise(function (res, rej) {
         var t = db.transaction(stores, mode), out;
@@ -142,24 +168,33 @@
         var er = function (ev, d) { return t.error || (ev && ev.target && ev.target.error) || new Error(d); }; // 空間滿的 QuotaExceededError 在 request 上（交易還沒 abort 時 t.error 是 null；Carbon 審查）
         t.onerror = function (ev) { rej(er(ev, 'idb')); }; t.onabort = function (ev) { rej(er(ev, 'abort')); };
         // 只拿交易範圍內的 store（審查 P0：範圍外的 objectStore() 會丟 NotFoundError）
-        try { out = fn(stores.indexOf(OS) >= 0 ? t.objectStore(OS) : null, stores.indexOf(LS) >= 0 ? t.objectStore(LS) : null); } catch (e) { try { t.abort(); } catch (e2) {} rej(e); }
+        var st = function (n) { return stores.indexOf(n) >= 0 ? t.objectStore(n) : null; };
+        try { out = fn(st(OS), st(LS), st(PH)); } catch (e) { try { t.abort(); } catch (e2) {} rej(e); }
       });
     });
   }
   function own() { return isOwner() ? null : Promise.reject(new Error('owner')); }
   function sortNew(a) { return (a || []).sort(function (x, y) { return (y.updated || 0) - (x.updated || 0); }); }
   function scanList() { return own() || tx('readonly', function (s, l) { return l.getAll(); }, [LS]).then(sortNew); }
-  function scanGet(id) { return own() || tx('readonly', function (s) { return s.get(id); }, [OS]); }
-  function scanDel(id) { return own() || tx('readwrite', function (s, l) { s.delete(id); l.delete(id); }); }
+  // 讀一筆：資料＋照片（照片在 photos store；萬一是還沒搬的舊格式就用資料裡的）
+  function scanGet(id) {
+    return own() || tx('readonly', function (s, l, p) {
+      var o = { d: null, p: null }, g = s.get(id), h = p.get(id);
+      g.onsuccess = function () { o.d = g.result || null; }; h.onsuccess = function () { o.p = h.result || null; };
+      return o;
+    }, [OS, PH]).then(function (o) { var d = o && o.d; if (!d) return d; if (o.p && o.p.photos) d.photos = o.p.photos; else if (!d.photos) d.photos = []; return d; });
+  }
+  function delAll(s, l, p, id) { s.delete(id); l.delete(id); if (p) p.delete(id); }
+  function scanDel(id) { return own() || tx('readwrite', function (s, l, p) { delAll(s, l, p, id); }); }
   function isQuota(e) { var n = e && (e.name || ''), m = String(e && e.message || ''); return n === 'QuotaExceededError' || /quota/i.test(n + ' ' + m); }
   function putOnce(d) {
-    return tx('readwrite', function (s, l) { // 同一筆更新：保留原本的建立時間、已送分析（同一個交易裡讀再寫）
-      var g = s.get(d.id); g.onsuccess = function () { var p = g.result; if (p) { d.created = p.created || d.created; if (p.sent && d.sent == null) d.sent = p.sent; } if (!d.created) d.created = d.updated; s.put(d); l.put(brief(d)); };
+    return tx('readwrite', function (s, l, p) { // 同一筆更新：保留原本的建立時間、已送分析（同一個交易裡讀再寫）
+      var g = s.get(d.id); g.onsuccess = function () { var o = g.result; if (o) { d.created = o.created || d.created; if (o.sent && d.sent == null) d.sent = o.sent; } if (!d.created) d.created = d.updated; var rec = strip(d); s.put(rec); l.put(brief(rec)); p.put({ id: d.id, photos: d.photos || [] }); };
     });
   }
   function scanPut(d) {
     if (!isOwner()) return Promise.reject(new Error('owner'));
-    d.updated = Date.now();
+    d.updated = Date.now(); d.nPhotos = (d.photos || []).length;
     var tries = 0, go = function () {
       return putOnce(d).catch(function (e) {
         if (!isQuota(e) || tries >= QUOTA_TRY) throw e;
@@ -167,15 +202,15 @@
         return scanList().then(function (a) { // 空間滿：刪最舊的一筆（不是正在存的這筆）再試
           var old = a.filter(function (o) { return o.id !== d.id; }).pop();
           if (!old) throw e;
-          return tx('readwrite', function (s, l) { s.delete(old.id); l.delete(old.id); }).then(go);
+          return tx('readwrite', function (s, l, p) { delAll(s, l, p, old.id); }).then(go);
         });
       });
     };
     return go().then(function () {
-      return scanList().then(function (a) { var old = a.slice(MAXS); return old.length ? tx('readwrite', function (s, l) { old.forEach(function (o) { s.delete(o.id); l.delete(o.id); }); }) : null; });
+      return scanList().then(function (a) { var old = a.slice(MAXS); return old.length ? tx('readwrite', function (s, l, p) { old.forEach(function (o) { delAll(s, l, p, o.id); }); }) : null; });
     }).then(function () { return d.id; });
   }
-  function scanMark(id, f) { return own() || tx('readwrite', function (s, l) { var g = s.get(id); g.onsuccess = function () { var d = g.result; if (!d) return; for (var k in f) d[k] = f[k]; s.put(d); l.put(brief(d)); }; }); }
+  function scanMark(id, f) { return own() || tx('readwrite', function (s, l) { var g = s.get(id); g.onsuccess = function () { var d = g.result; if (!d) return; for (var k in f) if (k !== 'photos') d[k] = f[k]; s.put(d); l.put(brief(d)); }; }, [OS, LS]); }
   // ---- 解析檔 ----
   function serialize(m, ck, kind, extra) {
     var rows = (ck && ck.rows) || [];
@@ -206,6 +241,6 @@
   }
   var api2 = { isOwner: isOwner, hasClient: function () { return !!cid(); }, connected: connected, token: token, preload: function () { if (cid()) loadGis().catch(function () {}); },
     uploadPhotos: uploadPhotos, uploadText: uploadText, serialize: serialize, safeName: safeName, download: download, askName: askName, stamp: stamp, dirName: dirName, ROOT_DIR: ROOT_DIR,
-    uploadReview: uploadReview, photoNames: photoNames, toCsv: toCsv, scanList: scanList, scanGet: scanGet, scanPut: scanPut, scanDel: scanDel, scanMark: scanMark, MAX_SCANS: MAXS };
+    uploadReview: uploadReview, photoNames: photoNames, toCsv: toCsv, scanList: scanList, scanGet: scanGet, scanPut: scanPut, scanDel: scanDel, scanMark: scanMark, MAX_SCANS: MAXS, DB_NAME: DBN, DB_VERSION: DBV };
   root.WRSiusOwner = api2;
 })(window);
