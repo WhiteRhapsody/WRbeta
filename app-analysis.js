@@ -657,7 +657,7 @@
   function saveCopy(rec, extra) {
     var c = JSON.parse(JSON.stringify(rec)), now = new Date();
     c.id = (isAna(c) ? 'a' : 's') + now.getTime() + Math.floor(Math.random() * 1000);
-    c.updated = now.toISOString(); delete c.round; delete c.locked; // v2.8.0：另存的副本一律從「沒鎖」開始（自己的新紀錄，要鎖再自己鎖）
+    c.updated = now.toISOString(); delete c.round; delete c.locked; delete c.tsn; // v3.2.1：副本不沿用 1:1 靶紙序號 // v2.8.0：另存的副本一律從「沒鎖」開始（自己的新紀錄，要鎖再自己鎖）
     Object.keys(extra || {}).forEach(function (k) { c[k] = extra[k]; });
     App.sessions.unshift(c); saveSessions(App.sessions);
     try { App.renderRecords(); } catch (e) {}
@@ -672,7 +672,12 @@
     $('anaShareFriends').disabled = !anaShots(acur).length;
     $('anaShareInfo').textContent = n ? wrT('app.shared_with', [n]) : '';
   }
-  function anaPdfSync() { var b = $('anaPdfBtn'); if (b) b.disabled = !anaShots(acur).length; }
+  function anaPdfSync() {
+    var b = $('anaPdfBtn'); if (b) b.disabled = !anaShots(acur).length;
+    // v3.2.1：小白單紀錄（自己的、不是唯讀對照）才有「匯出 1:1 靶紙 PDF」
+    var on = !ro && !!(acur && acur.sius && (acur.sheets || []).some(function (x) { return x.shots && x.shots.length; })), t = $('anaTgtBtn'), u = $('anaTgtSub');
+    if (t) t.hidden = !on; if (u) u.hidden = !on;
+  }
   $('anaShareFriends').onclick = function () {
     var M = window.WRMember; if (ro || !M || !anaShots(acur).length) return;
     persistA(); M.shareRecord(acur);
@@ -690,6 +695,12 @@
     if (isAna(s)) { var c = noSg(JSON.parse(JSON.stringify(s))); if (!(c.name && c.name.trim())) c.name = App.recTitle(s); return { rec: c, fc: null }; }
     var v = forecastView(JSON.parse(JSON.stringify(s))); v.view.name = App.recTitle(s);
     return { rec: v.view, fc: v.fc };
+  };
+  // v3.2.1：1:1 靶紙 PDF 的資料來源——含試射的複本；live＝真正那筆紀錄（發序號時寫回它）
+  App.pdfTgtSource = function () {
+    if (ro || !acur) return null;
+    var c = JSON.parse(JSON.stringify(acur)); if (!(c.name && c.name.trim())) c.name = App.recTitle(acur);
+    return { rec: c, live: acur };
   };
   App.anaOpenRO = anaOpenRO; App.anaCloseRO = anaCloseRO; App.anaSaveCopy = saveCopy;
   /* 預報對照分析（Pro 對照區、Lite 第 3 步的按鈕）：s＝目前預報、sel＝Lite 的輪次（Pro 不給＝整組，跟對照區一樣的配對方式） */

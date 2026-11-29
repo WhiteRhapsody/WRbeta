@@ -169,5 +169,5 @@ var pages=plan.map(function(p,i){var x='<div class="page">'+P[p.k](i+1,p)+foot(i
 
 return { pages: pages, plan: plan.map(function (p) { return p.k; }), cls: 'wrp th-' + O.theme, lang: EN ? 'en' : 'zh-Hant-TW' };
 }
-root.WRPdfReport = { build: build, css: CSS, THEMES: THEMES, pageCount: pageCount, esc: esc };
+root.WRPdfReport = { build: build, css: CSS, THEMES: THEMES, pageCount: pageCount, esc: esc, icon: ICON };
 })(typeof window !== 'undefined' ? window : globalThis);

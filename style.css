@@ -919,3 +919,4 @@ body.pdfx-open{overflow:hidden}
 #pdfSheet .pdfx-cancel{background:transparent!important;color:#6a6965!important;border:0!important}
 
 #recordList .rec-pdf{min-height:44px;min-width:52px}
+.ana-pdf-card [hidden]{display:none!important}

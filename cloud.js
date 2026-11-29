@@ -91,7 +91,13 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
     return loc.protocol === 'https:' || (loc.protocol === 'http:' && /^(localhost|127\.0\.0\.1)$/.test(loc.hostname));
   }
 
-  var pure = { SDK: SDK, MAX_DATA: MAX_DATA, ts: ts, toDoc: toDoc, fromDoc: fromDoc, mergeSessions: mergeSessions, isRelayEmail: isRelayEmail, validId: validId,
+  // v3.2.1：序號計數器（純函式，Node 測試用）。cur＝目前的 n，n＝要發幾張；回傳 { start, next } 或 null（超過 7 位數／參數不對）
+  var SERIAL_CAP = 30, SERIAL_MAX = 9999999, SERIAL_DOC = ['counters', 'targetSerial'];
+  function serialPlan(cur, n) {
+    if (!Number.isInteger(cur) || cur < 0 || !Number.isInteger(n) || n < 1 || n > SERIAL_CAP || cur + n > SERIAL_MAX) return null;
+    return { start: cur + 1, next: cur + n };
+  }
+  var pure = { SERIAL_CAP: SERIAL_CAP, SERIAL_MAX: SERIAL_MAX, serialPlan: serialPlan, SDK: SDK, MAX_DATA: MAX_DATA, ts: ts, toDoc: toDoc, fromDoc: fromDoc, mergeSessions: mergeSessions, isRelayEmail: isRelayEmail, validId: validId,
     countPending: countPending, profileDoc: profileDoc, validProfile: validProfile, validRecordDoc: validRecordDoc, webOK: webOK };
   if (typeof module !== 'undefined' && module.exports) { module.exports = pure; return; }
 
@@ -242,6 +248,34 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
   function schedule(ms) { clearTimeout(timer); timer = setTimeout(syncNow, ms); }
   function markDirty() { if (user) schedule(4000); }
   function remove(id) { if (!cfg) return; var t = ls(LS_TOMB) || []; if (t.indexOf(id) < 0) t.push(id); ls(LS_TOMB, t); markDirty(); }
+  /* v3.2.1：1:1 靶紙序號（7 位數）。計數器 counters/targetSerial = { n }，所有使用者共用；
+   * 只在「這筆紀錄的目前版本已經上傳成功」（pending 為 0）而且登入中才發；一次交易把 n 加上這筆紀錄還沒編號的靶紙張數，回傳第一個號碼（連號）。
+   * firestore.rules：只有登入者、沒停權、n 只能 +1…+SERIAL_CAP、不能減、只能有 n 這個欄位。 */
+  var serial = {
+    cap: SERIAL_CAP,
+    ready: function (rec) { return !!(user && M && db && rec && state.status === 'signed-in' && pending([rec]) === 0); },
+    issue: function (n) {
+      if (!user || !M || !db) return Promise.reject(new Error('offline'));
+      if (!Number.isInteger(n) || n < 1 || n > SERIAL_CAP) return Promise.reject(new Error('count'));
+      var ref = M.F.doc(db, SERIAL_DOC[0], SERIAL_DOC[1]);
+      // 兩個人同時發號時，輸的那一方的寫入可能被規則擋下（n 已經被別人加過）→ 隨機等一下、重讀再試（最多 4 次）。
+      // 只有「已經讀到計數器、寫入時才被擋」才重試；連讀都被擋（停權、沒登入）＝真的沒權限，不重試。
+      var run = function (left) {
+        var got = false;
+        return M.F.runTransaction(db, function (tx) {
+          return tx.get(ref).then(function (snap) {
+            got = true; var p = serialPlan(snap.exists() ? snap.data().n : 0, n); if (!p) throw new Error('counter');
+            tx.set(ref, { n: p.next }); return p.start;
+          });
+        }).catch(function (e) {
+          if (left > 0 && got && e && /permission-denied|aborted|failed-precondition/.test(String(e.code || e.message)))
+            return new Promise(function (ok) { setTimeout(ok, 120 * (4 - left) + Math.floor(Math.random() * 180)); }).then(function () { return run(left - 1); });
+          throw e;
+        });
+      };
+      return run(3);
+    }
+  };
   root.WRCloud = { enabled: !!cfg, state: state, init: init, signIn: signIn, signOut: signOut, syncNow: syncNow, markDirty: markDirty, remove: remove,
-    pending: pending, deleteAccount: deleteAccount, on: on, fb: fb, get lastPush() { var m = meta(); return m.lastPush || null; }, _pure: pure };
+    pending: pending, serial: serial, deleteAccount: deleteAccount, on: on, fb: fb, get lastPush() { var m = meta(); return m.lastPush || null; }, _pure: pure };
 })(typeof window !== 'undefined' ? window : this);

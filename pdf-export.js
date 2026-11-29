@@ -31,7 +31,7 @@
       f.style.cssText = 'position:fixed;left:-30000px;top:0;width:' + Math.ceil(PX_W) + 'px;height:' + Math.ceil(PX_H) + 'px;border:0;opacity:0;pointer-events:none';
       D.body.appendChild(f);
       var d = f.contentDocument;
-      d.open(); d.write('<!doctype html><html lang="' + rep.lang + '"><head><meta charset="utf-8"><style>' + RP().css + '\nhtml,body{margin:0;padding:0}</style></head><body class="' + rep.cls + '">' + rep.pages.join('') + '</body></html>'); d.close();
+      d.open(); d.write('<!doctype html><html lang="' + rep.lang + '"><head><meta charset="utf-8"><style>' + (rep.css || RP().css) + '\nhtml,body{margin:0;padding:0}</style></head><body class="' + rep.cls + '">' + rep.pages.join('') + '</body></html>'); d.close();
       var imgs = [].slice.call(d.images);
       Promise.all(imgs.map(function (im) { return im.decode ? im.decode().catch(function () {}) : Promise.resolve(); }))
         .then(function () { return d.fonts && d.fonts.ready; })
@@ -61,7 +61,7 @@
   function raster(page, rep) {
     var xml = new XMLSerializer().serializeToString(page);
     var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + Math.round(PX_W * SCALE) + '" height="' + Math.round(PX_H * SCALE) + '" viewBox="0 0 ' + PX_W + ' ' + PX_H + '"><foreignObject x="0" y="0" width="' + PX_W + '" height="' + PX_H + '">' +
-      '<div xmlns="http://www.w3.org/1999/xhtml" class="' + rep.cls + '" lang="' + rep.lang + '" style="margin:0;width:' + PX_W + 'px;height:' + PX_H + 'px"><style>' + RP().css.replace(/</g, '\\3c ') + '</style>' + xml + '</div></foreignObject></svg>';
+      '<div xmlns="http://www.w3.org/1999/xhtml" class="' + rep.cls + '" lang="' + rep.lang + '" style="margin:0;width:' + PX_W + 'px;height:' + PX_H + 'px"><style>' + (rep.css || RP().css).replace(/</g, '\\3c ') + '</style>' + xml + '</div></foreignObject></svg>';
     return new Promise(function (resolve, reject) {
       var img = new Image(), cv = D.createElement('canvas');
       cv.width = Math.round(PX_W * SCALE); cv.height = Math.round(PX_H * SCALE);
@@ -223,6 +223,7 @@
   }
   var btn = D.getElementById('anaPdfBtn');
   if (btn) btn.onclick = function () { open(App.pdfSource()); };
-  window.WRPdf = { open: open, close: close, generate: generate, fileName: fileName, _buildPdf: buildPdf };
+  // v3.2.1：1:1 靶紙 PDF（pdf-target.js）共用這裡的排版／轉圖／文字層；rep.css 可以覆蓋預設樣式
+  window.WRPdf = { open: open, close: close, generate: generate, fileName: fileName, _buildPdf: buildPdf, _int: { layout: layout, textRuns: textRuns, raster: raster, textLayer: textLayer, toUnicodeCMap: toUnicodeCMap, fmtGen: fmtGen, utf16hex: utf16hex, n2: n2, PT_W: PT_W, PT_H: PT_H, K: K } };
   App.pdfOpen = function (s) { return open(App.pdfSource(s)); };
 })(window.WRApp = window.WRApp || {});
