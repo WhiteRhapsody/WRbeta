@@ -2059,9 +2059,13 @@ html.wr-lang-en #tab-analysis #anaCalPop .ana-sens .wr-seg button{font-size:12px
 
 /* §7 第 10 項【White 指定 01:07；03:42 同意】長按卡片選單＋試射＋鎖定（當頁） */
 #tab-analysis .ana-chip{position:relative;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
-#tab-analysis .ana-chip.sighter{background:color-mix(in srgb,var(--w-card) 70%,#8a8f98);border-style:dashed}
+#tab-analysis .ana-chip.sighter:not(.on){background:color-mix(in srgb,var(--w-card) 70%,#8a8f98);border-style:dashed}
 #tab-analysis .ana-chip.sighter .cb{filter:grayscale(1);opacity:.7}
-#tab-analysis .ana-chip.sighter b,#tab-analysis .ana-chip.sighter small{opacity:.72}
+#tab-analysis .ana-chip.sighter:not(.on) b,#tab-analysis .ana-chip.sighter:not(.on) small{opacity:.72}
+/* v3.3.1：選中的試射卡／含試射合併卡只留虛線框當標記，底色與字色跟一般選中卡一樣（用 .on 的強調色）。
+ * 否則 .sighter 與 .on 特異度相同、寫在後面，會蓋掉強調色底，暗色主題變成深色底配 --w-accTx 深色字，字幾乎看不見。 */
+#tab-analysis .ana-chip.on.sighter,#tab-analysis .ana-chip.all.on.inc-sg{border-style:dashed}
+body.lt-light #tab-analysis .ana-chip.on,body.lt-light #tab-analysis .ana-chip.on small{color:#1a1208;opacity:1} /* 白字配 #ef6a1f 只有約 3.1:1，改深色字達到 ≥4.5 */
 .ana-sgtag{display:inline-block;font:800 9.5px/15px var(--w-sans);padding:0 5px;border-radius:5px;background:#6b7079;color:#fff;letter-spacing:.2px;white-space:nowrap;vertical-align:middle}
 #tab-analysis .ana-chip .ana-sgtag{position:absolute;top:-6px;left:6px}
 #tab-analysis .ana-chip .ana-shlk{position:absolute;right:-4px;bottom:-5px;width:18px;height:18px;border-radius:50%;background:var(--w-camB);display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.3)}
