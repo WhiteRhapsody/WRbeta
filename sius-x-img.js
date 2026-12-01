@@ -58,9 +58,16 @@
   // 估計文字列的傾斜（回傳 tan）：試 ±8°，看哪個角度讓「每一列的墨點數」最集中（投影能量最大）
   // M（可省略）：同尺寸的墨點遮罩（只算亮底上的字，桌面紋路不算）
   function estShear(G, maxDeg, stepDeg, M) {
-    maxDeg = maxDeg || 8; stepDeg = stepDeg || 0.4; var g = G.g, w = G.w, h = G.h, px = [], py = [], cx = w / 2;
-    for (var y = 0; y < h; y++) for (var x = 0; x < w; x += 2) if (M ? M.g[y * w + x] : g[y * w + x] < 150) { px.push(x - cx); py.push(y); }
-    if (px.length < 200) return 0;
+    maxDeg = maxDeg || 8; stepDeg = stepDeg || 0.4; var g = G.g, w = G.w, h = G.h, cx = w / 2, np = 0, y, x;
+    // rd/sius-100（加速，結果不變）：點座標改放 Float64Array（先數再填）
+    // 雙子 PR #11：M 的判斷提到迴圈外、每列的 y*w 先算好
+    var mg = M ? M.g : null, row;
+    if (mg) { for (y = 0; y < h; y++) { row = y * w; for (x = 0; x < w; x += 2) if (mg[row + x]) np++; } }
+    else { for (y = 0; y < h; y++) { row = y * w; for (x = 0; x < w; x += 2) if (g[row + x] < 150) np++; } }
+    if (np < 200) return 0;
+    var px = new Float64Array(np), py = new Float64Array(np), q0 = 0;
+    if (mg) { for (y = 0; y < h; y++) { row = y * w; for (x = 0; x < w; x += 2) if (mg[row + x]) { px[q0] = x - cx; py[q0] = y; q0++; } } }
+    else { for (y = 0; y < h; y++) { row = y * w; for (x = 0; x < w; x += 2) if (g[row + x] < 150) { px[q0] = x - cx; py[q0] = y; q0++; } } }
     var best = 0, bs = -1, H = new Float64Array(h * 2 + 10), off = h / 2;
     for (var a = -maxDeg; a <= maxDeg + 1e-9; a += stepDeg) {
       var t = Math.tan(a * Math.PI / 180); H.fill(0);
@@ -210,6 +217,9 @@
     var s, k;
     if (v.pitch) { // 依行距決定倍率：先在 base 量行距
       var pb = pitchOf(bm.subarray ? cropMask(bm, base.w, c[0], Math.round(yTop + (yBot - yTop) * 0.25), c[1], Math.round(yTop + (yBot - yTop) * 0.75)) : bm, c[1] - c[0], Math.round((yBot - yTop) * 0.5), 6, 60);
+      // rd/sius-100：量到的行距卡在下限（≤7 px，等於整張 960 px 高排了 200 多行）＝量錯（多半是字的筆畫間距），當作沒量到。
+      //   b3-26 第 1 張量到 6 → 放大 6 倍（分段寬 4900 px），前處理 12 秒、Tesseract／Paddle 也跟著慢好幾倍
+      if (pb && pb <= 7) { info.pitchBad = pb; pb = 0; }
       info.pitchBase = pb; s = pb ? v.pitch / pb : Math.max(1.5, Math.min(4, 900 / Math.max(200, cw))); s = Math.max(1, Math.min(6, s)) * (opt.mult || 1);
     } else s = Math.max(1.5, Math.min(4, 900 / Math.max(200, cw))) * (opt.mult || 1);
     k = s * bs; info.k = k; info.col = [x0, x1]; info.y = [Y0, Y1];
@@ -234,10 +244,12 @@
         var mk = I.crop({ g: m, w: U.w, h: U.h }, a2, y, b2, yy1), part2 = I.crop(F, a2, y, b2, yy1);
         var W = v.curl === false || v.curl === 'slice' ? { t: I.estShear(part2, 12, 0.4, mk), c: 0 } : estWarp(part2, mk.g, 12, pitch);
         var out = warp(part2, W), z = 1, SD = null;
-        if (v.curl === 'slice') { var mw0 = warp({ g: Uint8ClampedArray.from(mk.g, function (q) { return q ? 0 : 255; }), w: mk.w, h: mk.h }, W), mm0 = new Uint8Array(mw0.g.length); for (var i0 = 0; i0 < mm0.length; i0++) mm0[i0] = mw0.g[i0] < 128 ? 1 : 0;
+        // rd/sius-100（加速，結果不變）：遮罩反相改用迴圈（Uint8ClampedArray.from＋callback 很慢），彎曲後的遮罩 slice 跟 zoom 共用一份（兩邊本來算的就是同一個東西）
+        var mmW = null; var maskW = function () { if (mmW) return mmW; var inv = new Uint8ClampedArray(mk.g.length), mg = mk.g; for (var i1 = 0; i1 < inv.length; i1++) inv[i1] = mg[i1] ? 0 : 255; var mw1 = warp({ g: inv, w: mk.w, h: mk.h }, W), o1 = new Uint8Array(mw1.g.length), g1 = mw1.g; for (var i2 = 0; i2 < o1.length; i2++) o1[i2] = g1[i2] < 128 ? 1 : 0; mmW = { g: o1, w: mw1.w, h: mw1.h }; return mmW; };
+        if (v.curl === 'slice') { var mm0 = maskW().g;
           SD = sliceDy(out, mm0, pitch); if (SD) out = warpDy(out, SD.dy); }
         if (v.zoom) { // 這段自己的行距 → 放大到目標
-          var mw = warp({ g: Uint8ClampedArray.from(mk.g, function (q) { return q ? 0 : 255; }), w: mk.w, h: mk.h }, W), mm = new Uint8Array(mw.g.length); for (var i = 0; i < mm.length; i++) mm[i] = mw.g[i] < 128 ? 1 : 0;
+          var mw = maskW(), mm = mw.g;
           var ps = pitchOf(mm, mw.w, mw.h, pitch * 0.6, pitch * 1.4); if (ps) { z = Math.max(1, Math.min(1.6, pitch / ps)); if (z > 1.05) { // 從原圖重新取：這段在原圖的位置
               var fx0 = x0 + a2 / k, fy0 = Y0 + y / k, fx1 = x0 + b2 / k, fy1 = Y0 + yy1 / k, kk = k * z, src2 = I.crop(full, fx0, fy0, fx1, fy1), U2 = I.resize(src2, kk), r2 = Math.round(20 * s * z), B2 = I.boxBlur(U2, r2), F2 = I.flatten(U2, r2, B2);
               if (pm) { var um2 = upMask(pm, base.w, base.h, fx0 * bs, fy0 * bs, U2.w, U2.h, s * z); F2 = whiten(F2, um2); }

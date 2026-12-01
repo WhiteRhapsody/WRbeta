@@ -248,7 +248,7 @@
   })();
   $('anaImg').addEventListener('click', function (ev) {
     var sh = selSheet(), P = sh && anaPhotos[sh.id]; if (!P || P.busy) return;
-    if (Date.now() - anaPZ.moved < 350) return;
+    if (Date.now() - anaPZ.moved < 350 || Date.now() - anaSwDone < 400) return;
     if ((anaMode || (P.mode === 'manual' && P.calPts.length < 5)) && lockedBlock(sh)) return; // 剛縮放／平移完的那一下不算點選
     var r = this.getBoundingClientRect(), px = (ev.clientX - r.left) / r.width * P.w, py = (ev.clientY - r.top) / r.height * P.h;
     if (P.mode === 'manual' && P.calPts.length < 5) {
@@ -336,6 +336,7 @@
     move: function (r) { if (anaMode !== 'add' || !selSheet()) return; anaPrev = { x: r.x, y: -r.y }; previewMark(anaSvg, anaPrev, 'act-c', atgt()); },
     up: function (r) {
       anaPrev = null; anaPrevClear();
+      if (Date.now() - anaSwDone < 80) return; // v3.3.0：剛左右滑換張的那一下不算點選
       if (!anaMode) return; // v2.5.0：沒選模式＝點靶面不做任何事
       var sh = selSheet(); if (!sh) { toast(acur.sheets.length ? wrT('app.pick_a_target_below_first') : wrT('app.tap_next_photo_first_or')); return; }
       var p = { x: r.x, y: -r.y }, half = atgt().cardSize / 2 + 1; if (Math.abs(p.x) > half || Math.abs(p.y) > half) return;
@@ -344,6 +345,50 @@
     },
     cancel: function () { anaPrev = null; anaPrevClear(); }
   });
+  /* v3.3.0【White 2026-12-02 指定】鎖定的分析可以直接在靶紙上左右滑換張（順序＝下方卡片列：合併、第1張、第2張…，試射卡照原位置）。
+   * 只在「整筆鎖定」（名字旁的鎖頭、好友分享等唯讀）時才開：沒鎖定時手指在靶面上是加彈孔／移動（White 指定）。
+   * 不衝突：只認單指（第二指一放下就取消，交給雙指縮放）；靶面本來就在 C 導覽的 NO_SWIPE 裡；離螢幕左右邊 18px 內起手不算（Android 返回手勢）；
+   * 照片放大中（可拖曳平移）不算；水平距離 ≥ max(56px, 寬 20%) 或 ≥32px 且夠快、且水平 ≥ 垂直×1.4 才換張。減少動態＝不播滑入動畫。 */
+  var anaSwDone = 0;
+  function anaSwOn() { return !!acur.sheets.length && (!!ro || isLocked()); }
+  function anaSwOrder() { return ['all'].concat(acur.sheets.map(function (x) { return x.id; })); }
+  function anaSwStep(dir) { // dir：1＝下一張（往左滑），-1＝上一張
+    var ids = anaSwOrder(), i = ids.indexOf(anaSel), j = i + dir;
+    if (i < 0 || j < 0 || j >= ids.length) { anaSwNudge(dir); return false; }
+    anaSel = ids[j]; renderAnalysis();
+    // 卡片列只橫向捲到看得到（不用 scrollIntoView：360 寬時會連整頁一起往下捲，靶紙會從手指底下跑掉）
+    var chips = $('anaChips'), on = chips && chips.querySelector('.ana-chip.on');
+    if (on) { var cr = chips.getBoundingClientRect(), r = on.getBoundingClientRect(), pad = 8; if (r.left < cr.left + pad) chips.scrollLeft -= cr.left + pad - r.left; else if (r.right > cr.right - pad) chips.scrollLeft += r.right - (cr.right - pad); }
+    anaSwAnim(dir > 0 ? 'ana-sw-l' : 'ana-sw-r');
+    return true;
+  }
+  function anaSwReduced() { try { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } }
+  function anaSwAnim(cls) {
+    var b = $('anaBox'); if (!b || anaSwReduced()) return;
+    b.classList.remove('ana-sw-l', 'ana-sw-r', 'ana-sw-el', 'ana-sw-er'); void b.offsetWidth; b.classList.add(cls);
+    clearTimeout(anaSwAnim.t); anaSwAnim.t = setTimeout(function () { b.classList.remove(cls); }, 320);
+  }
+  function anaSwNudge(dir) { anaSwAnim(dir > 0 ? 'ana-sw-el' : 'ana-sw-er'); } // 已經是第一張／最後一張：輕輕頂一下
+  App.anaSwStep = anaSwStep; App.anaSwOn = anaSwOn;
+  (function () {
+    var box = $('anaBox'), sw = null, down = {};
+    function zoomedPhoto() { return anaView === 'photo' && anaPZ.s > 1.01; }
+    function nDown() { return Object.keys(down).length; }
+    box.addEventListener('pointerdown', function (e) {
+      down[e.pointerId] = 1; if (nDown() > 1 || !e.isPrimary || e.button > 0) { sw = null; return; }
+      var W = document.documentElement.clientWidth || window.innerWidth || 400;
+      if (!anaSwOn() || zoomedPhoto() || e.clientX < 18 || e.clientX > W - 18) { sw = null; return; }
+      sw = { id: e.pointerId, x: e.clientX, y: e.clientY, t: Date.now() };
+    }, true);
+    function up(e) { // 放在 document：照片檢視沒有 pointer capture，手指可能在框外放開
+      delete down[e.pointerId]; var G = sw; if (!G || e.pointerId !== G.id) return; sw = null;
+      if (e.type === 'pointercancel' || !anaSwOn() || App.curTab !== 'analysis') return;
+      var dx = e.clientX - G.x, dy = e.clientY - G.y, dt = Math.max(1, Date.now() - G.t), W = box.clientWidth || 360;
+      if (Math.abs(dx) < Math.abs(dy) * 1.4) return;
+      if (Math.abs(dx) > Math.max(56, W * 0.2) || (Math.abs(dx) > 32 && Math.abs(dx) / dt > 0.45)) { anaSwDone = Date.now(); anaSwStep(dx < 0 ? 1 : -1); }
+    }
+    document.addEventListener('pointerup', up, true); document.addEventListener('pointercancel', up, true);
+  })();
   $('anaFit').onclick = function () { if (anaView === 'photo' && selSheet() && anaPhotos[selSheet().id]) { anaPZ.s = 1; anaPZApply(); } else { AV.reset(); renderAnalysis(); } };
   function anaTg(btn, cb) { btn.onclick = function () { cb.checked = !cb.checked; btn.classList.toggle('on', cb.checked); btn.setAttribute('aria-checked', cb.checked ? 'true' : 'false'); renderAnalysis(); }; }
   anaTg($('anaTgCenter'), $('anaShowCenter')); anaTg($('anaTgOut'), $('anaShowOut')); anaTg($('anaTgSpread'), $('anaShowSpread')); // v2.5.0 散布圈（預設關）
@@ -365,7 +410,14 @@
    * 【White 03:42 同意】試射卡片變灰＋「試射」小標、總分／平均／群／60發預估排除、卡片自己仍顯示分數；第一次進分析頁提示長按；選單「試射」再點一次＝取消。
    * 資料：sheet.sighter＝true（試射）、sheet.locked＝true（鎖定當頁）；沒有就不留欄位，舊紀錄＝都沒有（向下相容）。雲端同步走原本的 data 欄位，Firestore 規則不用改。
    * 整筆紀錄的鎖頭（名字旁）照舊、範圍比較大：整筆鎖住時長按只提示已鎖定。 */
-  function nCounted() { return acur.sheets.filter(function (x) { return !isSighter(x); }).length; }
+  /* v3.3.0【White 2026-12-02 指定】長按「合併」卡片＝小選單「包含試射」（預設不勾）。勾了：合併的分數、數據、趨勢、每張小計的合計都把試射算進去；
+   * 合併卡片掛「含試射」小標、數據標題加「（含試射）」。存在這筆分析（acur.incSg＝true；不勾＝不留欄位，舊紀錄＝不含）。
+   * PDF、紀錄碼、好友分享、紀錄頁的分數維持「不含試射」（原本就不跟合併走）。 */
+  function incSg() { return !!(acur && acur.incSg); }
+  function hasSg() { return acur.sheets.some(function (x) { return isSighter(x); }); }
+  function incSgOn() { return incSg() && hasSg(); } // 有試射靶紙時才真的有差（才掛標記）
+  function mergedShots() { return anaShots(acur, incSg()); }
+  function nCounted() { return acur.sheets.filter(function (x) { return incSg() || !isSighter(x); }).length; }
   var shMenuId = null, lpFired = 0, LP_MS = 480, LP_TIP = 'wr_ana_lp_tip_v1';
   function shById(id) { return acur.sheets.filter(function (x) { return x.id === id; })[0] || null; }
   function anaShMenu(id) {
@@ -374,7 +426,7 @@
     var sh = shById(id), chip = $('anaChips').querySelector('.ana-chip[data-id="' + id + '"]'); if (!sh || !chip) return;
     if (anaPopOpen) anaPop(null, false);
     anaLpTip(false);
-    shMenuId = id; m.hidden = false; anaShMenuSync();
+    anaAllMenu(false); shMenuId = id; m.hidden = false; anaShMenuSync();
     m.style.left = '0px'; m.style.top = '0px';
     var r = chip.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight, vw = document.documentElement.clientWidth || innerWidth;
     var left = Math.max(8, Math.min(vw - mw - 8, r.left + r.width / 2 - mw / 2)), top = r.top - mh - 10, below = top < 8;
@@ -406,18 +458,60 @@
   App.anaShOpen = anaShOpen; App.anaShClose = function () { anaShMenu(null); };
   (function () { // 長按偵測：按住 480ms、手指移動不超過 8px（超過＝在橫向捲動卡片，不算）
     var box = $('anaChips'), lp = null;
-    function chipOf(e) { var b = e.target.closest && e.target.closest('.ana-chip'); return b && b.dataset.id && b.dataset.id !== 'all' && b.dataset.id !== 'add' ? b : null; }
+    function chipOf(e) { var b = e.target.closest && e.target.closest('.ana-chip'); return b && b.dataset.id && b.dataset.id !== 'add' ? b : null; } // v3.3.0：「合併」也可以長按（開「包含試射」選單）
+    function open(id) { if (id === 'all') anaAllOpen(); else anaShOpen(id); }
     function clear() { if (lp) { clearTimeout(lp.t); lp = null; } }
     box.addEventListener('pointerdown', function (e) {
       clear(); if (e.button > 0) return; var b = chipOf(e); if (!b) return;
-      var id = b.dataset.id; lp = { id: id, x: e.clientX, y: e.clientY, t: setTimeout(function () { lp = null; anaShOpen(id); }, LP_MS) };
+      var id = b.dataset.id; lp = { id: id, x: e.clientX, y: e.clientY, sl: box.scrollLeft, t: setTimeout(function () { lp = null; open(id); }, LP_MS) };
     });
     box.addEventListener('pointermove', function (e) { if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 8) clear(); });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (k) { box.addEventListener(k, clear); });
-    box.addEventListener('scroll', clear, { passive: true });
+    box.addEventListener('scroll', function () { if (lp && Math.abs(box.scrollLeft - lp.sl) > 8) clear(); }, { passive: true }); // v3.3.0：按住「合併」時卡片列會被捲動對齊推動幾 px（實測 2–5px），超過 8px 才算在捲動
     // 桌機右鍵、Android 長按時瀏覽器送的 contextmenu：不要出系統選單，改開我們的選單
-    box.addEventListener('contextmenu', function (e) { var b = chipOf(e); if (!b) return; e.preventDefault(); clear(); if (shMenuId !== b.dataset.id) anaShOpen(b.dataset.id); });
+    box.addEventListener('contextmenu', function (e) { var b = chipOf(e); if (!b) return; e.preventDefault(); clear(); if (b.dataset.id === 'all') { if (!allMenuOn) anaAllOpen(); } else if (shMenuId !== b.dataset.id) anaShOpen(b.dataset.id); });
   })();
+  // v3.3.0「合併」卡片的小選單：包含試射（勾選）
+  var allMenuOn = false;
+  function anaAllMenu(on) {
+    var m = $('anaAllMenu'); if (!m) return;
+    if (!on) { if (allMenuOn || !m.hidden) { m.hidden = true; allMenuOn = false; } return; }
+    var chip = $('anaChips').querySelector('.ana-chip[data-id="all"]'); if (!chip) return;
+    if (anaPopOpen) anaPop(null, false);
+    anaShMenu(null); anaLpTip(false);
+    allMenuOn = true; m.hidden = false; anaAllMenuSync();
+    m.style.left = '0px'; m.style.top = '0px';
+    var r = chip.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight, vw = document.documentElement.clientWidth || innerWidth;
+    var left = Math.max(8, Math.min(vw - mw - 8, r.left + r.width / 2 - mw / 2)), top = r.top - mh - 10, below = top < 8;
+    if (below) top = r.bottom + 10;
+    m.style.left = left + 'px'; m.style.top = top + 'px'; m.classList.toggle('below', below);
+    m.style.setProperty('--ax', Math.max(18, Math.min(mw - 18, r.left + r.width / 2 - left)) + 'px');
+    try { if (navigator.vibrate) navigator.vibrate(10); } catch (e) {}
+  }
+  function anaAllMenuSync() {
+    var on = incSg(), any = hasSg();
+    $('anaAllHd').textContent = wrT('app.all_menu_hd', [nCounted(), mergedShots().length]);
+    $('anaAllIncTx').textContent = wrT('app.inc_sg');
+    $('anaAllIncSub').textContent = any ? wrT('app.inc_sg_sub') : wrT('app.inc_sg_none');
+    var b = $('anaAllInc'); b.setAttribute('aria-checked', on ? 'true' : 'false'); b.classList.toggle('on', on);
+  }
+  function anaAllOpen() {
+    if (ro || !acur.sheets.length) return;
+    lpFired = Date.now();
+    if (isLocked()) { lockToast(); return; }
+    if (anaSel !== 'all') { anaSel = 'all'; renderAnalysis(); }
+    anaAllMenu(true);
+  }
+  App.anaAllOpen = anaAllOpen; App.anaAllClose = function () { anaAllMenu(false); };
+  $('anaAllMenu').setAttribute('aria-label', wrT('app.all_menu_aria'));
+  $('anaAllInc').onclick = function () {
+    if (lockedBlock()) { anaAllMenu(false); return; }
+    var on = !incSg(); if (on) acur.incSg = true; else delete acur.incSg;
+    anaAllMenu(false); persistA(); renderAnalysis();
+    toast(wrT(on ? 'app.inc_sg_set' : 'app.inc_sg_unset'), 3000);
+  };
+  document.addEventListener('pointerdown', function (e) { if (allMenuOn && !e.target.closest('#anaAllMenu')) anaAllMenu(false); }, true);
+  window.addEventListener('scroll', function () { if (allMenuOn) anaAllMenu(false); }, { passive: true });
   $('anaShSighter').onclick = function () {
     if (lockedBlock()) return; var sh = shById(shMenuId); if (!sh || lockedBlock(sh)) return;
     var on = !isSighter(sh); if (on) sh.sighter = true; else delete sh.sighter;
@@ -756,7 +850,7 @@
   function anaShotSet() { // 目前檢視的彈著與來源（第幾張）
     var sh = selSheet(), out = [];
     if (sh) sh.shots.forEach(function (q, i) { out.push({ q: q, sheet: sheetNo(sh), i: i + 1, color: SHEET_COLORS[(sheetNo(sh) - 1) % SHEET_COLORS.length] }); });
-    else acur.sheets.forEach(function (s2, k) { if (isSighter(s2)) return; s2.shots.forEach(function (q, i) { out.push({ q: q, sheet: k + 1, i: i + 1, color: SHEET_COLORS[k % SHEET_COLORS.length] }); }); }); // v2.9.2：合併不含試射
+    else acur.sheets.forEach(function (s2, k) { if (isSighter(s2) && !incSg()) return; s2.shots.forEach(function (q, i) { out.push({ q: q, sheet: k + 1, i: i + 1, color: SHEET_COLORS[k % SHEET_COLORS.length] }); }); }); // v2.9.2：合併不含試射
     return out;
   }
   App.anaExtraHTML = function (t, st, set, single) { return anaExtraHTML(t, st, set, single); }; // v3.0 beta：小白單畫面也用同一套分析模塊
@@ -784,7 +878,7 @@
     // 5 趨勢
     var tb = '';
     if (!single && nCounted() >= 2) {
-      var sv = acur.sheets.filter(function (x) { return x.shots.length && !isSighter(x); }).map(function (x) { return C.computeStats(t, x.shots).avgDec; });
+      var sv = acur.sheets.filter(function (x) { return x.shots.length && (incSg() || !isSighter(x)); }).map(function (x) { return C.computeStats(t, x.shots).avgDec; });
       var tr = C.trend(sv);
       tb += wrT('app.average_per_target_decimal_trend', [trTag(tr, true, tr.dir === '上升' || tr.dir === '下降' ? ' ' + (tr.change > 0 ? '+' : '') + f2(tr.change) : ''), lineChart(sv, sv.map(function (_, i) { return wrT('app.trend_x_target', [i + 1]); }), { trend: true, title: wrT('app.average_per_target'), short: sv.map(function (_, i) { return String(i + 1); }) })]);
     }
@@ -800,7 +894,7 @@
     return h;
   }
   function anaInfo(t, sh, st) { // 左上資訊框：第N張 總分(小數) X發／合併 N 張・M 發・平均
-    var box = $('anaInfo'), all = C.computeStats(t, anaShots(acur)), n = nCounted(), h;
+    var box = $('anaInfo'), all = C.computeStats(t, mergedShots()), n = nCounted(), h;
     box.classList.toggle('empty', !acur.sheets.length); box.classList.toggle('sighter', !!(sh && isSighter(sh)));
     if (!acur.sheets.length) h = wrT('app.analysis_take_the_first_photo');
     else if (sh) {
@@ -808,6 +902,7 @@
       h = wrT('app.target_shots_combined_targets_shots', [sheetNo(sh), busy ? '…' : s1.total, busy ? '' : '<span class="d">(' + f1(s1.totalDec) + ')</span>', sh.shots.length, n, all.n, all.n ? f2(all.avgDec) : '—']);
     } else h = wrT('app.combined_shots_targets_avg', [all.total, f1(all.totalDec), all.n, n, all.n ? f2(all.avgDec) : '—', all.n > 1 ? wrT('app.group_mm', [f1(all.groupSize)]) : '']);
     if (sh && isSighter(sh)) h = h.replace('<div class="r1">', '<div class="r1"><span class="ana-sgtag">' + esc(wrT('app.sighter_tag')) + '</span>'); // v2.9.2：試射＝卡片自己的分數照樣顯示、標「試射」
+    else if (!sh && acur.sheets.length && incSgOn()) h = h.replace('<div class="r1">', '<div class="r1"><span class="ana-sgtag ana-incsg">' + esc(wrT('app.inc_sg_tag')) + '</span>'); // v3.3.0：合併含試射
     box.innerHTML = h;
     anaInfoFit();
   }
@@ -854,7 +949,9 @@
   try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { anaNameFit(true); }); } catch (e) {}
   function anaChipsHTML(t) {
     var ch = '', n = acur.sheets.length;
-    if (n) ch += wrT('app.all_shots', [anaSel === 'all' ? ' on' : '', anaSel === 'all', nCounted(), anaShots(acur).length]);
+    if (n) { var allc = wrT('app.all_shots', [(anaSel === 'all' ? ' on' : '') + (incSgOn() ? ' inc-sg' : ''), anaSel === 'all', nCounted(), mergedShots().length]);
+      if (incSgOn()) { var bi = allc.lastIndexOf('</button>'); if (bi >= 0) allc = allc.slice(0, bi) + '<span class="ana-sgtag ana-incsg">' + esc(wrT('app.inc_sg_tag')) + '</span>' + allc.slice(bi); } // v3.3.0
+      ch += allc; }
     acur.sheets.forEach(function (x, k) {
       var un = x.shots.filter(isUnsure).length, bad = x.calib && x.calib.mode === 'failed', busy = anaPhotos[x.id] && anaPhotos[x.id].busy, on = anaSel === x.id;
       var s1 = busy ? null : C.computeStats(t, x.shots), sg = isSighter(x);
@@ -923,6 +1020,7 @@
     $('anaUndo').disabled = !(sh && sh._undo); $('anaCalBtn').disabled = false; // v2.9.2：沒有靶紙也能開校正選單（先選靈敏度、刪除只有名稱的分析）
     if (anaPopOpen) anaPopSync();
     if (shMenuId) anaShMenuSync();
+    if (allMenuOn) anaAllMenuSync();
     anaLpTipMaybe();
     anaSensSync();
     $('anaReadout').classList.toggle('sr', !!acur.sheets.length);
@@ -932,6 +1030,8 @@
     // v2.9.3【White 指定「整合」(c)】英文「Target 1 stats (sighter)」在 360 寬被截斷 →「（試射）」放在不斷行的小段，放不下就整段換到第二行（字級不變，≥11px）
     var stT = $('anaStatsTitle'); stT.textContent = sh ? wrT('app.target_stats', [sheetNo(sh)]) : (nCounted() > 1 ? wrT('app.combined_stats_targets', [nCounted()]) : wrT('app.stats'));
     stT.classList.toggle('sg', !!(sh && isSighter(sh)));
+    stT.classList.toggle('inc-sg', !sh && incSgOn());
+    if (!sh && incSgOn()) { var isp = document.createElement('span'); isp.className = 'ana-sgp ana-incsgp'; var ipt = wrT('app.inc_sg_paren'); isp.textContent = ipt.trim(); if (/^\s/.test(ipt)) stT.appendChild(document.createTextNode(' ')); stT.appendChild(isp); }
     if (sh && isSighter(sh)) { var sgp = document.createElement('span'); sgp.className = 'ana-sgp'; var pt = wrT('app.sighter_paren'); sgp.textContent = pt.trim(); if (/^\s/.test(pt)) stT.appendChild(document.createTextNode(' ')); stT.appendChild(sgp); }
     renderStats($('anaStats'), t, st);
     $('anaExtra').innerHTML = anaExtraHTML(t, st, set, !!sh);
@@ -944,8 +1044,8 @@
         var cls = (anaSel === x.id ? 'on' : '') + (isSighter(x) ? ' sighter' : '');
         tb += '<tr data-id="' + x.id + '"' + (cls ? ' class="' + cls.trim() + '"' : '') + '><td><i class="dot" style="background:' + SHEET_COLORS[k % SHEET_COLORS.length] + '"></i>' + (k + 1) + (isSighter(x) ? '<small class="ana-sgtag">' + esc(wrT('app.sighter_tag')) + '</small>' : '') + '</td><td>' + s2.n + '</td><td>' + s2.total + '</td><td>' + f1(s2.totalDec) + '</td><td>' + (s2.n ? f2(s2.avgDec) : '—') + '</td><td>' + (s2.n > 1 ? f1(s2.groupSize) + 'mm' : '—') + '</td><td>' + (un ? '<b style="color:#b26a00">' + un + '</b>' : (x.calib && x.calib.mode === 'failed' ? wrT('app.calibration_failed') : '0')) + '</td></tr>';
       });
-      var all = C.computeStats(t, anaShots(acur));
-      tb += wrT('app.total_2', [all.n, all.total, f1(all.totalDec), all.n ? f2(all.avgDec) : '—', all.n > 1 ? f1(all.groupSize) + 'mm' : '—']);
+      var all = C.computeStats(t, mergedShots());
+      tb += (function (x) { return incSgOn() ? x.replace('</td>', '<small class="ana-sgtag ana-incsg">' + esc(wrT('app.inc_sg_tag')) + '</small></td>') : x; })(wrT('app.total_2', [all.n, all.total, f1(all.totalDec), all.n ? f2(all.avgDec) : '—', all.n > 1 ? f1(all.groupSize) + 'mm' : '—']));
     }
     $('anaSheetTable').innerHTML = tb;
     $('anaSheetTable').querySelectorAll('tr[data-id]').forEach(function (r) { r.onclick = function () { anaSel = r.dataset.id; renderAnalysis(); }; });

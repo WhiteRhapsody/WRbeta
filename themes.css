@@ -2649,3 +2649,33 @@ body.sius-ed #xbDock,body.sius-ed #xbEye{opacity:0!important;pointer-events:none
 #siusRoot .x-r .lt .x-ppm{font-style:normal;font-size:7px;line-height:1;vertical-align:super;margin-left:1px;color:var(--w-acc,#2a8bd8);opacity:.85}
 .sius-edit .sius-tmk-n,#siusEdit .sius-tmk-n{color:var(--w-acc,#d98a00);opacity:1}
 #siusEdit.compact .sius-eh:has(.sius-wc){flex-wrap:wrap;row-gap:0}#siusEdit.compact .sius-eh .sius-wc{flex-basis:100%;margin:0}
+
+/* v3.3.0【White 2026-12-02】長按「合併」＝小選單「包含試射」；勾了＝合併卡片、數據標題、合計掛「含試射」 */
+#anaAllMenu{position:fixed;z-index:40;width:250px;max-width:calc(100vw - 16px);box-sizing:border-box;padding:8px}
+#anaAllMenu[hidden]{display:none}
+#anaAllMenu::after{content:"";position:absolute;left:calc(var(--ax,50%) - 6px);bottom:-7px;width:12px;height:12px;background:var(--w-popBg);border-right:1px solid var(--w-popBd);border-bottom:1px solid var(--w-popBd);transform:rotate(45deg)}
+#anaAllMenu.below::after{bottom:auto;top:-7px;border:0;border-left:1px solid var(--w-popBd);border-top:1px solid var(--w-popBd)}
+#tab-analysis #anaAllMenu .pi{flex-direction:row!important;align-items:center!important;gap:10px!important;margin:0 0 6px}
+#tab-analysis #anaAllMenu .pi:last-child{margin-bottom:0}
+#tab-analysis #anaAllMenu .pi .nv-ic{width:20px;height:20px;flex:none}
+#tab-analysis #anaAllMenu .pi.on{background:color-mix(in srgb,var(--w-camB) 16%,transparent);border-color:color-mix(in srgb,var(--w-camB) 50%,transparent)}
+body.lt-piano #tab-analysis #anaAllMenu .pi.on{background:color-mix(in srgb,var(--w-camBd) 20%,transparent);border-color:var(--w-camBd)}
+#tab-analysis #anaAllMenu .pi.ana-locked-off{opacity:.5}
+body.ana-ro #anaAllMenu{display:none!important}
+#anaAllMenu .pi .ck{opacity:0}
+#anaAllMenu .pi.on .ck{opacity:1}
+.ana-sgtag.ana-incsg{background:#b26a00}
+#tab-analysis .ana-chip.all .ana-incsg{position:absolute;top:-6px;left:6px}
+#tab-analysis .ana-chip.all.inc-sg{border-style:dashed}
+#tab-analysis .ana-st tr.sum .ana-incsg{margin-left:4px;font-size:8.5px;line-height:13px;padding:0 4px}
+#anaStatsTitle .ana-incsgp{color:#b26a00}
+/* v3.3.0【White 2026-12-02】鎖定時在靶紙上左右滑換張：滑入動畫（減少動態＝不播） */
+@keyframes anaSwL{from{transform:translateX(28px);opacity:.35}to{transform:none;opacity:1}}
+@keyframes anaSwR{from{transform:translateX(-28px);opacity:.35}to{transform:none;opacity:1}}
+@keyframes anaSwEL{0%,100%{transform:none}40%{transform:translateX(-10px)}}
+@keyframes anaSwER{0%,100%{transform:none}40%{transform:translateX(10px)}}
+#anaBox.ana-sw-l{animation:anaSwL .22s ease-out}
+#anaBox.ana-sw-r{animation:anaSwR .22s ease-out}
+#anaBox.ana-sw-el{animation:anaSwEL .26s ease-out}
+#anaBox.ana-sw-er{animation:anaSwER .26s ease-out}
+@media (prefers-reduced-motion:reduce){#anaBox.ana-sw-l,#anaBox.ana-sw-r,#anaBox.ana-sw-el,#anaBox.ana-sw-er{animation:none!important}}

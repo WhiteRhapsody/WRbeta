@@ -15,6 +15,7 @@
   function base() { return new URL(VENDOR, root.location.href).href; }
   // 幾個 worker：iPhone／iPad（記憶體吃緊）2 個；其他 CPU ≥8 核且記憶體 ≥6GB（或量不到）3 個；否則 2 個
   function nWorkers() {
+    if (CFG.workers) return CFG.workers; // rd/sius-100：量測用覆寫
     var ua = (root.navigator && navigator.userAgent) || '', ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && root.navigator && navigator.maxTouchPoints > 1);
     if (ios) return 2;
     var hc = (root.navigator && navigator.hardwareConcurrency) || 4, dm = root.navigator && navigator.deviceMemory;
@@ -25,10 +26,12 @@
   function lib() { if (root.Tesseract) return Promise.resolve(); if (!libP) libP = loadScript(VENDOR + 'tesseract.min.js').catch(function (e) { libP = null; throw e; }); return libP; }
   function makeWorker(my) {
     var b = base();
+    var unpend = function () { var ix = pending.indexOf(p); if (ix >= 0) pending.splice(ix, 1); }; // 雙子 PR #11：各自從 pending 拿掉（prep() 會跟 run() 同時要 worker）
     var p = root.Tesseract.createWorker('eng', 1, { workerPath: b + 'worker.min.js', corePath: b, langPath: b, gzip: true, workerBlobURL: false, cacheMethod: 'write' }).then(function (w) {
+      unpend();
       if (my !== gen) { try { quiet(w.terminate()); } catch (e) {} throw CANCEL; }
       return w.setParameters({ tessedit_pageseg_mode: '6' }).then(function () { if (my !== gen) { try { quiet(w.terminate()); } catch (e) {} throw CANCEL; } pool.push(w); return w; });
-    });
+    }, function (e) { unpend(); throw e; });
     pending.push(p); quiet(p); return p;
   }
   function getPool(n) {
@@ -36,7 +39,7 @@
     return lib().then(function () {
       if (my !== gen) throw CANCEL;
       var ps = []; for (var i = pool.length + pending.length; i < n; i++) ps.push(makeWorker(my));
-      return Promise.all(pending.slice()).then(function () { pending = []; if (my !== gen) throw CANCEL; return pool.slice(0, n); });
+      return Promise.all(pending.slice()).then(function () { if (my !== gen) throw CANCEL; return pool.slice(0, n); });
     });
   }
   /* v3.0 beta：取消不再噴「Cannot read properties of null (reading 'postMessage')」。
@@ -74,8 +77,8 @@
   function autoOrient(G, ws, my) {
     if (orientImpl) return orientImpl(G, ws, function (w, g) { return rec(w, g, my); }, { rotG: rotG, oScore: oScore, I: I() });
     var order = G.w > G.h ? [3, 1, 0, 2] : [0, 2, 3, 1], tried = [], i = 0, best = -1, bk = 0, TH = 8, w = ws[0];
-    function probe(k) { var R = rotG(G, k), c = I().crop(R, R.w * 0.05, R.h * 0.3, R.w * 0.95, R.h * 0.7); if (Math.max(c.w, c.h) > 1400) c = I().resize(c, 1400 / Math.max(c.w, c.h));
-      return rec(w, c, my).then(function (r) { var s = oScore(r.data.text || ''); tried.push([k * 90, s]); return s; }); }
+    function probe(k) { var t0p = now(), R = rotG(G, k), c = I().crop(R, R.w * 0.05, R.h * 0.3, R.w * 0.95, R.h * 0.7); if (Math.max(c.w, c.h) > 1400) c = I().resize(c, 1400 / Math.max(c.w, c.h));
+      return rec(w, c, my).then(function (r) { if (root.__wrTL) root.__wrTL.push({ e: 'orient', k: k, w: c.w, h: c.h, t0: Math.round(t0p), t1: Math.round(now()) }); var s = oScore(r.data.text || ''); tried.push([k * 90, s]); return s; }); }
     function next() { if (i >= order.length) return Promise.resolve({ k: bk, tried: tried }); var k = order[i++]; return probe(k).then(function (s) { if (s > best) { best = s; bk = k; } return s >= TH ? { k: bk, tried: tried } : next(); }); }
     return next();
   }
@@ -84,17 +87,20 @@
   function wantArrows(kind) { var A = root.WRSiusArrow; return !!(A && A.CFG.on && /^strips/.test(kind)); }
   function readAll(ws, jobs, tick, opt, my) {
     var out = jobs.map(function (j) { return new Array(j.parts.length); }), arr = jobs.map(function (j) { return new Array(j.parts.length); }), mns = jobs.map(function (j) { return new Array(j.parts.length); }), q = [], qi = 0, RR = root.WRSiusReread;
-    jobs.forEach(function (j, ji) { j.parts.forEach(function (g, gi) { q.push([ji, gi]); }); });
+    jobs.forEach(function (j, ji) { j.parts.forEach(function (g, gi) { q.push([ji, gi, g.w * g.h]); }); });
+    // rd/sius-100：大的先讀（整欄 col 一段就要 2–3 秒，排在後面會拖尾）；文字照原順序接回，讀的順序不影響結果
+    q.sort(function (a, b) { return b[2] - a[2] || a[0] - b[0] || a[1] - b[1]; });
     function lane(w) {
       if (my !== gen || (opt.cancelled && opt.cancelled())) return Promise.reject(CANCEL);
       if (qi >= q.length) return Promise.resolve();
       var it = q[qi++];
-      var J = jobs[it[0]], G = J.parts[it[1]], wa = wantArrows(J.kind);
+      var J = jobs[it[0]], G = J.parts[it[1]], wa = wantArrows(J.kind), t0j = now();
       return rec(w, G, my, wa).then(function (r) {
+        if (root.__wrTL) root.__wrTL.push({ e: 'x', k: J.kind, img: J.img, gi: it[1], w: G.w, h: G.h, wk: ws.indexOf(w), t0: Math.round(t0j), t1: Math.round(now()) });
         var tx = r.data.text || ''; out[it[0]][it[1]] = tx;
         if (wa) { try { arr[it[0]][it[1]] = root.WRSiusArrow.extract(G, r.data, { debug: !!root.__arrDbg }); } catch (e) { arr[it[0]][it[1]] = null; } }
         // v3.1.0：字框留下來（補讀要用）、像素檢查負號
-        if (wa && RR && RR.CFG.on) { try { var geo = RR.lineGeo(r.data); mns[it[0]][it[1]] = RR.minusHints(G, geo); if (opt.keepGeo && J.kind === 'strips') (opt.geo = opt.geo || []).push({ img: J.img, G: G, text: tx, geo: geo }); } catch (e) { mns[it[0]][it[1]] = null; } }
+        if (wa && RR && RR.CFG.on) { try { var geo = RR.lineGeo(r.data); mns[it[0]][it[1]] = RR.minusHints(G, geo); if (opt.keepGeo && J.kind === 'strips') (opt.geo = opt.geo || []).push({ img: J.img, gi: it[1], G: G, text: tx, geo: geo }); } catch (e) { mns[it[0]][it[1]] = null; } }
         tick(); return lane(w);
       });
     }
@@ -106,7 +112,25 @@
       });
     });
   }
-  /* files：File[]；opt：{ onProgress(p, phase), cancelled(), imgBase, targetId } */
+  // 一張照片：解碼 → 轉正 → 切段（plan2）；回傳 { G, o, pl, T }。ws 可以是 worker 陣列或 Promise（解碼不用等 worker 載好）
+  // rd/sius-100：轉正的試讀（Tesseract，在 worker 裡）送出去之後，主執行緒先照「最可能的方向」（直的照片＝不轉、橫的＝轉 270 度，也就是試讀的第一個方向）切段；
+  //   試讀結果真的是那個方向（幾乎都是）→ 直接用，省下等試讀的 1 秒多；不是 → 照以前用試讀的方向重切（結果跟以前完全一樣）
+  function prepOne(file, ws, my) {
+    var Tp = { decode: 0, orient: 0, segment: 0 }, ta = now(), G;
+    return fileToGray(file).then(function (g) { if (my !== gen) throw CANCEL; G = g; Tp.decode = now() - ta;
+      var k0 = G.w > G.h ? 3 : 0, spec = null, specP = null;
+      if (CFG.specPlan !== 0 && !orientImpl) specP = new Promise(function (res) { setTimeout(function () { if (my !== gen) return res(null); try { var t1 = now(), R = rotG(G, k0); spec = { k: k0, G: R, pl: I().plan2(R, { v: CFG }), t0: t1, ms: now() - t1 }; } catch (e) { spec = null; } res(spec); }, CFG.specDelay == null ? 60 : CFG.specDelay); });
+      return Promise.resolve(ws).then(function (ws2) { if (my !== gen) throw CANCEL; var tb = now();
+        return autoOrient(G, ws2, my).then(function (o) { if (my !== gen) throw CANCEL; Tp.orient = now() - tb; return Promise.resolve(specP).then(function (sp) { if (my !== gen) throw CANCEL; var k = ((o.k || 0) % 4 + 4) % 4, pl, tc = now();
+          if (sp && sp.k === k) { G = sp.G; pl = sp.pl; Tp.segment = sp.ms; tc = sp.t0; Tp.spec = 1; } else { if (o.k) G = rotG(G, o.k); pl = I().plan2(G, { v: CFG }); Tp.segment = now() - tc; if (sp) Tp.spec = 0; }
+          if (root.__wrTL) root.__wrTL.push({ e: 'main', k: 'xDecode', t0: Math.round(ta), t1: Math.round(ta + Tp.decode) }, { e: 'main', k: 'xPlan2', t0: Math.round(tc), t1: Math.round(tc + Tp.segment) }); return { G: G, o: o, pl: pl, T: Tp };
+        }); });
+      });
+    });
+  }
+  // rd/sius-100：先準備下一張（Promise；失敗由 run() 那邊接）
+  function prep(file) { var my = gen, p = prepOne(file, getPool(nWorkers()), my); quiet(p); return p; }
+  /* files：File[]；opt：{ onProgress(p, phase), cancelled(), imgBase, targetId, pre（第 1 張已經準備好的 Promise）, onPlanned() } */
   function run(files, opt) {
     opt = opt || {};
     var prog = opt.onProgress || function () {}, nf = files.length, base0 = opt.imgBase || 0, my = gen, t0 = now();
@@ -116,16 +140,16 @@
     prog(0.02, 'load');
     var nW = nWorkers(); info.workers = nW;
     var poolP = getPool(nW); quiet(poolP); // worker 載入跟照片解碼同時進行
-    var jobs = [], k = 0;
+    var jobs = [], k = 0, p0 = nf ? (opt.pre || prepOne(files[0], poolP, my)) : null; if (p0) quiet(p0); // rd/sius-100：第 1 張的解碼不等 worker 載好
     function prep(ws) {
-      if (k >= nf) return Promise.resolve();
-      chk(); var idx = k++, ta = now(), G;
-      return fileToGray(files[idx]).then(function (g) { chk(); G = g; T.decode += now() - ta; var tb = now();
-        return autoOrient(G, ws, my).then(function (o) { chk(); T.orient += now() - tb; if (o.k) G = rotG(G, o.k); var tc = now();
-          var pl = I().plan2(G, { v: CFG }); T.segment += now() - tc; grays[idx] = G;
-          info.images.push({ img: base0 + idx, w: G.w, h: G.h, rot: o.k * 90, tried: o.tried, parts: pl.passes.map(function (p) { return p.kind + ':' + p.parts.length; }).join(' ') });
-          pl.passes.forEach(function (p, pk) { if (opt.light && pk > 0) return; jobs.push({ img: base0 + idx, kind: p.kind, parts: p.parts }); }); // v3.1.0：多張照片的第 2 張起只用第一種讀法（快），再針對還沒綠的行補讀
-        });
+      if (k >= nf) { if (opt.onPlanned) try { opt.onPlanned(); } catch (e) {} return Promise.resolve(); }
+      chk(); var idx = k++;
+      // rd/sius-100：呼叫端可以先把下一張照片的解碼／轉正／切段做好（opt.pre：Promise<prepOne 的結果>），跟這張的 OCR 同時進行
+      var pp = idx === 0 ? p0 : prepOne(files[idx], ws, my);
+      return pp.then(function (P) {
+        chk(); var G = P.G, pl = P.pl; T.decode += P.T.decode; T.orient += P.T.orient; T.segment += P.T.segment; grays[idx] = G;
+        info.images.push({ img: base0 + idx, w: G.w, h: G.h, rot: P.o.k * 90, tried: P.o.tried, parts: pl.passes.map(function (p) { return p.kind + ':' + p.parts.length; }).join(' ') });
+        pl.passes.forEach(function (p, pk) { if (opt.light && pk > 0) return; jobs.push({ img: base0 + idx, kind: p.kind, parts: p.parts }); }); // v3.1.0：多張照片的第 2 張起只用第一種讀法（快），再針對還沒綠的行補讀
       }).then(function () { return prep(ws); });
     }
     var RR = root.WRSiusReread, ropt = { cancelled: opt.cancelled, keepGeo: !!(RR && RR.CFG.on), geo: [] };
@@ -134,6 +158,7 @@
       // v3.1.0：還有讀不到／對不上的 → 行距缺口、兩行黏一起、讀不完整的行：箭頭塗白、發號範圍外塗白、放大 2 倍再讀（WRSiusReread）
       var reread = function () {
         var G0 = ropt.geo; ropt.geo = []; if (!RR || !RR.CFG.on || !G0.length) return;
+        G0.sort(function (a, b) { return a.img - b.img || a.gi - b.gi; }); // rd/sius-100：照段落順序（以前是誰先讀完誰先，順序不固定）
         var tm = now(), jobs2 = [];
         G0.forEach(function (g) { var cs = []; try { cs = RR.plan(g.G, g.text, g.geo, I(), { focus: opt.focus || null }); } catch (e) { cs = []; } cs.forEach(function (c) { jobs2.push({ img: g.img, kind: 'rr2x', parts: [c.G] }); }); });
         if (!jobs2.length) return;
@@ -163,7 +188,7 @@
     }, function (e) { grays = null; jobs = null; ropt.geo = []; if (my !== gen || (opt.cancelled && opt.cancelled())) throw CANCEL; throw e; });
   }
   root.WRSiusX = {
-    run: run, stop: stop, nWorkers: nWorkers, fileToGray: fileToGray, rotG: rotG, oScore: oScore,
+    run: run, prep: prep, stop: stop, nWorkers: nWorkers, fileToGray: fileToGray, rotG: rotG, oScore: oScore,
     merge: function (p, o) { return X().merge(p, o); }, check: function (m) { return X().check(m); },
     setOrient: function (f) { orientImpl = f; }, CFG: CFG
   };

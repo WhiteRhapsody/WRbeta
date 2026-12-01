@@ -9,7 +9,7 @@
 (function (root) {
   'use strict';
   var VENDOR = 'vendor/ppocr/', CANCEL = { cancel: true };
-  var CFG = { on: 1, proxy: 1, detMax: 3200, detPx: 3200000, detTile: 1664, detOv: 320, detMin: 736, thresh: 0.3, boxThresh: 0.5, unclip: 1.6, textScore: 0.5, recH: 48, recMinW: 320, recMaxW: 1600, batch: 8, loadTimeout: 90000 };
+  var CFG = { on: 1, proxy: 1, detMax: 3200, detPx: 3200000, detTile: 1664, detOv: 320, detMin: 736, thresh: 0.3, boxThresh: 0.5, unclip: 1.6, textScore: 0.5, recH: 48, recMinW: 320, recMaxW: 1600, batch: 8, loadTimeout: 90000, recW: null };
   var F = { det: 'PP-OCRv6_det_tiny.onnx', rec: 'PP-OCRv6_rec_tiny.onnx', keys: 'ppocrv6_tiny_keys.txt', ort: 'ort.wasm.min.js' };
   function lowMem() { try { var m = root.navigator && root.navigator.deviceMemory; return !!m && m <= 3; } catch (e) { return false; } }
   function now() { return (root.performance && performance.now) ? performance.now() : Date.now(); }
@@ -176,33 +176,66 @@
     }
     return o;
   }
+  /* rd/sius-100：辨識（rec）多開幾個自己的 worker 一起跑。onnxruntime 的 proxy 只有 1 個 worker，Paddle 的 rec 一張單 8 秒左右、
+   * 是整個流程最慢的一段；rec 每批互不相關，分給 2 個 worker 結果完全一樣（同一個模型、同樣的輸入）。
+   * 數量：CFG.recW（量測用覆寫）；iPhone／記憶體 ≤3 GB／4 核以下 → 0（照舊只用 proxy）；8 核以上 → 1 個（proxy＋1＝2 路） */
+  function nRecW() { if (CFG.recW != null) return CFG.recW; if (lowMem()) return 0; var ua = (root.navigator && navigator.userAgent) || '';
+    if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && root.navigator && navigator.maxTouchPoints > 1)) return 0;
+    var hc = (root.navigator && navigator.hardwareConcurrency) || 4; return hc >= 8 ? 1 : 0; }
+  var RW = null;
+  function recWorkers() {
+    if (RW) return RW; RW = []; var n = nRecW(); if (!n || typeof Worker === 'undefined' || typeof Blob === 'undefined') return RW;
+    var b = base(), src = "var S=null,Q=[];onmessage=function(e){var m=e.data;if(m.init){try{importScripts(m.ort);ort.env.wasm.wasmPaths=m.base;ort.env.wasm.numThreads=1;ort.env.wasm.proxy=false;ort.env.logLevel='error';" +
+      "ort.InferenceSession.create(m.model,{executionProviders:['wasm'],graphOptimizationLevel:'all'}).then(function(s){S=s;postMessage({ready:1});},function(er){postMessage({err:String(er&&er.message||er)});});}catch(er){postMessage({err:String(er&&er.message||er)});}return;}" +
+      "var f={};f[S.inputNames[0]]=new ort.Tensor('float32',m.data,m.dims);S.run(f).then(function(r){var t=r[S.outputNames[0]],d=t.data;postMessage({id:m.id,data:d,dims:t.dims},[d.buffer]);},function(er){postMessage({id:m.id,err:String(er&&er.message||er)});});};";
+    for (var i = 0; i < n; i++) (function () {
+      var w, url; try { url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })); w = new Worker(url); } catch (e) { return; }
+      var R = { w: w, cb: {}, id: 0, dead: 0 }, rr, rj; R.ready = new Promise(function (a, c) { rr = a; rj = c; }); R.ready.then(null, function () {});
+      var to = setTimeout(function () { R.dead = 1; rj(new Error('rw-timeout')); }, CFG.loadTimeout);
+      w.onmessage = function (e) { var m = e.data; if (m.ready) { clearTimeout(to); rr(); return; } if (m.err && m.id == null) { clearTimeout(to); R.dead = 1; rj(new Error(m.err)); return; }
+        var c = R.cb[m.id]; delete R.cb[m.id]; if (c) { if (m.err) c[1](new Error(m.err)); else c[0](m); } };
+      w.onerror = function (e) { R.dead = 1; clearTimeout(to); rj(new Error('rw-error')); for (var k in R.cb) { R.cb[k][1](new Error('rw-error')); } R.cb = {}; if (e && e.preventDefault) e.preventDefault(); };
+      R.run = function (data, dims) { var id = ++R.id; return new Promise(function (a, c) { R.cb[id] = [a, c]; w.postMessage({ id: id, data: data, dims: dims }); }); }; // 複製過去（不轉移）：失敗時主 session 還能用同一份重跑
+      w.postMessage({ init: 1, ort: b + F.ort, base: b, model: b + F.rec }); RW.push(R);
+    })();
+    return RW;
+  }
   function recognize(S, G, boxes, my, tick) {
-    var ort = root.ort, H = CFG.recH, order = boxes.map(function (b, i) { return i; }).sort(function (a, b) { return boxes[a].w / boxes[a].h - boxes[b].w / boxes[b].h; }), out = new Array(boxes.length), i = 0;
-    function next() {
-      if (my !== gen) return Promise.reject(CANCEL);
-      if (i >= order.length) return Promise.resolve(out);
+    var ort = root.ort, H = CFG.recH, order = boxes.map(function (b, i) { return i; }).sort(function (a, b) { return boxes[a].w / boxes[a].h - boxes[b].w / boxes[b].h; }), out = new Array(boxes.length), i = 0, done = 0;
+    function batch() { // 下一批的輸入（右邊補 0＝灰）
       var ids = order.slice(i, i + CFG.batch); i += ids.length;
       var mr = CFG.recMinW / H; ids.forEach(function (j) { mr = Math.max(mr, boxes[j].w / boxes[j].h); });
       var Wb = Math.min(CFG.recMaxW, Math.ceil(H * mr)), data = new Float32Array(ids.length * 3 * H * Wb);
       ids.forEach(function (j, bi) {
         var b = boxes[j], w = Math.max(8, Math.min(Wb, Math.ceil(H * b.w / b.h))), one = sample(G, b, w), plane = H * Wb;
-        for (var c = 0; c < 3; c++) for (var y = 0; y < H; y++) data.set(one.subarray(c * H * w + y * w, c * H * w + y * w + w), bi * 3 * plane + c * plane + y * Wb); // 右邊補 0（＝灰）
+        for (var c = 0; c < 3; c++) for (var y = 0; y < H; y++) data.set(one.subarray(c * H * w + y * w, c * H * w + y * w + w), bi * 3 * plane + c * plane + y * Wb);
       });
-      var feeds = {}; feeds[S.rec.inputNames[0]] = new ort.Tensor('float32', data, [ids.length, 3, H, Wb]);
-      return S.rec.run(feeds).then(function (r) {
-        try { feeds[S.rec.inputNames[0]].dispose(); } catch (e) {} feeds = null; data = null;
-        var t = r[S.rec.outputNames[0]], dims = t.dims, T = dims[1], C = dims[2], P = t.data;
-        ids.forEach(function (j, bi) {
-          var s = '', last = 0, sc = 0, nc = 0;
-          for (var k = 0; k < T; k++) { var off = (bi * T + k) * C, bj = 0, bv = -1; for (var c = 0; c < C; c++) { var v = P[off + c]; if (v > bv) { bv = v; bj = c; } }
-            if (bj && bj !== last) { s += S.keys[bj] || ''; sc += bv; nc++; } last = bj; }
-          out[j] = { text: s, score: nc ? sc / nc : 0 };
-        });
-        if (tick) tick(i / order.length);
-        return next();
-      });
+      return { ids: ids, Wb: Wb, data: data };
     }
-    return next();
+    function decode(B, dims, P) {
+      var T = dims[1], C = dims[2];
+      B.ids.forEach(function (j, bi) {
+        var s = '', last = 0, sc = 0, nc = 0;
+        for (var k = 0; k < T; k++) { var off = (bi * T + k) * C, bj = 0, bv = -1; for (var c = 0; c < C; c++) { var v = P[off + c]; if (v > bv) { bv = v; bj = c; } }
+          if (bj && bj !== last) { s += S.keys[bj] || ''; sc += bv; nc++; } last = bj; }
+        out[j] = { text: s, score: nc ? sc / nc : 0 };
+      });
+      done += B.ids.length; if (tick) tick(done / order.length);
+    }
+    function lane(runB) { // 一路：一直拿下一批來跑，拿完為止
+      if (my !== gen) return Promise.reject(CANCEL);
+      if (i >= order.length) return Promise.resolve();
+      var B = batch(), t0r = now();
+      return runB(B).then(function (r) { if (root.__wrTL) root.__wrTL.push({ e: 'pprec', n: B.ids.length, W: B.Wb, t0: Math.round(t0r), t1: Math.round(now()) }); decode(B, r.dims, r.data); return lane(runB); });
+    }
+    var main = function (B) { var feeds = {}; feeds[S.rec.inputNames[0]] = new ort.Tensor('float32', B.data, [B.ids.length, 3, H, B.Wb]);
+      return S.rec.run(feeds).then(function (r) { try { feeds[S.rec.inputNames[0]].dispose(); } catch (e) {} B.data = null; var t = r[S.rec.outputNames[0]]; return { dims: t.dims, data: t.data }; }); };
+    var lanes = [lane(main)];
+    // 另外的 rec worker：已經載好的才加入（還沒好就不等）；某一批失敗 → 那一批改由主 session 重跑，這一路停掉
+    if (order.length > CFG.batch * 2) recWorkers().forEach(function (R) { if (R.dead) return;
+      var runW = function (B) { return R.run(B.data, [B.ids.length, 3, H, B.Wb]).then(function (r) { B.data = null; return r; }, function (e) { R.dead = 1; return main(B); }); };
+      lanes.push(R.ready.then(function () { return lane(runW); }, function () {})); });
+    return Promise.all(lanes).then(function () { return out; });
   }
   /* ---------- 框 → 一行一行（評測 Python 版 group_lines 的移植；先照整張的傾斜角轉正再比高度） ---------- */
   function lines(boxes, recs) {
@@ -234,7 +267,7 @@
     opt = opt || {}; var my = gen, t0 = now(), T = { load: 0, decode: 0, orient: 0, det: 0, rec: 0, total: 0 }, passes = [], info = { images: [] }, nf = files.length, base0 = opt.imgBase || 0, prog = opt.onProgress || function () {};
     var chk = function () { if (my !== gen || (opt.cancelled && opt.cancelled())) throw CANCEL; };
     return load().then(function (S) {
-      T.load = Math.round(now() - t0); chk();
+      T.load = Math.round(now() - t0); chk(); try { recWorkers(); } catch (e) {}
       var k = 0;
       function one() {
         if (k >= nf) return Promise.resolve(); chk();
@@ -246,8 +279,9 @@
           if (rk != null) G = rotG(G0, Math.round(rk / 90));
           else { var best = null; [0, 1, 2, 3].forEach(function (q) { var R = rotG(G0, q), sc = uprightScore(R); if (!best || sc > best.s) best = { s: sc, k: q, R: R }; }); G = best.R; rk = best.k * 90; }
           G0 = null; T.orient += now() - tb; var tc = now(), given = opt.rot && opt.rot[base0 + idx] != null;
+          if (root.__wrTL) root.__wrTL.push({ e: 'main', k: 'ppDecode' + idx, t0: Math.round(ta), t1: Math.round(tb) }, { e: 'main', k: 'ppOrient' + idx, t0: Math.round(tb), t1: Math.round(tc) });
           return detect(S, G, my).then(function (boxes) {
-            T.det += now() - tc; chk();
+            T.det += now() - tc; chk(); if (root.__wrTL) root.__wrTL.push({ e: 'ppdet', k: 'det' + idx, t0: Math.round(tc), t1: Math.round(now()) });
             if (given || boxes.length < 4) return boxes;
             // 投影只分得出橫／直，分不出正／倒：拿最寬的 8 個框，正著讀跟轉 180 度讀比把握，倒的比較好 → 整張轉 180 度重新偵測
             var te = now(), top = boxes.slice().sort(function (a, b) { return b.w - a.w; }).slice(0, 16), flip = top.map(function (b) { return { cx: b.cx, cy: b.cy, ux: -b.ux, uy: -b.uy, vx: -b.vx, vy: -b.vy, w: b.w, h: b.h }; });

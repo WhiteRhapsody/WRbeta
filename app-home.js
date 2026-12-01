@@ -17,34 +17,8 @@
   var host = D.getElementById('wrHome'); if (!host) return;
   var TG = (App.T && App.T.ap10) || null, C = App.C; if (!TG || !C) return;
   var ENTER_MS = 1500, REVEAL_MS = 420;
-  // 版本更新紀錄：[版本, 日期, 條目 key…]
-  var VLOG = [
-    ['v3.2.2 beta', '2026/11/29', ['home.v322_1', 'home.v322_2', 'home.v322_3', 'home.v322_4']],
-    ['v3.2.1 beta', '2026/11/29', ['home.v321_1']],
-    ['v3.2.0 beta', '2026/11/28', ['home.v320_1', 'home.v320_2', 'home.v320_3', 'home.v320_4', 'home.v320_5', 'home.v320_6']],
-    ['v3.1.5 beta', '2026/11/27', ['home.v315_1']],
-    ['v3.1.4 beta', '2026/11/27', ['home.v314_1', 'home.v314_2']],
-    ['v3.1.3 beta', '2026/11/27', ['home.v313_1']],
-    ['v3.1.2 beta', '2026/11/27', ['home.v312_1', 'home.v312_2', 'home.v312_3', 'home.v312_4']],
-    ['v3.1.1 beta', '2026/11/27', ['home.v311_1']],
-    ['v3.1.0 beta', '2026/11/27', ['home.v310_1', 'home.v310_2', 'home.v310_3']],
-    ['v3.0.3 beta', '2026/11/27', ['home.v303_1', 'home.v303_2', 'home.v303_3']],
-    ['v3.0.2 beta', '2026/11/27', ['home.v302_1', 'home.v302_2', 'home.v302_3']],
-    ['v3.0.1 beta', '2026/11/27', ['home.v301_1', 'home.v301_2']],
-    ['v3.0 beta', '2026/11/27', ['home.v300_1', 'home.v300_2', 'home.v300_3', 'home.v300_4']],
-    ['v2.9.6', '2026/11/26', ['home.v296_1', 'home.v296_2']],
-    ['v2.9.5', '2026/11/25', ['home.v295_1', 'home.v295_2']],
-    ['v2.9.4', '2026/11/25', ['home.v294_1', 'home.v294_2', 'home.v294_3', 'home.v294_4']],
-    ['v2.9.3', '2026/11/24', ['home.v293_1', 'home.v293_2', 'home.v293_3', 'home.v293_4']],
-    ['v2.9.2', '2026/11/24', ['home.v292_1', 'home.v292_2', 'home.v292_3', 'home.v292_4']],
-    ['v2.9.1', '2026/11/23', ['home.v291_1', 'home.v291_2', 'home.v291_3', 'home.v291_4']],
-    ['v2.9.0', '2026/11/23', ['home.v290_1', 'home.v290_2', 'home.v290_3', 'home.v290_4']],
-    ['v2.8.0', '2026/11/21', ['home.v280_1', 'home.v280_2', 'home.v280_3', 'home.v280_4']],
-    ['v2.7.0', '2026/11/20', ['home.v270_1', 'home.v270_2', 'home.v270_3']],
-    ['v2.6.1', '2026/11/20', ['home.v261_1', 'home.v261_2', 'home.v261_3']],
-    ['v2.6.0', '2026/11/20', ['home.v260_1', 'home.v260_2', 'home.v260_3', 'home.v260_4']],
-    ['v2.5.0', '2026/11/20', ['home.v250_1', 'home.v250_2', 'home.v250_3', 'home.v250_4']]
-  ];
+  // 版本更新紀錄：[版本, 日期, 條目 key…]（G1：資料在 src/version.js 的 WR_VERSION.log）
+  var VLOG = (window.WR_VERSION && window.WR_VERSION.log) || [];
   var ICON = {
     judge: '<path d="M12 4v16M7.5 20h9M4.5 7.5h15"/><path d="M6.5 7.5L3.5 14h6z M17.5 7.5l-3 6.5h6z"/>',
     coach: '<rect x="5.5" y="4.5" width="13" height="16.5" rx="2"/><path d="M9.5 3h5v3h-5z M9 11h6M9 14.5h6M9 18h3.5"/>',

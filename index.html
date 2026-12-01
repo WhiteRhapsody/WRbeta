@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1b2a3a">
 <title>WRbeta</title>
-<link rel="manifest" href="manifest.webmanifest?v=v3.2.2">
-<link rel="icon" href="icon.svg?v=v3.2.2">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=v3.2.2">
+<link rel="manifest" href="manifest.webmanifest?v=v3.3.0">
+<link rel="icon" href="icon.svg?v=v3.3.0">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=v3.3.0">
 <script>/* v2.9.0 首頁：同一個分頁第一次打開才顯示（app-home.js） */try{if(!sessionStorage.getItem('wr_home_seen'))document.documentElement.classList.add('wr-home');}catch(e){document.documentElement.classList.add('wr-home');}</script>
-<!--STYLE--><link rel="stylesheet" href="style.css?v=v3.2.2"><link rel="stylesheet" href="themes.css?v=v3.2.2"><!--/STYLE-->
+<!--STYLE--><link rel="stylesheet" href="style.css?v=v3.3.0"><link rel="stylesheet" href="themes.css?v=v3.3.0"><!--/STYLE-->
 </head>
 <body>
 <!-- v2.5.0 分析模塊圖示（White 2026-11-20「超讚」；24×24 單線條，顏色跟著 currentColor，所有主題通用） -->
@@ -288,6 +288,11 @@
     <button type="button" id="anaShLock" role="menuitemcheckbox" aria-checked="false" class="pi"><svg class="nv-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V7.2a4 4 0 0 1 8 0V11"/><rect x="6" y="11" width="12" height="10.2" rx="2"/></svg><span><b id="anaShLockTx">鎖定（當頁）</b><small id="anaShLockSub">只鎖這張：不能改彈孔、校正、刪除</small></span></button>
     <button type="button" id="anaShDel" role="menuitem" class="pi del"><svg class="nv-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/></svg><span><b>刪除</b><small id="anaShDelSub">刪掉這張（會再跳確認視窗）</small></span></button>
   </div>
+  <!-- v3.3.0（White 2026-12-02 指定）長按「合併」卡片＝小選單：包含試射（預設不勾）。文字由 app-analysis.js 依語言填入 -->
+  <div id="anaAllMenu" class="wr-pop ana-shmenu ana-allmenu" role="menu" hidden>
+    <div class="ph" id="anaAllHd"></div>
+    <button type="button" id="anaAllInc" role="menuitemcheckbox" aria-checked="false" class="pi"><svg class="nv-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3.5"/><path class="ck" d="M8 12.3l2.8 2.8L16.3 9.4"/></svg><span><b id="anaAllIncTx"></b><small id="anaAllIncSub"></small></span></button>
+  </div>
   <div class="ana-ctrl" id="anaCtrl"><span class="lbl" id="anaQueue"></span></div>
   <div class="ana-dh lay-head"><span id="anaStatsTitle">數據</span><small class="ana-dh-sub">往下捲：每張小計・逐發<span class="rc-only">・紀錄碼</span></small><button type="button" class="lay-btn" data-lay-page="analysis" aria-label="編輯版面（調整數據方塊的位置）"><svg class="nv-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><path d="M17 13.5v7M13.5 17h7"/></svg><span>編輯版面</span></button></div>
   <div id="anaMods" class="stats lay-grid" data-lay="analysis" data-lay-page="analysis">
@@ -495,21 +500,22 @@
 </div>
 <div id="toast"></div>
 <div id="wrHome" hidden></div>
-<!--I18N--><script src="i18n/zh-TW.js?v=v3.2.2"></script><script src="i18n/en.js?v=v3.2.2"></script><script src="i18n/i18n.js?v=v3.2.2"></script><!--/I18N-->
-<!--CORE--><script src="core.js?v=v3.2.2"></script><!--/CORE-->
-<!--CODEC--><script src="recordcode.js?v=v3.2.2"></script><!--/CODEC-->
-<!--LITEFLOW--><script src="liteflow.js?v=v3.2.2"></script><!--/LITEFLOW-->
-<!--VISION--><script src="vision.js?v=v3.2.2"></script><!--/VISION-->
-<!--FBCFG--><script src="firebase-config.js?v=v3.2.2"></script><!--/FBCFG-->
-<!--CLOUD--><script src="cloud.js?v=v3.2.2"></script><!--/CLOUD-->
-<!--MEMBER--><script src="member.js?v=v3.2.2"></script><script src="member-friends.js?v=v3.2.2"></script><script src="member-admin.js?v=v3.2.2"></script><!--/MEMBER-->
-<!--PRESS--><script src="press.js?v=v3.2.2"></script><!--/PRESS-->
-<!--XHAIR--><script src="crosshair.js?v=v3.2.2"></script><!--/XHAIR-->
-<!--THEMEFX--><script src="themefx.js?v=v3.2.2"></script><!--/THEMEFX-->
-<!--LAYOUT--><script src="layout.js?v=v3.2.2"></script><!--/LAYOUT-->
-<!--DOCK--><script src="dock.js?v=v3.2.2"></script><!--/DOCK-->
-<!--APP--><script src="app-base.js?v=v3.2.2"></script><script src="app-forecast.js?v=v3.2.2"></script><script src="app-lite.js?v=v3.2.2"></script><script src="app-photo.js?v=v3.2.2"></script><script src="app-mods.js?v=v3.2.2"></script>
-<script src="app-analysis.js?v=v3.2.2"></script><script src="sius-img.js?v=v3.2.2"></script><script src="sius.js?v=v3.2.2"></script><script src="sius-ocr.js?v=v3.2.2"></script><script src="sius-x-parse.js?v=v3.2.2"></script><script src="sius-x-align.js?v=v3.2.2"></script><script src="sius-x-check.js?v=v3.2.2"></script><script src="sius-x-img.js?v=v3.2.2"></script><script src="sius-x-core.js?v=v3.2.2"></script><script src="sius-arrow.js?v=v3.2.2"></script><script src="sius-reread.js?v=v3.2.2"></script><script src="sius-x.js?v=v3.2.2"></script><script src="sius-v3.js?v=v3.2.2"></script><script src="sius-pp.js?v=v3.2.2"></script><script src="sius-owner.js?v=v3.2.2"></script><script src="app-sius.js?v=v3.2.2"></script><script src="report.js?v=v3.2.2"></script><script src="app-records.js?v=v3.2.2"></script><script src="app-nav.js?v=v3.2.2"></script><script src="app.js?v=v3.2.2"></script><script src="app-account.js?v=v3.2.2"></script><script src="app-back.js?v=v3.2.2"></script><script src="app-coach.js?v=v3.2.2"></script><script src="app-home.js?v=v3.2.2"></script><script src="pdf-report.js?v=v3.2.2"></script><script src="pdf-export.js?v=v3.2.2"></script><script src="pdf-glyphs.js?v=v3.2.2"></script><script src="pdf-target.js?v=v3.2.2"></script><!--/APP-->
+<!--VERSION--><script src="version.js?v=v3.3.0"></script><!--/VERSION-->
+<!--I18N--><script src="i18n/zh-TW.js?v=v3.3.0"></script><script src="i18n/en.js?v=v3.3.0"></script><script src="i18n/i18n.js?v=v3.3.0"></script><!--/I18N-->
+<!--CORE--><script src="core.js?v=v3.3.0"></script><!--/CORE-->
+<!--CODEC--><script src="recordcode.js?v=v3.3.0"></script><!--/CODEC-->
+<!--LITEFLOW--><script src="liteflow.js?v=v3.3.0"></script><!--/LITEFLOW-->
+<!--VISION--><script src="vision.js?v=v3.3.0"></script><!--/VISION-->
+<!--FBCFG--><script src="firebase-config.js?v=v3.3.0"></script><!--/FBCFG-->
+<!--CLOUD--><script src="cloud.js?v=v3.3.0"></script><!--/CLOUD-->
+<!--MEMBER--><script src="member.js?v=v3.3.0"></script><script src="member-friends.js?v=v3.3.0"></script><script src="member-admin.js?v=v3.3.0"></script><!--/MEMBER-->
+<!--PRESS--><script src="press.js?v=v3.3.0"></script><!--/PRESS-->
+<!--XHAIR--><script src="crosshair.js?v=v3.3.0"></script><!--/XHAIR-->
+<!--THEMEFX--><script src="themefx.js?v=v3.3.0"></script><!--/THEMEFX-->
+<!--LAYOUT--><script src="layout.js?v=v3.3.0"></script><!--/LAYOUT-->
+<!--DOCK--><script src="dock.js?v=v3.3.0"></script><!--/DOCK-->
+<!--APP--><script src="app-base.js?v=v3.3.0"></script><script src="app-forecast.js?v=v3.3.0"></script><script src="app-lite.js?v=v3.3.0"></script><script src="app-photo.js?v=v3.3.0"></script><script src="app-mods.js?v=v3.3.0"></script>
+<script src="app-analysis.js?v=v3.3.0"></script><script src="sius-img.js?v=v3.3.0"></script><script src="sius.js?v=v3.3.0"></script><script src="sius-ocr.js?v=v3.3.0"></script><script src="sius-x-parse.js?v=v3.3.0"></script><script src="sius-x-align.js?v=v3.3.0"></script><script src="sius-x-check.js?v=v3.3.0"></script><script src="sius-x-img.js?v=v3.3.0"></script><script src="sius-x-core.js?v=v3.3.0"></script><script src="sius-arrow.js?v=v3.3.0"></script><script src="sius-reread.js?v=v3.3.0"></script><script src="sius-x.js?v=v3.3.0"></script><script src="sius-v3.js?v=v3.3.0"></script><script src="sius-pp.js?v=v3.3.0"></script><script src="sius-owner.js?v=v3.3.0"></script><script src="app-sius.js?v=v3.3.0"></script><script src="report.js?v=v3.3.0"></script><script src="app-records.js?v=v3.3.0"></script><script src="app-nav.js?v=v3.3.0"></script><script src="app.js?v=v3.3.0"></script><script src="app-account.js?v=v3.3.0"></script><script src="app-back.js?v=v3.3.0"></script><script src="app-coach.js?v=v3.3.0"></script><script src="app-home.js?v=v3.3.0"></script><script src="pdf-report.js?v=v3.3.0"></script><script src="pdf-export.js?v=v3.3.0"></script><script src="pdf-glyphs.js?v=v3.3.0"></script><script src="pdf-target.js?v=v3.3.0"></script><!--/APP-->
 <script>
 (function () {
   var need = [['wrT','i18n'],['BMCore','core.js'],['BMCode','recordcode.js'],['BMLite','liteflow.js'],['BMVision','vision.js'],['WRCloud','cloud.js'],['WRMember','member.js'],['WRMemberParts','member.js'],['WRPress','press.js'],['WRCrosshair','crosshair.js'],['WRFx','themefx.js'],['WRLayout','layout.js'],['WRDock','dock.js'],['WRApp','app-base.js'],['BMApp','app.js']];
