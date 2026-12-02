@@ -82,6 +82,7 @@
           if (P.sgMark && P.sgMark.ok) P.sgChecked = true;
           P.markInfo = { total: hs.length, xn: xn, sg: !!(P.sgMark && P.sgMark.sighter) };
           if (xn || sgAuto) markNote = { sh: sh, xn: xn, sg: sgAuto };
+          if (autoSw && sgAuto) autoSw.sg = true; // v3.4.1：記住這次換靶種時順便自動設了試射，按「復原」要一起取消
           sh.calib = { mode: P.mode, rms: C.round(P.T.rms, 3), rotDeg: P.rotDeg || 0, at: new Date().toISOString() };
         } else { P.markInfo = null; sh.calib = { mode: 'failed', reason: P.info && P.info.reason || '', at: new Date().toISOString() }; } // C7：校正失敗就清掉舊的 X 資訊
       } catch (e) { P.T = null; P.markInfo = null; P.info = { reason: wrT('app.analysis_error', [e.message]) }; }
@@ -99,6 +100,8 @@
   // 自動換靶種的「復原」：換回原本選的靶種，用它重新分析這張（之後不再自動換，提示改成警告）
   function anaUndoAutoSwitch(A) {
     var P = anaPhotos[A.sh.id]; if (!P || acur.sheets.indexOf(A.sh) < 0 || acur.targetId !== A.to) return;
+    // v3.4.1 復原 bug：換靶種那次自動設的試射也要回到未設（P.sgChecked 留著＝重跑時不再自動判斷試射，使用者要再自己設）
+    if (A.sg && A.sh.sighter) delete A.sh.sighter;
     acur.targetId = A.from; P.noAuto = true; P.manRot = 0; P._mismAsked = true; AV.reset(); fillAnaCalRing(); if (App.curTab === 'analysis') App.syncTargetSel();
     anaProcess(A.sh); toast(wrT('app.changed_back_to', [T[A.from].name]));
   }
@@ -139,6 +142,8 @@
   $('anaCam').onchange = function () { anaEnqueue(this.files); this.value = ''; };
   $('anaPick').onchange = function () { anaEnqueue(this.files); this.value = ''; };
   $('anaFile').onchange = function () { anaEnqueue(this.files); this.value = ''; };
+  // v3.4.1：唯讀檢視裡寶寶照常能用，但相簿／拍下一張／檔案會把照片加進對方的紀錄 → 按下去先提示、不開選擇器（不用拍完才被擋）
+  $('anaDock').addEventListener('click', function (e) { if (ro && e.target.closest('#anaPickBtn,#anaCamBtn,#anaFileBtn')) { e.preventDefault(); e.stopPropagation(); toast(wrT('app.ro_close_first')); } }, true);
   function anaPhotoDraw() {
     var sh = selSheet(), P = sh && anaPhotos[sh.id], svg = $('anaPhotoSvg');
     while (svg.firstChild) svg.removeChild(svg.firstChild);

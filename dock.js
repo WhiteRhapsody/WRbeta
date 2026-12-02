@@ -26,6 +26,7 @@
   function W() { return window.innerWidth || document.documentElement.clientWidth || 400; }
   function H() { return window.innerHeight || document.documentElement.clientHeight || 800; }
   function hideEdge() { return st.edge === 'home' ? 'left' : st.edge; }
+  function canShow() { try { return getComputedStyle(D).display !== 'none'; } catch (e) { return true; } }
   function vis(el) { if (!el) return false; var r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).display !== 'none'; }
   // 可用區域：標題列（C 的小圓點列）下面、功能列（A 圖示列／Lite 步驟列）上面
   function lines() {
@@ -95,6 +96,9 @@
     var edge = hideEdge(), live = lively();
     if (st.edge !== 'home') { var len = (edge === 'left' || edge === 'right') ? H() : W(); place(st.edge, at != null ? clamp(at / len, 0, 1) : st.pos); }
     if (!hidden) { arm(); return; }
+    // v3.4.1 寶寶不見 bug：按鈕組被整個藏起來（例如好友分享的唯讀檢視 body.ana-ro #anaDock{display:none}）時，
+    //   從小圓拉出／點小圓會把小圓收掉、按鈕又出不來 → 畫面上什麼都沒有。這時候不叫出來，小圓留在原地（貼邊規則不變）
+    if (!instant && !canShow()) return;
     var wasMorph = morphStop();
     hidden = false; hideEye(!instant && !wasMorph);
     if (live && !instant && cfg.morph) { morphReveal(edge, wasMorph); arm(); return; }

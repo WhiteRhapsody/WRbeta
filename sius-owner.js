@@ -58,6 +58,45 @@
     var body = new Blob(['--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + meta + '\r\n--' + b + '\r\nContent-Type: ' + (type || blob.type || 'application/octet-stream') + '\r\n\r\n', blob, '\r\n--' + b + '--'], { type: 'multipart/related; boundary=' + b });
     return api(UP, { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body: body });
   }
+  function put(parent, name, blob, type) { return blob && blob.size >= RES_MIN ? resumable(parent, name, blob, type) : upload(parent, name, blob, type); }
+  // v3.4.1 Drive 續傳（同一個檔從斷掉的地方接著傳）：1 MB 以上的檔（手機照片）改用 Drive 的 resumable upload——
+  //   先開一個上傳工作階段（POST uploadType=resumable，回應的 Location＝工作階段網址，記在 sessions），再 PUT 檔案；
+  //   斷掉後再試（同一次或再按一次）：先 PUT「Content-Range: bytes */總長」問伺服器收到哪裡（308＋Range: bytes=0-N），
+  //   只送 N+1 之後的部分；已經完成（200／201）就不再送；工作階段過期（404／410）就重開一個從頭傳。
+  //   小檔（清單 JSON／CSV、小圖）照舊用 multipart（一個請求，全有或全無）。工作階段只記在記憶體（這次開著的頁面），不存檔。
+  var UPR = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name', RES_MIN = 1 << 20, sessions = {};
+  function raw(url, o) {
+    o = o || {}; o.headers = o.headers || {}; o.headers.Authorization = 'Bearer ' + tok;
+    return fetch(url, o).then(function (r) { if (r.status === 401) { tok = null; throw new Error('401'); } return r; });
+  }
+  function bad(r) { return r.text().then(function (t) { throw new Error(r.status + ' ' + String(t || '').slice(0, 120)); }); }
+  function resumable(parent, name, blob, type) {
+    var key = parent + '/' + name, total = blob.size, ct = type || blob.type || 'application/octet-stream';
+    function open() {
+      return raw(UPR, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': ct, 'X-Upload-Content-Length': String(total) }, body: JSON.stringify({ name: name, parents: [parent] }) })
+        .then(function (r) { if (!r.ok) return bad(r); var loc = r.headers.get('Location'); if (!loc) throw new Error('resumable: no Location'); sessions[key] = loc; return 0; });
+    }
+    function status(loc) { // 回傳下一個要送的位元組；-1＝伺服器已經收完；null＝工作階段不在了
+      return raw(loc, { method: 'PUT', headers: { 'Content-Range': 'bytes */' + total } }).then(function (r) {
+        if (r.status === 200 || r.status === 201) return -1;
+        if (r.status === 308) { var m = /bytes=0-(\d+)/.exec(r.headers.get('Range') || ''); return m ? Math.min(total, +m[1] + 1) : 0; }
+        if (r.status === 404 || r.status === 410) return null;
+        return bad(r);
+      });
+    }
+    function send(from) {
+      if (from < 0 || from >= total) { delete sessions[key]; return Promise.resolve({ name: name }); }
+      var h = { 'Content-Range': 'bytes ' + from + '-' + (total - 1) + '/' + total };
+      return raw(sessions[key], { method: 'PUT', headers: h, body: from ? blob.slice(from) : blob }).then(function (r) {
+        if (r.ok) { delete sessions[key]; return r.json().catch(function () { return { name: name }; }); }
+        if (r.status === 404 || r.status === 410) delete sessions[key]; // 下次重開
+        return bad(r);
+      });
+    }
+    var p = sessions[key] ? status(sessions[key]).then(function (n) { if (n === null) { delete sessions[key]; return open(); } return n; }) : open();
+    return p.then(send);
+  }
+  function hasSession(parent, name) { return !!sessions[parent + '/' + name]; }
   // v3.2.0（上傳中斷可以續傳）：網路斷線／429／5xx 自動重試（最多 RETRY 次、間隔加長）；
   // 同一批（同一個檔名前綴）再按一次：先看資料夾裡已經有哪些檔名，只補傳還沒上去的（multipart 一個檔不是全有就是全無，不會留半個檔）
   var RETRY = 3, WAIT = 1200;
@@ -80,7 +119,8 @@
       if (have && have[j.name]) { skipped++; return next(); }
       var tries = 0;
       // 重送前先看資料夾裡是不是其實已經建好了（伺服器收到、回應斷掉）→ 不重複建檔（Carbon 審查）
-      return retry(function () { var k = tries++; return (k ? namesIn(fid).then(function (h) { return h[j.name] ? 'had' : upload(fid, j.name, j.blob, j.type); }) : upload(fid, j.name, j.blob, j.type)); }).then(function () { sent++; if (have) have[j.name] = 1; return next(); });
+      // v3.4.1：大檔有沒傳完的工作階段 → 直接問伺服器收到哪裡、接著傳（不用先查檔名）
+      return retry(function () { var k = tries++; return (k && !hasSession(fid, j.name) ? namesIn(fid).then(function (h) { return h[j.name] ? 'had' : put(fid, j.name, j.blob, j.type); }) : put(fid, j.name, j.blob, j.type)); }).then(function () { sent++; if (have) have[j.name] = 1; return next(); });
     };
     return next();
   }
@@ -241,6 +281,6 @@
   }
   var api2 = { isOwner: isOwner, hasClient: function () { return !!cid(); }, connected: connected, token: token, preload: function () { if (cid()) loadGis().catch(function () {}); },
     uploadPhotos: uploadPhotos, uploadText: uploadText, serialize: serialize, safeName: safeName, download: download, askName: askName, stamp: stamp, dirName: dirName, ROOT_DIR: ROOT_DIR,
-    uploadReview: uploadReview, photoNames: photoNames, toCsv: toCsv, scanList: scanList, scanGet: scanGet, scanPut: scanPut, scanDel: scanDel, scanMark: scanMark, MAX_SCANS: MAXS, DB_NAME: DBN, DB_VERSION: DBV };
+    uploadReview: uploadReview, photoNames: photoNames, _resumable: resumable, RES_MIN: RES_MIN, toCsv: toCsv, scanList: scanList, scanGet: scanGet, scanPut: scanPut, scanDel: scanDel, scanMark: scanMark, MAX_SCANS: MAXS, DB_NAME: DBN, DB_VERSION: DBV };
   root.WRSiusOwner = api2;
 })(window);

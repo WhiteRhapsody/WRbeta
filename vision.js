@@ -485,7 +485,8 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
           var v = bilinear(g, w, h, P[0], P[1]); if (v < 0) continue; m++; if (v < thr) dk++; }
         if (m < 8) continue; var A = dk / m, B = cells[t][2]; n++; sa += A; sb += B; saa += A * A; sbb += B * B; sab += A * B;
       }
-      var va = saa - sa * sa / n, vb = sbb - sb * sb / n; cor.push(n > 300 && va > 0 && vb > 0 ? (sab - sa * sb / n) / Math.sqrt(va * vb) : 0);
+      if (!(n > 300)) { cor.push(0); continue; } // v3.4.1（雙子）：樣本不夠（含 n=0）直接回 0，不去算 0/0；結果跟以前一樣
+      var va = saa - sa * sa / n, vb = sbb - sb * sb / n; cor.push(va > 0 && vb > 0 ? (sab - sa * sb / n) / Math.sqrt(va * vb) : 0);
     }
     return cor;
   }
@@ -1069,6 +1070,6 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
   }
 
   var api = { xMarks: xMarks, sighterMark: sighterMark, autoUpright: autoUpright, layoutUpright: layoutUpright, uprightAuto: uprightAuto, estimateRotation: estimateRotation, applyT: applyT, invertAffine: invertAffine, refineProjective: refineProjective, chromaFromRGBA: chromaFromRGBA, rotateAffine: rotateAffine, grayFromRGBA: grayFromRGBA, calibrate: calibrate, detectHoles: detectHoles, findBlackBlob: findBlackBlob, findBlackBlobs: findBlackBlobs, fitConic: fitConic, affineFromEllipse: affineFromEllipse };
-  api._internal = { median: median, selectK: selectK, minmaxFilter: minmaxFilter, robustPlane: robustPlane, upCells: upCells }; // 審查 C12：只給單元測試用（test/v340_synth.test.js），app 不呼叫
+  api._internal = { median: median, selectK: selectK, minmaxFilter: minmaxFilter, robustPlane: robustPlane, upCells: upCells, upCor: upCor }; // 審查 C12：只給單元測試用（test/v340_synth.test.js），app 不呼叫
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.BMVision = api;
 })(typeof window !== 'undefined' ? window : this);

@@ -1633,18 +1633,21 @@ body.fx-anim .mb-cheat.shake{animation:mbShake .42s ease both}
 #tab-analysis .wr-pop .pi.wipe small{color:#fff;opacity:.9}
 #tab-analysis .wr-pop .pi:disabled{opacity:.45}
 /* v2.5.0 唯讀檢視（好友分享、預報對照分析） */
-.ana-robar{position:sticky;top:calc(env(safe-area-inset-top,0px) + 4px);z-index:30;display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:8px 10px;border-radius:14px;
-  background:var(--card,#fff);border:2px solid var(--accent,#ff6a2a);box-shadow:0 6px 18px rgba(0,0,0,.12)}
+.ana-robar{position:relative;z-index:30;display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:8px 10px;border-radius:14px;
+  background:var(--w-popBg,#fff);color:var(--w-popTx,#1d1d1b);border:2px solid var(--w-popBd,#ff6a2a);box-shadow:0 6px 18px rgba(0,0,0,.12)}
+/* v3.4.1 深色主題配色 bug：原本用不存在的 --card／--accent 變數，深色主題會變白底淡字；改跟主題的彈出框配色。
+   v3.4.1 不再 sticky：原本往下捲也一直蓋在畫面最上面；改成留在分析頁頂端、跟著內容捲走（關閉鈕、唯讀說明都還在，捲回頂端就看得到） */
 .ana-robar[hidden]{display:none}
 .ana-ro-tx{flex:1;min-width:0;display:flex;flex-direction:column}
 .ana-ro-tx b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ana-ro-tx small{font-size:12px;opacity:.75;line-height:1.35}
 .ana-ro-btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-.ana-ro-btns .wr-pill{min-height:44px;padding:0 14px}
-.ana-ro-btns .wr-pill.pri{background:var(--accent,#ff6a2a);color:#fff;border-color:transparent}
+.ana-ro-btns .wr-pill{min-height:44px;padding:0 14px;color:var(--w-popTx,#1d1d1b)}
+.ana-ro-btns .wr-pill.pri{background:var(--w-acc,#ff6a2a);color:var(--w-accTx,#fff);border-color:transparent}
 body.ana-ro #anaNew,body.ana-ro .ana-pen,body.ana-ro #anaSaved,body.ana-ro .ana-dotsep,body.ana-ro #anaModeBtns,body.ana-ro #anaModeBar,body.ana-ro .ana-rbtns,
-body.ana-ro #anaViewSeg,body.ana-ro .ana-ctrl,body.ana-ro #anaDock,body.ana-ro .ana-code-card,body.ana-ro .ana-share-card,body.ana-ro #anaChips [data-id="add"],
+body.ana-ro #anaViewSeg,body.ana-ro .ana-ctrl,body.ana-ro .ana-code-card,body.ana-ro .ana-share-card,body.ana-ro #anaChips [data-id="add"],
 body.ana-ro #anaCalPop,body.ana-ro #anaClearPop{display:none!important}
+/* v3.4.1（White 2026-12-03「給我整個修好 不管是不是唯讀」）：唯讀檢視裡寶寶（#anaDock）照常顯示、拖動、展開；會改到對方紀錄的「加照片」在 app-analysis.js 擋掉 */
 body.ana-ro #anaName{pointer-events:none}
 .ana-share-card{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .ana-share-card[hidden]{display:none}
