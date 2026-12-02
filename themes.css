@@ -1699,8 +1699,7 @@ body.ana-ro #anaName{pointer-events:none}
 body.lt-cyberpunk .wr-back .wb-ic{box-shadow:0 0 12px rgba(255,43,140,.6),0 0 0 3px rgba(0,240,255,.18)}
 body.lt-tron .wr-back .wb-ic{box-shadow:0 0 14px rgba(255,138,31,.8),0 0 0 3px rgba(70,210,255,.18)}
 @media (prefers-reduced-motion: reduce){.wr-back .wb-ic{transition:none!important;animation:none!important}}
-/* 上一頁出現時，把分析頁左上角分數卡往右移，避免被浮動按鈕擋住 */
-body.can-back.on-analysis #tab-analysis .ana-info{left:58px;max-width:calc(100% - 170px)}
+/* v3.4.2（White 2026-12-03）：分析頁左上角成績卡不再為「‹ 上一頁」往右讓位，永遠靠左跟「群中心」那排切齊（上一頁鈕是浮動的，疊在上面沒關係） */
 /* v2.6.1 「‹ 上一頁」不能蓋住各頁最上方的字：設定/說明子標籤整排往下讓位、預報靶面資訊框右移、鬼影提示左右讓位 */
 body.can-back #tab-about .st-tabs{margin-top:46px}
 body.can-back #tab-predict .pf-info{left:58px;max-width:calc(100% - 170px)}
@@ -2686,3 +2685,56 @@ body.ana-ro #anaAllMenu{display:none!important}
 #anaBox.ana-sw-el{animation:anaSwEL .26s ease-out}
 #anaBox.ana-sw-er{animation:anaSwER .26s ease-out}
 @media (prefers-reduced-motion:reduce){#anaBox.ana-sw-l,#anaBox.ana-sw-r,#anaBox.ana-sw-el,#anaBox.ana-sw-er{animation:none!important}}
+
+/* ---------- v3.4.2（White 2026-12-03，Figma仔 F1／B 版）分析頁數據卡改整行資料列 ----------
+ * 只用主題變數（--w-tx／--w-tx2／--w-accTxt／--w-cardBd／--w-card），不寫死米白或金色；亮色與暗色主題都靠這幾個變數保證對比。
+ * 列（.srow）：圖示 24px＋標題 16px/800＋小字在左、數值在右；總分（.key）強調色外框＋強調色數值；60發預估（.dim）數值淡灰。
+ * 區塊（.ssec）：平均偏移、各環發數、每10發小計；標題 15px/800、圖示 20px。全寬（編輯版面裡切成半寬也不會爆版）。 */
+.sr-only,.ana-dh #anaStatsTitle.sr-only{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0, 0, 0, 0);clip-path:inset(50%);white-space:nowrap;border:0}
+.ana-dh{justify-content:flex-end}
+#anaMods .stat.srow{display:grid;grid-template-columns:24px minmax(0,1fr) auto;grid-template-areas:"ic k v" "ic s v";column-gap:12px;row-gap:0;align-content:center;align-items:center;min-height:62px;padding:8px 14px;margin:0}
+#anaMods .stat.srow.has-ic,#anaMods .stat.ssec.has-ic{margin:0;overflow:visible}
+#anaMods .stat.srow>.mod-ic{grid-area:ic;position:static;display:grid;place-items:center;width:44px;height:44px;min-height:44px;margin:-10px;justify-self:center;align-self:center;color:var(--w-accTxt,#e8590c)}
+#anaMods .stat.srow.has-ic .mod-ic-b,#anaMods .stat.ssec.has-ic .mod-ic-b{position:static;left:auto;top:auto;width:24px;height:24px;border:0;border-radius:0;background:none;background-color:transparent;box-shadow:none}
+#anaMods .stat.srow.has-ic .mod-ic-b::before,#anaMods .stat.ssec.has-ic .mod-ic-b::before{display:none}
+#anaMods .stat.srow.has-ic .mod-ic-b .mod-svg{width:24px;height:24px;filter:none}
+#anaMods .stat.srow>.k{grid-area:k;align-self:end;display:block;min-height:0;font-size:16px;font-weight:800;line-height:22px;letter-spacing:0;color:var(--w-tx)}
+#anaMods .stat.srow>.s{grid-area:s;align-self:start;font-size:11.5px;line-height:15px;color:var(--w-tx2)}
+#anaMods .stat.srow>.v{grid-area:v;justify-self:end;text-align:right;margin:0;font-size:26px;line-height:30px;white-space:nowrap;color:var(--w-tx)}
+#anaMods .stat.srow>.v small{font-size:14px;font-weight:700;margin-left:3px;color:var(--w-tx2)}
+#anaMods .stat.srow.key{border-color:var(--w-accTxt);background:linear-gradient(90deg,color-mix(in srgb,var(--w-accTxt) 10%,transparent),transparent 72%),var(--w-card)}
+#anaMods .stat.srow.key>.v{font-size:32px;line-height:36px;color:color-mix(in srgb,var(--w-accTxt) 80%,var(--w-tx))} /* 強調色微往主題字色靠，亮色主題橘字才有 3:1 以上 */
+#anaMods .stat.srow.dim>.v{color:color-mix(in srgb,var(--w-tx) 62%,transparent)}
+#anaMods .stat.srow.lay-w-half{grid-template-columns:24px minmax(0,1fr);grid-template-areas:"ic k" "ic s" "v v";row-gap:2px}
+#anaMods .stat.srow.lay-w-half>.v{justify-self:start;text-align:left;font-size:24px}
+#anaMods .stat.srow.lay-w-half.key>.v{font-size:28px}
+#anaMods .stat.ssec{display:block;padding:12px 14px;margin:0}
+#anaMods .stat.ssec>.k{display:flex;align-items:center;gap:6px;min-height:22px;font-size:15px;font-weight:800;line-height:22px;letter-spacing:0;color:var(--w-tx)}
+#anaMods .stat.ssec.has-ic>.k>.mod-ic{position:static;display:grid;place-items:center;width:44px;height:44px;min-height:44px;margin:-12px;flex:none;color:var(--w-accTxt,#e8590c)}
+#anaMods .stat.ssec.has-ic .mod-ic-b .mod-svg{width:20px;height:20px;filter:none}
+#anaMods .stat.ssec.has-ic .mod-ic-b{width:20px;height:20px}
+#anaMods .stat.ssec>.v{color:var(--w-tx)}
+#anaMods .stat.sx-offset{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"k x" "v x" "s x";column-gap:14px;align-items:center;align-content:center}
+#anaMods .stat.sx-offset>.k{grid-area:k}
+#anaMods .stat.sx-offset>.v{grid-area:v;margin-top:2px;font-size:26px;line-height:34px}
+#anaMods .stat.sx-offset>.s{grid-area:s;margin-top:2px;font-size:11.5px;line-height:17px;color:var(--w-tx2)}
+#anaMods .sx-cross-w{grid-area:x;display:flex;flex-direction:column;align-items:center;width:96px}
+#anaMods .sx-cross{position:relative;width:84px;height:84px;flex:none;border-radius:50%;border:1px solid color-mix(in srgb,var(--w-accTxt) 55%,transparent);background:color-mix(in srgb,var(--w-tx) 6%,transparent)}
+#anaMods .sx-cross::before,#anaMods .sx-cross::after{content:"";position:absolute;background:var(--w-tx2);opacity:.7}
+#anaMods .sx-cross::before{left:50%;top:6px;bottom:6px;width:1px}
+#anaMods .sx-cross::after{top:50%;left:6px;right:6px;height:1px}
+#anaMods .sx-ring{position:absolute;inset:22px;border:1px dashed var(--w-tx2);border-radius:50%;opacity:.8}
+#anaMods .sx-dot{position:absolute;z-index:1;width:10px;height:10px;border-radius:50%;background:var(--w-accTxt);box-shadow:0 0 0 3px color-mix(in srgb,var(--w-accTxt) 28%,transparent)}
+#anaMods .sx-cross-w small{margin-top:3px;font-size:11px;line-height:13px;text-align:center;color:var(--w-tx2)}
+#anaMods .stat.sx-offset.lay-w-half{grid-template-columns:minmax(0,1fr);grid-template-areas:"k" "v" "s" "x";row-gap:2px}
+#anaMods .stat.sx-offset.lay-w-half .sx-cross-w{margin-top:6px}
+#anaMods .sx-rr{display:flex;margin-top:10px}
+#anaMods .sx-rr>div{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:flex-start;padding-left:12px;border-left:1px solid color-mix(in srgb,var(--w-tx2) 45%,transparent);line-height:1}
+#anaMods .sx-rr>div:first-child{border-left:0;padding-left:0}
+#anaMods .sx-rr em{font-style:normal;font-size:11.5px;color:var(--w-tx2);margin-bottom:4px;white-space:nowrap}
+#anaMods .sx-rr b{font-family:"Noto Serif TC","Noto Serif CJK TC","Source Han Serif TC","Songti TC",Georgia,serif;font-size:26px;font-weight:700;line-height:30px;font-variant-numeric:lining-nums tabular-nums;color:var(--w-tx)}
+#anaMods .sx-rr .top b{color:color-mix(in srgb,var(--w-accTxt) 80%,var(--w-tx))}
+#anaMods .sx-rr .z b{color:var(--w-tx2)}
+#anaMods .stat.sx-rings.lay-w-half .sx-rr{flex-wrap:wrap;row-gap:8px}
+#anaMods .stat.sx-rings.lay-w-half .sx-rr>div{flex:0 0 33%;border-left:0;padding-left:0}
+body.lt-cyberpunk #tab-analysis #anaMods .stat.srow.has-ic,body.lt-cyberpunk #tab-analysis #anaMods .stat.ssec.has-ic{clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}

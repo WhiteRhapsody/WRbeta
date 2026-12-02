@@ -879,9 +879,10 @@
     else acur.sheets.forEach(function (s2, k) { if (isSighter(s2) && !incSg()) return; s2.shots.forEach(function (q, i) { out.push({ q: q, sheet: k + 1, i: i + 1, color: SHEET_COLORS[k % SHEET_COLORS.length] }); }); }); // v2.9.2：合併不含試射
     return out;
   }
-  App.anaExtraHTML = function (t, st, set, single) { return anaExtraHTML(t, st, set, single); }; // v3.0 beta：小白單畫面也用同一套分析模塊
-  function anaExtraHTML(t, st, set, single) {
+  App.anaExtraHTML = function (t, st, set, single, siusPage) { return anaExtraHTML(t, st, set, single, siusPage); }; // v3.0 beta：小白單畫面也用同一套分析模塊
+  function anaExtraHTML(t, st, set, single, siusPage) {
     var M = App.mods, h = '', card = function (title, body, cls, id) { return '<div class="ana-card ' + (cls || '') + '" data-mod="' + id + '" data-mod-name="' + esc(M.plain(title)) + '"><div class="ana-ct">' + M.plain(title) + '</div>' + body + '</div>'; };
+    if (!siusPage && App.siusCards) try { h += App.siusCards(t, set, single, selSheet(), 'rhythm'); } catch (e) {} // v3.4.2：射擊節奏預設排在「每10發小計」正下方（分析頁；小白單頁面照舊）
     // v2.5.0 預報對照分析（唯讀檢視）：預報專屬模塊放最前面
     var cmp = App.anaRO && App.anaRO.pairs;
     if (cmp && cmp.length) h += M.callactCard(t, cmp) + M.centersCard(t, cmp) + M.calltrendCard(cmp);
@@ -914,7 +915,7 @@
     }
     h += card(wrT('app.trend'), tb || wrT('app.a_trend_needs_2_targets'), 'trend', 'trend');
     // v2.9.3 小白單（SIUS）：核對卡（印的分數 vs 依 X/Y 重算）＋射擊節奏卡（有時間的彈著才出現）；畫面在 app-sius.js
-    if (App.siusCards) try { h += App.siusCards(t, set, single, selSheet()); } catch (e) {}
+    if (App.siusCards) try { h += App.siusCards(t, set, single, selSheet(), siusPage ? '' : 'check'); } catch (e) {}
     // 8 小數分分布
     h += card(wrT('app.decimal_score_distribution'), wrT('app.one_bar_per_0_1', [histChart(st.hist)]), 'hist', 'hist');
     return h;
@@ -1061,7 +1062,7 @@
     stT.classList.toggle('inc-sg', !sh && incSgOn());
     if (!sh && incSgOn()) { var isp = document.createElement('span'); isp.className = 'ana-sgp ana-incsgp'; var ipt = wrT('app.inc_sg_paren'); isp.textContent = ipt.trim(); if (/^\s/.test(ipt)) stT.appendChild(document.createTextNode(' ')); stT.appendChild(isp); }
     if (sh && isSighter(sh)) { var sgp = document.createElement('span'); sgp.className = 'ana-sgp'; var pt = wrT('app.sighter_paren'); sgp.textContent = pt.trim(); if (/^\s/.test(pt)) stT.appendChild(document.createTextNode(' ')); stT.appendChild(sgp); }
-    renderStats($('anaStats'), t, st);
+    renderStats($('anaStats'), t, st, { rows: true, nSub: !sh && nCounted() > 1 ? wrT('app.rows_merged', [nCounted()]) : '' }); // v3.4.2：整行資料列版型
     $('anaExtra').innerHTML = anaExtraHTML(t, st, set, !!sh);
     // 每張小計
     var tb = '';

@@ -175,14 +175,38 @@
   }
 
   // ---------- 數據面板 ----------
-  function stat(k, v, s, wide, id) { return '<div class="stat' + (wide ? ' wide' : '') + '"' + (id ? ' data-mod="' + id + '" data-mod-name="' + App.esc(String(k)) + '"' : '') + '><div class="k">' + k + '</div><div class="v">' + v + '</div>' + (s ? '<div class="s">' + s + '</div>' : '') + '</div>'; }
+  function stat(k, v, s, wide, id, cls) { return '<div class="stat' + (wide ? ' wide' : '') + (cls ? ' ' + cls : '') + '"' + (id ? ' data-mod="' + id + '" data-mod-name="' + App.esc(String(k)) + '"' : '') + '><div class="k">' + k + '</div><div class="v">' + v + '</div>' + (s ? '<div class="s">' + s + '</div>' : '') + '</div>'; }
   function offsetText(x, y) {
     var h = Math.abs(x) < 0.005 ? '' : (x > 0 ? wrT('core.right_2') : wrT('core.left_2')) + f2(Math.abs(x)) + 'mm';
     var v = Math.abs(y) < 0.005 ? '' : (y > 0 ? wrT('core.up') : wrT('core.down')) + f2(Math.abs(y)) + 'mm';
     return [h, v].filter(Boolean).join(wrT('app.x_2')) || '0';
   }
-  function renderStats(box, t, st) {
+  /* v3.4.2（White 2026-12-03，Figma仔 F1／B 版）分析頁數據卡改成「整行資料列」：圖示＋標題＋小字在左、數值在右；
+   * 平均偏移＝整寬卡＋十字示意圖（示意，不是實際比例）；各環發數＝一排數字。opts.rows＝true 才用（預報／實際／小白單頁面照舊）。
+   * 顏色一律走主題變數（--w-*，見 themes.css 結尾的 v3.4.2 區塊），不寫死。 */
+  function offsetCross(st) {
+    var r = st.meanR || 0, m = Math.min(1, r / 10) * 30, dx = r > 1e-9 ? st.meanX / r * m : 0, dy = r > 1e-9 ? st.meanY / r * m : 0; // 只示意方向與大小趨勢（10mm 以上畫滿），不是實際比例
+    return '<div class="sx-cross-w"><div class="sx-cross" role="img" aria-label="' + App.esc(wrT('app.offset_diagram_aria')) + '"><i class="sx-ring"></i><i class="sx-dot" style="left:calc(50% + ' + dx.toFixed(1) + 'px - 5px);top:calc(50% - ' + dy.toFixed(1) + 'px - 5px)"></i></div><small>' + App.esc(wrT('app.offset_diagram_note')) + '</small></div>';
+  }
+  function renderStatRows(box, t, st, opts) {
+    var h = '', counts = st.counts || {}, series = st.series || [];
+    var ring = function (n, c, top) { return '<div class="' + (c ? (top ? 'top' : '') : 'z') + '"><em>' + (n === 'below7' ? wrT('app.ring_below7') : wrT('app.ring_n', [n])) + '</em><b>' + (c || 0) + '</b></div>'; }; // 0 發＝灰；10、9 環有發數＝強調色；counts／series 缺欄位當空物件／空陣列
+    h += stat(wrT('app.total'), st.total, wrT('app.decimal', [f1(st.totalDec)]), true, 'total', 'srow key');
+    h += stat(wrT('app.shots'), st.n, opts.nSub || '', true, 'n', 'srow');
+    h += stat(wrT('app.average'), f2(st.avg), wrT('app.decimal', [f2(st.avgDec)]), true, 'avg', 'srow');
+    h += stat(wrT('app.60_shot_projection'), st.proj60, wrT('app.decimal', [f1(st.proj60Dec)]), true, 'p60', 'srow dim');
+    h += stat(wrT('app.s', [t.innerTen.label]), st.inner, t.id === 'ar10' ? wrT('app.white_10_dot_completely_shot') : wrT('app.touches_the_5_0mm_inner'), true, 'inner', 'srow');
+    h += stat(wrT('app.group_size'), f2(st.groupSize) + '<small>mm</small>', st.groupPair ? wrT('app.shots_and_center_to_center', [st.groupPair[0] + 1, st.groupPair[1] + 1]) : '', true, 'group', 'srow');
+    h += '<div class="stat wide ssec sx-offset" data-mod="offset" data-mod-name="' + App.esc(wrT('app.mean_offset')) + '"><div class="k">' + wrT('app.mean_offset') + '</div><div class="v">' + wrT.dir(st.direction) + '</div><div class="s">' +
+      wrT('app.mean_distance_from_center_mm', [offsetText(st.meanX, st.meanY), f2(st.meanR)]) + '</div>' + offsetCross(st) + '</div>';
+    h += '<div class="stat wide ssec sx-rings" data-mod="rings" data-mod-name="' + App.esc(wrT('app.shots_per_ring')) + '"><div class="k">' + wrT('app.shots_per_ring') + '</div><div class="sx-rr">' +
+      ring(10, counts[10], true) + ring(9, counts[9], true) + ring(8, counts[8]) + ring(7, counts[7]) + ring('below7', counts.below7) + '</div></div>';
+    if (series.length) h += stat(wrT('app.subtotal_per_10_shots'), series.map(function (s) { return s.total; }).join(' / '), series.map(function (s) { return wrT('app.shots_2', [s.from, s.to, s.total, f1(s.totalDec)]); }).join('<br>'), true, 'series', 'ssec');
+    box.innerHTML = h;
+  }
+  function renderStats(box, t, st, opts) {
     if (!st.n) { box.innerHTML = wrT('app.no_data_yet', [stat(wrT('app.60_shot_projection'), '—', '', false, 'p60')]); return; }
+    if (opts && opts.rows) { renderStatRows(box, t, st, opts); return; }
     var h = '';
     h += stat(wrT('app.shots'), st.n, '', false, 'n');
     h += stat(wrT('app.total'), st.total, wrT('app.decimal', [f1(st.totalDec)]), false, 'total');

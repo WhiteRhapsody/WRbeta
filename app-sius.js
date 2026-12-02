@@ -632,7 +632,7 @@
     var one = st.scope === 'card';
     $('siusStatsTitle').textContent = one ? wrT('sius.stats_card', [st.cur + 1]) : wrT('sius.stats_all', [set.length]);
     try { App.renderStats(box, t, stt); } catch (e) { box.innerHTML = ''; }
-    var h = ''; try { h = App.anaExtraHTML ? App.anaExtraHTML(t, stt, set, true) : ''; } catch (e) { h = ''; }
+    var h = ''; try { h = App.anaExtraHTML ? App.anaExtraHTML(t, stt, set, true, true) : ''; } catch (e) { h = ''; }
     mods.innerHTML = h;
     mods.querySelectorAll('[data-mod="sius"]').forEach(function (e) { e.remove(); }); // 小白單核對卡是給分析頁看的（這裡上面就是）
     var dm = mods.querySelector('[data-mod="dir"]');
@@ -861,9 +861,9 @@
   function xbHoldOn() { if (XD && App.curTab === 'sius') xbHold = true; } // 排了照片還沒分析／清空 → 保持展開
   function xbGo() { if (!XD) return; xbHold = false; if (!(App.prefs && App.prefs.dockAutoHide === false)) try { XD.hide(); } catch (e) {} }
   /* ---------- 分析頁：小白單核對卡＋射擊節奏卡（App.siusCards 由 app-analysis.js 的 anaExtraHTML 呼叫） ---------- */
-  App.siusCards = function (t, set, single, sh) {
+  App.siusCards = function (t, set, single, sh, part) { // part：'rhythm'＝只回射擊節奏卡、'check'＝只回核對卡、其他＝兩張都回（v3.4.2：分析頁把節奏卡排到每10發小計正下方）
     var M = App.mods, acur = App.acur, h = '', card = function (title, body, cls, id) { return '<div class="ana-card ' + (cls || '') + '" data-mod="' + id + '" data-mod-name="' + esc(M.plain(title)) + '"><div class="ana-ct">' + M.plain(title) + '</div>' + body + '</div>'; };
-    if (acur && acur.sius && !single) {
+    if (acur && acur.sius && !single && part !== 'rhythm') {
       var m = S.fromRecord(acur), ck = S.check(m), b = '';
       if (acur.sius.unverified || acur.targetId === 'ap10') b += '<p class="sius-samplenote">' + esc(wrT('sius.card_unverified')) + '</p>';
       b += '<p>' + wrT('sius.card_total', [subTx(ck.total.printed), subTx(ck.total.calc), ck.total.printed && Math.round(ck.total.printed.dec * 10) === Math.round(ck.total.calc.dec * 10) ? '<b class="sius-ok">✓</b>' : '<b class="sius-bad">' + esc(wrT('sius.card_diff')) + '</b>']) + '</p>';
@@ -873,7 +873,7 @@
       h += card(wrT('sius.card_title'), b, 'sius-card-ana', 'sius');
     }
     var tl = set.filter(function (x) { return x.q && x.q.t; });
-    if (tl.length >= 3) {
+    if (tl.length >= 3 && part !== 'check') {
       var rh = S.rhythm(set.map(function (x) { return x.q; }));
       if (rh.n >= 2) {
         var rb = '<p>' + wrT('sius.rh_avg', [Math.round(rh.avg), Math.round(rh.median), S.fmtSec(rh.span)]) + '</p>';
