@@ -73,11 +73,30 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
     return { cx: mx, cy: my, a: 2 * Math.sqrt(l1), b: 2 * Math.sqrt(l2) };
   }
   function bilinear(g, w, h, x, y) {
-    if (x < 0 || y < 0 || x > w - 1.001 || y > h - 1.001) return -1;
+    if (!(x >= 0 && y >= 0 && x <= w - 1.001 && y <= h - 1.001)) return -1; // 審查 C8：寫成正向判斷，NaN（透視分母 0）也當畫面外
     var x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, i = y0 * w + x0;
     return (g[i] * (1 - fx) + g[i + 1] * fx) * (1 - fy) + (g[i + w] * (1 - fx) + g[i + w + 1] * fx) * fy;
   }
-  function median(arr) { if (!arr.length) return NaN; var a = Array.prototype.slice.call(arr).sort(function (p, q) { return p - q; }); return a[a.length >> 1]; }
+  // v3.4.0：大陣列改用 quickselect（O(n)，結果跟排序後取 a[n>>1] 完全一樣）；以前每次都排序整個陣列，佔彈孔偵測 7 成時間
+  function median(arr) {
+    var n = arr.length; if (!n) return NaN;
+    if (n < 64) { var a0 = Array.prototype.slice.call(arr).sort(function (p, q) { return p - q; }); return a0[n >> 1]; }
+    var a = new Float64Array(arr); // 雙子 3：直接複製（值一樣）
+    return selectK(a, n >> 1);
+  }
+  function selectK(a, k) { // 原地 quickselect：回傳第 k 小（0 起算）
+    var lo = 0, hi = a.length - 1, t;
+    while (hi > lo) {
+      var mid = (lo + hi) >> 1; // 三數取中當樞紐
+      if (a[mid] < a[lo]) { t = a[mid]; a[mid] = a[lo]; a[lo] = t; }
+      if (a[hi] < a[lo]) { t = a[hi]; a[hi] = a[lo]; a[lo] = t; }
+      if (a[hi] < a[mid]) { t = a[hi]; a[hi] = a[mid]; a[mid] = t; }
+      var pv = a[mid], i = lo, j = hi;
+      while (i <= j) { while (a[i] < pv) i++; while (a[j] > pv) j--; if (i <= j) { t = a[i]; a[i] = a[j]; a[j] = t; i++; j--; } }
+      if (k <= j) hi = j; else if (k >= i) lo = i; else return a[k];
+    }
+    return a[k];
+  }
 
   // ---- 1. 找黑色瞄準區 ----
   // 光線不均（一側陰影、檯燈）時，整張用同一個門檻會把暗側的紙也當成黑區：
@@ -442,28 +461,408 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
     return { ok: prom > 3, deg: deg, prominence: prom };
   }
 
+  // v3.4.0 自動轉正：(1) 靶紙直邊估小角度（±45°，estimateRotation）；(2) 90° 的倍數用「印刷墨跡模板」比對：
+  //   模板＝9 張正放實拍（Krüger 10m 手槍靶）在第 1 環外（r>80mm、±86mm、2mm 一格）的平均墨跡比例（靶號、計分格、標誌、廠牌字）。
+  //   四個方向各算照片墨跡和模板的相關係數，最高的夠高、又明顯勝過第二名才轉 90° 倍數；不明顯就只做小角度。
+  var UP_TMPL = '0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000003332400010043434584759500000000000000000000000000000000000000000411150001009383g979a8a400000000000000000000000000000000000632370001009697c798a5b20000000000000000000000000000000520160001003120102120100000000000000000000000000004212410000000000000000000000000000000000000000423151000000000000000000000000000000000000320041000000000000000000000000000000000044336200000000000000000000000000000032003200100000000000000000000000004522520010000000000000000000000032003200000000000000000000000023115200000000000000000000004643420010000000000000000012001200000000000000000001001200000000000000001422220000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000020000000001000000000100000000010000000000000001000000010000000100000001000002000001000001000001000000000000000001000000000001000000000000000002000000010000000100000001000000000000000100000000020000000001000000000100000000000000000000000000000000000000000000100000000000000000000001000000000000001200000000000000000400000000000000000300000000000000000002000000000000000000000400000000000000000000050000000000000000000000140000000000000000000000001300000000000000000000000000050010000000000001000000000000240002430000000000000000000000003500013000000000000000010000000000250000000000000000000010110000000000150000000000000000000011110200000000000014105443400000000000000011121110000000000015105bb96400000000000000000001000000000000000015103ail80000000000000000000001001000000000000004017008iojk1000000000000000000000000100000000000000002f11800diqjh30000000000000000000000000000000000000000000004g006004jieb20000000001000000000000000000000000000000000000000004c006102djh600000000000000000000000000000000000000000000000000000000000000480061019ab6000000000000000000000000000000000000000000000000000000000000000000000000001000810000000000000000000000000000000000000000000000000000000000000000000000000000000000007334323332223222323344444455555555565556777799899897787988abbbabcbccba8999888cbbbaa971', UP_CELLS = null;
+  function upCells() {
+    // 審查 C16：UP_TMPL 是照這組格子常數依序產生的（研發工具 v340_work/tmpl.js：H＝86mm、S＝2mm 一格、N＝86 格、只取 r＞80mm，
+    // 由上而下、由左而右；每格暗點比例 ×35 取整後寫成 36 進位一個字）。常數改了字串就錯位 → 長度對不上或有壞字就整個不用（只做小角度轉正）
+    if (UP_CELLS) return UP_CELLS; var out = [], q = 0, H = 86, S = 2, N = 86, bad = false;
+    for (var j = 0; j < N; j++) for (var i = 0; i < N; i++) { var x = -H + (i + 0.5) * S, y = H - (j + 0.5) * S;
+      if (Math.hypot(x, y) > 80) { var v = parseInt(UP_TMPL.charAt(q++), 36); if (!(v >= 0 && v <= 35)) bad = true; out.push([x, y, v / 35]); } }
+    if (bad || q !== UP_TMPL.length) { if (typeof console !== 'undefined') console.warn('UP_TMPL length/content mismatch (' + q + '/' + UP_TMPL.length + '), 90-degree auto-upright disabled'); out = []; }
+    return (UP_CELLS = out);
+  }
+  function upCor(g, w, h, T, cells, thr, P) {
+    var Ti = invertAffine(T), cor = [];
+    for (var k = 0; k < 4; k++) {
+      var c = [1, 0, -1, 0][k], s2 = [0, 1, 0, -1][k], n = 0, sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;
+      for (var t = 0; t < cells.length; t++) {
+        var cx = cells[t][0], cy = cells[t][1], dk = 0, m = 0;
+        for (var b = 0; b < 4; b++) for (var a = 0; a < 4; a++) {
+          var x = cx - 1 + (a + 0.5) / 2, y = cy - 1 + (b + 0.5) / 2; applyT(Ti, c * x - s2 * y, s2 * x + c * y, P);
+          var v = bilinear(g, w, h, P[0], P[1]); if (v < 0) continue; m++; if (v < thr) dk++; }
+        if (m < 8) continue; var A = dk / m, B = cells[t][2]; n++; sa += A; sb += B; saa += A * A; sbb += B * B; sab += A * B;
+      }
+      var va = saa - sa * sa / n, vb = sbb - sb * sb / n; cor.push(n > 300 && va > 0 && vb > 0 ? (sab - sa * sb / n) / Math.sqrt(va * vb) : 0);
+    }
+    return cor;
+  }
+  function autoUpright(g, w, h, T, target, paper, black) {
+    if (target.id !== 'ap10' || !(paper - black > 15)) return { ok: false, th: 0, deg: 0, k90: 0 }; // 版面只量過 10m 手槍靶
+    var fine = estimateRotation(g, w, h, T, target), thF = fine.ok ? -fine.deg * Math.PI / 180 : 0;
+    var thr = paper - 0.35 * (paper - black), cells = upCells(), P = [0, 0];
+    // 小角度估錯（手指、桌緣的直線）時 90° 比對會變弱：「用估的小角度」和「不轉」各比一次，取相關最高的
+    var cands = fine.ok && Math.abs(fine.deg) > 0.3 ? [thF, 0] : [thF], best = null;
+    for (var ci = 0; ci < cands.length; ci++) { var cr = upCor(g, w, h, rotateAffine(T, cands[ci]), cells, thr, P);
+      var mx = Math.max.apply(null, cr); if (!best || mx > best.mx) best = { mx: mx, cor: cr, th0: cands[ci] }; }
+    var cor = best.cor, th0 = best.th0, k;
+    if (th0 === 0 && thF !== 0) fine = { ok: false };
+    var bk = 0; for (k = 1; k < 4; k++) if (cor[k] > cor[bk]) bk = k;
+    var sec = Math.max.apply(null, cor.filter(function (v, i) { return i !== bk; }));
+    var sure = cor[bk] > 0.45 && cor[bk] - sec > 0.25, kk = sure ? bk : 0;
+    var th = th0 + UP_SIGN * kk * Math.PI / 2, deg = Math.round(th * 180 / Math.PI * 10) / 10;
+    deg = ((deg + 540) % 360) - 180;
+    return { ok: fine.ok || kk !== 0, th: th, deg: deg, k90: kk, fineDeg: fine.ok ? fine.deg : 0, cor: cor, sure: sure };
+  }
+  var UP_SIGN = -1; // 實測方向（p13：靶紙順時針轉 90° 的照片）
+
+  // ===== v3.4.0 研發（rd/v340-orient，WR研發仔仔 2026-12-02）：版面轉正 layoutUpright／uprightAuto =====
+  // 演算法來自 Opus R2 的 orient.js（沙箱 /workspace/opus_engine/opus/orient.js），在這裡讀懂後重寫成本檔的寫法；門檻數字照原作（由來寫在旁邊），
+  // 改寫後在 94 張（81 張測試組＋X 資料庫 13 張）逐張對過 Opus 原版：角度、把握度相同（見 docs/RD_v340_orient.md）。
+  //  1. 細角度（模 90°）：A 紙邊＝360 條射線從第 1 環外往外，找「米黃紙 → 不黃的底板」轉折點，角度掃描找 4 邊尖峰＋每邊最小平方修正；
+  //                       B 環號＝米色區各環帶的暗度剖面（數字在 0/90/180/270° 四個方向）取四次諧波相位。兩者一致就加權平均。
+  //  2. 90° 倍數：用細角度轉好、2px/mm 的正面小圖算「印刷黑」積分圖，比四個方向的版面：左下標誌（實心圓）、左上靶號、右上方框、右下該空白，
+  //               再加黑區相對紙中心的偏移當平手時的決勝票。
+  //  把握度 conf：90° 判斷的分差（0.5 分＝1）×細角度可信度；找不到可信的標誌＝0.15／0.05（不硬猜）。
+  var LU_S = 2, LU_HALF = 130, LU_N = 2 * LU_HALF * LU_S;   // 正面小圖 2px/mm、±130mm（最小要看的是 6mm 靶號、10mm 標誌）
+  var LU_NRAY = 360, LU_RSTEP = 0.25, LU_RMAX = 150;        // 射線：每 1°、步長 0.25mm、走到半徑 150mm（紙角約 145mm）
+  var LU_PERSIST = 6;                                        // 底板要連續 6mm（> 彈徑 4.5mm，紙上的彈孔不會被當成紙邊）
+  var LU_NH = 720, LU_HB = 150;                              // 環號剖面 0.5°／格；紙邊直方圖 1mm／格、±150mm
+  var LU_BLK = 16, LU_NB = Math.ceil(LU_N / LU_BLK);         // 局部紙色 16 格（8mm）一塊
+  var LU_Q = Math.PI / 2, LU_DEG = 180 / Math.PI;
+  // 10m 手槍靶版面（正放、黑區中心為原點、mm、y 向上；White 實量 ±5mm，框都放大 1–4mm）
+  var LU_LAYOUT = { ap10: {
+    paperCenter: [2.5, 5], paperW: 195, paperH: 200,
+    logo: { c: [-70, -83], inner: 4.5, outer: 8.5, search: 6 },   // 左下實心標誌直徑 10mm；外框當周圍背景
+    number: { box: [-86, -54, 59, 71], search: 4 },                // 左上靶號
+    boxes: { box: [58, 74, 48, 87] },                              // 右上方框欄（細線、墨少）
+    blank: { box: [80, 95, -78, -56] },                            // 右下品牌字（幾乎沒墨）；轉錯 90° 會落在標誌上
+    w: { logo: 3.0, number: 1.0, boxes: 0.3, blank: -1.5, offset: 0.03 } // 標誌唯一實心大墨塊 → 3；方框轉 180/270° 會落在標誌／靶號上 → 只給 0.3
+  } };
+  // 低把握度退回：conf < 0.3 就不用版面轉正，退回 autoUpright（PR #14 原本的作法）。
+  // 0.3 不是用照片調的：原作把 90° 分差換算的 kConf < 0.3 定義為「corners-ambiguous」；找不到標誌時原作固定給 0.15／0.05。
+  // 所以 0.3 剛好把「沒找到標誌」和「標誌找到但四個方向分不太開」都退回去。
+  var LU_CONF_MIN = 0.3;
+  var luMem = null;
+  function luAlloc() { // 大陣列只配一次（手機記憶體）
+    if (luMem) return luMem;
+    var N = LU_N, N1 = N + 1, NB2 = LU_NB * LU_NB, ang = function (n, mul) { var c = new Float64Array(n), s = new Float64Array(n); for (var a = 0; a < n; a++) { c[a] = Math.cos(mul * a * 2 * Math.PI / n); s[a] = Math.sin(mul * a * 2 * Math.PI / n); } return [c, s]; };
+    var r1 = ang(LU_NRAY, 1), h1 = ang(LU_NH, 1), h4 = ang(LU_NH, 4);
+    luMem = { G: new Float32Array(N * N), C: new Float32Array(N * N), V: new Uint8Array(N * N), II: new Int32Array(N1 * N1), IV: new Int32Array(N1 * N1),
+      px: new Float64Array(LU_NRAY), py: new Float64Array(LU_NRAY), rcos: r1[0], rsin: r1[1], hcos: h1[0], hsin: h1[1], h4c: h4[0], h4s: h4[1],
+      bG: new Float32Array(NB2), bC: new Float32Array(NB2), rayG: null, rayC: null };
+    return luMem;
+  }
+  function luClamp(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
+  function luModQ(a) { return a - LU_Q * Math.round(a / LU_Q); }            // 模 90°，落在 ±45°
+  function luModPi(a) { while (a <= -Math.PI) a += 2 * Math.PI; while (a > Math.PI) a -= 2 * Math.PI; return a; }
+  // mm (X,Y) → 像素 → 雙線性；o[0]＝灰階、o[1]＝黃色度；出界回傳 false（規則同 bilinear）
+  function luSamp(M, X, Y, g, ch, w, h, o) {
+    var d = M[6] * X + M[7] * Y + M[8]; if (d <= 1e-9) return false;
+    var x = (M[0] * X + M[1] * Y + M[2]) / d, y = (M[3] * X + M[4] * Y + M[5]) / d;
+    if (!(x >= 0 && y >= 0 && x <= w - 1.001 && y <= h - 1.001)) return false;
+    var x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, q = y0 * w + x0, f11 = fx * fy, f01 = fx - f11, f10 = fy - f11, f00 = 1 - fx - fy + f11;
+    o[0] = g[q] * f00 + g[q + 1] * f01 + g[q + w] * f10 + g[q + w + 1] * f11;
+    o[1] = ch ? ch[q] * f00 + ch[q + 1] * f01 + ch[q + w] * f10 + ch[q + w + 1] * f11 : 0;
+    return true;
+  }
+  function luHistMed(hist, n) { var acc = 0; for (var b = 0; b < 256; b++) { acc += hist[b]; if (acc >= n / 2) return b; } return 255; }
+  // A. 紙邊點：每條射線第一個「黃色度 < 紙的一半、灰度 > 0.35×紙」並且之後 6mm 有 8 成都是這樣的位置（次格內插）
+  function luEdgePts(m, r0, nStep, paperG, paperC) {
+    var mid = 0.5 * paperC, gMin = 0.35 * paperG, t0 = Math.round(1.5 / LU_RSTEP), P = Math.round(LU_PERSIST / LU_RSTEP), n = 0;
+    for (var a = 0; a < LU_NRAY; a++) {
+      var base = a * nStep, onPaper = false;
+      for (var t = t0; t < nStep; t++) {
+        var G = m.rayG[base + t]; if (G < 0) break;          // 先碰到照片邊：這條不用
+        var C = m.rayC[base + t], bg = C < mid && G > gMin;
+        if (!bg) { if (C >= mid) onPaper = true; continue; }
+        if (!onPaper) continue;
+        var nv = 0, nb = 0;
+        for (var u = t; u < t + P && u < nStep; u++) { var G2 = m.rayG[base + u]; if (G2 < 0) break; nv++; if (m.rayC[base + u] < mid && G2 > gMin) nb++; }
+        if (nv < 8 || nb < 0.8 * nv) continue;
+        var Cp = m.rayC[base + t - 1], fr = Cp > C ? luClamp((Cp - mid) / (Cp - C)) : 0.5, r = r0 + (t - 1 + fr) * LU_RSTEP;
+        m.px[n] = r * m.rcos[a]; m.py[n] = r * m.rsin[a]; n++; break;
+      }
+    }
+    return n;
+  }
+  // 紙邊點在角度 th 的座標系裡，分成左右（看 x）、上下（看 y）兩個 1mm 直方圖
+  function luSideHist(m, n, c, s, hx, hy) {
+    hx.fill(0); hy.fill(0);
+    for (var k = 0; k < n; k++) { var p = c * m.px[k] + s * m.py[k], q = -s * m.px[k] + c * m.py[k];
+      if (Math.abs(p) >= Math.abs(q)) hx[Math.round(p) + LU_HB]++; else hy[Math.round(q) + LU_HB]++; }
+  }
+  function luPeak3(hh, lo, hi) { var best = 0, bin = -1; for (var b = lo + 1; b < hi - 1; b++) { var v = hh[b - 1] + hh[b] + hh[b + 1]; if (v > best) { best = v; bin = b; } } return { v: best, bin: bin }; }
+  function luPaperAngle(m, n) {
+    if (n < 20) return { th: 0, rel: 0, inl: 0, sides: 0, pts: n };
+    var NHB = 2 * LU_HB + 1, hx = new Int32Array(NHB), hy = new Int32Array(NHB), best = -1, bestTh = 0, st, k;
+    var four = function () { return [luPeak3(hx, 0, LU_HB), luPeak3(hx, LU_HB + 1, NHB), luPeak3(hy, 0, LU_HB), luPeak3(hy, LU_HB + 1, NHB)]; };
+    for (st = 0; st < 360; st++) { // −45°…+45°，0.25° 一步；4 邊尖峰（3 格和）加總最大的角度
+      var th = (-45 + st * 0.25) / LU_DEG; luSideHist(m, n, Math.cos(th), Math.sin(th), hx, hy);
+      var f = four(), sc = f[0].v + f[1].v + f[2].v + f[3].v; if (sc > best) { best = sc; bestTh = th; } }
+    var c0 = Math.cos(bestTh), s0 = Math.sin(bestTh); luSideHist(m, n, c0, s0, hx, hy);
+    var pk = four().map(function (p) { return p.v >= 3 ? p.bin - LU_HB : NaN; });
+    var L = []; for (k = 0; k < 4; k++) L.push({ n: 0, a: 0, c: 0, aa: 0, ac: 0 });
+    for (k = 0; k < n; k++) { // 每邊取尖峰 ±2mm 的點：co（離中心）＝α＋β·al（沿邊）
+      var p = c0 * m.px[k] + s0 * m.py[k], q = -s0 * m.px[k] + c0 * m.py[k], sd, co, al;
+      if (Math.abs(p) >= Math.abs(q)) { sd = p < 0 ? 0 : 1; co = p; al = q; } else { sd = q < 0 ? 2 : 3; co = q; al = p; }
+      if (!(Math.abs(co - pk[sd]) <= 2)) continue;
+      var e = L[sd]; e.n++; e.a += al; e.c += co; e.aa += al * al; e.ac += al * co;
+    }
+    var inl = 0, sides = 0, wsum = 0, csum = 0;
+    for (k = 0; k < 4; k++) { var E = L[k]; inl += E.n; if (E.n < 8) continue;
+      var den = E.n * E.aa - E.a * E.a; if (den < 100 * E.n * E.n) continue;    // 點沿邊分布 < 10mm：斜率不可信
+      var corr = (k < 2 ? -1 : 1) * Math.atan((E.n * E.ac - E.a * E.c) / den);
+      if (Math.abs(corr) > 1 / LU_DEG) continue;                                 // 修正 > 1°＝被雜訊帶走
+      sides++; wsum += E.n; csum += E.n * corr; }
+    var nrm = bestTh + (wsum > 0 ? csum / wsum : 0);
+    var rel = sides === 0 ? 0 : luClamp((inl - 30) / 90) * (sides >= 3 ? 1 : sides === 2 ? 0.7 : 0.3); // 內點 30→0、120→1
+    return { th: luModQ(-nrm), rel: rel, inl: inl, sides: sides, pts: n };
+  }
+  // B. 環號：米色區每個環帶中央 60% 的角度剖面，比 ±10° 移動平均暗 3% 以上的量加總，取四次諧波
+  function luRingAngle(m, M, g, w, h, radii, blackR) {
+    var NH = LU_NH, D = new Float64Array(NH), prof = new Float32Array(NH), bg = new Float32Array(NH), o = [0, 0], bands = 0, okA = 0, totA = 0, a, j;
+    for (var k = 0; k + 1 < radii.length; k++) {
+      var ro = radii[k], ri = radii[k + 1]; if (ri < blackR - 0.05) break;     // 黑區內是白字，對比相反：不用
+      var mid = (ro + ri) / 2, hw = 0.3 * (ro - ri);
+      for (a = 0; a < NH; a++) { var sum = 0, cnt = 0;
+        for (j = -2; j <= 2; j++) { var r = mid + j * hw / 2; if (luSamp(M, r * m.hcos[a], r * m.hsin[a], g, null, w, h, o)) { sum += o[0]; cnt++; } }
+        prof[a] = cnt === 5 ? sum / 5 : -1; totA++; if (cnt === 5) okA++; }
+      var W2 = 20, s = 0, c = 0, d, v;
+      for (d = -W2; d <= W2; d++) { v = prof[(d + NH) % NH]; if (v >= 0) { s += v; c++; } }
+      for (a = 0; a < NH; a++) { bg[a] = c > 0 ? s / c : -1;
+        v = prof[(a - W2 + NH) % NH]; if (v >= 0) { s -= v; c--; }
+        v = prof[(a + W2 + 1) % NH]; if (v >= 0) { s += v; c++; } }
+      for (a = 0; a < NH; a++) { var P = prof[a], B = bg[a]; if (P < 0 || B <= 1) continue; var dd = (B - P) / B - 0.03; if (dd > 0) D[a] += dd; }
+      bands++;
+    }
+    var zc = 0, zs = 0, tot = 0;
+    for (a = 0; a < NH; a++) { zc += D[a] * m.h4c[a]; zs += D[a] * m.h4s[a]; tot += D[a]; }
+    if (bands === 0 || tot < 1 || totA === 0) return { th: 0, rel: 0, R4: 0, tot: tot, bands: bands }; // 24 個數字正常 5–15
+    var R4 = Math.sqrt(zc * zc + zs * zs) / tot, alpha = Math.atan2(zs, zc) / 4;
+    return { th: luModQ(-alpha), rel: luClamp((R4 - 0.2) / 0.4) * (okA / totA), R4: R4, tot: tot, bands: bands };
+  }
+  function luFine(E, H) { // 兩法正常誤差各約 ±1°：3° 內視為一致、依可信度加權
+    var rE = E ? E.rel : 0, rH = H.rel;
+    if (rE >= 0.3 && rH >= 0.3) { var dif = luModQ(E.th - H.th);
+      if (Math.abs(dif) <= 3 / LU_DEG) return { th: luModQ(H.th + dif * rE / (rE + rH)), rel: Math.max(rE, rH), m: 'edge+ring' };
+      return rE >= rH ? { th: E.th, rel: rE * 0.8, m: 'edge(ring-disagree)' } : { th: H.th, rel: rH * 0.8, m: 'ring(edge-disagree)' }; }
+    if (rE >= 0.3) return { th: E.th, rel: rE, m: 'edge' };
+    if (rH >= 0.3) return { th: H.th, rel: rH, m: 'ring' };
+    if (rE > 0 || rH > 0) return rE >= rH ? { th: E.th, rel: rE, m: 'edge-weak' } : { th: H.th, rel: rH, m: 'ring-weak' };
+    return { th: 0, rel: 0, m: 'no-fine' };
+  }
+  // 紙的左右下上（thF 框，mm）：每邊中位數 ±3mm 內的平均
+  function luBounds(m, n, thF) {
+    var c = Math.cos(thF), s = Math.sin(thF), side = [[], [], [], []], out = [-Infinity, Infinity, -Infinity, Infinity], found = 0;
+    for (var k = 0; k < n; k++) { var u = c * m.px[k] - s * m.py[k], v = s * m.px[k] + c * m.py[k];
+      if (Math.abs(u) >= Math.abs(v)) side[u < 0 ? 0 : 1].push(u); else side[v < 0 ? 2 : 3].push(v); }
+    for (var d = 0; d < 4; d++) { var arr = Float64Array.from(side[d]), N = arr.length; if (N < 8) continue; arr.sort();
+      var med = arr[N >> 1], sum = 0, cnt = 0; for (var i = 0; i < N; i++) if (Math.abs(arr[i] - med) <= 3) { sum += arr[i]; cnt++; }
+      if (cnt >= 8) { out[d] = sum / cnt; found++; } }
+    return { L: out[0], R: out[1], B: out[2], T: out[3], found: found };
+  }
+  // 正面小圖（thF 框）→ 局部紙色（8mm 區塊，墨蓋住的區塊用鄰居補）→ 印刷黑權重 → 積分圖 II（權重×255）、IV（有效格）
+  function luInk(m, Pm, g, ch, w, h, paperG, paperC, useC, bnd) {
+    var N = LU_N, N1 = N + 1, NB = LU_NB, st = 1 / LU_S, u0 = -LU_HALF + 0.5 * st, xm = w - 1.001, ym = h - 1.001, nV = 0, i, j, k, b;
+    for (j = 0, k = 0; j < N; j++) { // 逐列增量：(u,v,1) → 像素齊次
+      var v = LU_HALF - (j + 0.5) * st, nx = Pm[0] * u0 + Pm[1] * v + Pm[2], ny = Pm[3] * u0 + Pm[4] * v + Pm[5], nw = Pm[6] * u0 + Pm[7] * v + Pm[8];
+      for (i = 0; i < N; i++, k++, nx += Pm[0] * st, ny += Pm[3] * st, nw += Pm[6] * st) {
+        m.V[k] = 0; if (nw <= 1e-9) continue;
+        var x = nx / nw, y = ny / nw; if (!(x >= 0 && y >= 0 && x <= xm && y <= ym)) continue;
+        var x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, q = y0 * w + x0, f11 = fx * fy, f01 = fx - f11, f10 = fy - f11, f00 = 1 - fx - fy + f11;
+        m.G[k] = g[q] * f00 + g[q + 1] * f01 + g[q + w] * f10 + g[q + w + 1] * f11;
+        m.C[k] = ch ? ch[q] * f00 + ch[q + 1] * f01 + ch[q + w] * f10 + ch[q + w + 1] * f11 : 0;
+        m.V[k] = 1; nV++;
+      }
+    }
+    var NB2 = NB * NB, sG = new Float64Array(NB2), sC = new Float64Array(NB2), cnt = new Int32Array(NB2), all = new Int32Array(NB2), ok = new Uint8Array(NB2);
+    var gT = 0.5 * paperG, cT = 0.6 * paperC; // 紙樣：灰度 ≥ 0.5×紙（排除印刷黑）且黃色度 ≥ 0.6×紙（排除底板）
+    for (j = 0; j < N; j++) for (i = 0; i < N; i++) { k = j * N + i; if (!m.V[k]) continue; b = ((j / LU_BLK) | 0) * NB + ((i / LU_BLK) | 0); all[b]++;
+      if (m.G[k] < gT || (useC && m.C[k] < cT)) continue; sG[b] += m.G[k]; sC[b] += m.C[k]; cnt[b]++; }
+    for (b = 0; b < NB2; b++) { ok[b] = cnt[b] >= 20 && cnt[b] >= 0.3 * all[b] ? 1 : 0; m.bG[b] = ok[b] ? sG[b] / cnt[b] : 0; m.bC[b] = ok[b] ? sC[b] / cnt[b] : 0; }
+    for (var by = 0; by < NB; by++) for (var bx = 0; bx < NB; bx++) { b = by * NB + bx; if (ok[b]) continue;
+      var tg = 0, tc = 0, nn = 0;
+      for (var yy = by - 1; yy <= by + 1; yy++) for (var xx = bx - 1; xx <= bx + 1; xx++) { if (yy < 0 || xx < 0 || yy >= NB || xx >= NB) continue; var q2 = yy * NB + xx; if (ok[q2]) { tg += m.bG[q2]; tc += m.bC[q2]; nn++; } }
+      m.bG[b] = nn ? tg / nn : 0; m.bC[b] = nn ? tc / nn : 0; }
+    // 暗度 d＝1−G/紙：印刷黑 0.65–0.8、鉛筆 0.25–0.45 → 0.40 起算、0.60 滿分；黃的暗（污漬、陰影）不算墨；紙邊外 1mm 起不算（灰底板會冒充墨）
+    var bL = bnd ? bnd.L + 1 : -Infinity, bR = bnd ? bnd.R - 1 : Infinity, bB = bnd ? bnd.B + 1 : -Infinity, bT = bnd ? bnd.T - 1 : Infinity;
+    for (j = 0; j < N; j++) {
+      var vv = LU_HALF - (j + 0.5) / LU_S, rowOut = vv < bB || vv > bT, rw = 0, rv = 0, bj = ((j / LU_BLK) | 0) * NB;
+      for (i = 0; i < N; i++) { k = j * N + i; var val = m.V[k], w8 = 0;
+        if (val && !rowOut) { b = bj + ((i / LU_BLK) | 0); var Pg = m.bG[b];
+          if (Pg > 0) { var uu = -LU_HALF + (i + 0.5) / LU_S;
+            if (uu >= bL && uu <= bR) { var dk = 1 - m.G[k] / Pg;
+              if (dk > 0.40) { var ink = dk >= 0.60 ? 1 : (dk - 0.40) / 0.20; if (useC && m.bC[b] > 1) ink *= luClamp((0.95 - m.C[k] / m.bC[b]) / 0.30); w8 = (ink * 255 + 0.5) | 0; } } } }
+        rw += w8; rv += val; m.II[(j + 1) * N1 + i + 1] = m.II[j * N1 + i + 1] + rw; m.IV[(j + 1) * N1 + i + 1] = m.IV[j * N1 + i + 1] + rv; }
+    }
+    return nV;
+  }
+  // 正放框 [x0,x1]×[y0,y1] 在「再轉 k×90°」的 thF 框裡的墨量 s、有效格 n、框面積 A（格；超出小圖算無效）
+  function luBox(m, x0, x1, y0, y1, k) {
+    var u0, u1, v0, v1, N = LU_N, N1 = N + 1;
+    if (k === 0) { u0 = x0; u1 = x1; v0 = y0; v1 = y1; } else if (k === 1) { u0 = y0; u1 = y1; v0 = -x1; v1 = -x0; }
+    else if (k === 2) { u0 = -x1; u1 = -x0; v0 = -y1; v1 = -y0; } else { u0 = -y1; u1 = -y0; v0 = x0; v1 = x1; }
+    var i0 = Math.round((u0 + LU_HALF) * LU_S), i1 = Math.round((u1 + LU_HALF) * LU_S), j0 = Math.round((LU_HALF - v1) * LU_S), j1 = Math.round((LU_HALF - v0) * LU_S);
+    var A = (i1 - i0) * (j1 - j0); i0 = Math.max(0, i0); j0 = Math.max(0, j0); i1 = Math.min(N, i1); j1 = Math.min(N, j1);
+    if (i1 <= i0 || j1 <= j0) return { s: 0, n: 0, A: A };
+    var a = j0 * N1 + i0, bb = j0 * N1 + i1, c = j1 * N1 + i0, d = j1 * N1 + i1;
+    return { s: (m.II[d] - m.II[bb] - m.II[c] + m.II[a]) / 255, n: m.IV[d] - m.IV[bb] - m.IV[c] + m.IV[a], A: A };
+  }
+  function luDens(r) { return r.A > 0 && r.n >= 0.5 * r.A ? r.s / r.n : NaN; } // 有效格不到一半：不判斷
+  function luScoreK(m, L, k, vote) {
+    var Lg = L.logo, lg = NaN, nm = NaN, dx, dy, r;
+    for (dy = -Lg.search; dy <= Lg.search; dy++) for (dx = -Lg.search; dx <= Lg.search; dx++) { // 標誌：內框密度 − 外環密度，取搜尋範圍最大
+      var x = Lg.c[0] + dx, y = Lg.c[1] + dy, a = luBox(m, x - Lg.inner, x + Lg.inner, y - Lg.inner, y + Lg.inner, k);
+      if (a.A <= 0 || a.n < 0.5 * a.A) continue;
+      var o = luBox(m, x - Lg.outer, x + Lg.outer, y - Lg.outer, y + Lg.outer, k);
+      if (o.n < 0.5 * o.A || o.n - a.n <= 0) continue;
+      var vl = a.s / a.n - (o.s - a.s) / (o.n - a.n); if (!(vl <= lg)) lg = vl; }
+    var nb = L.number.box, sr = L.number.search;
+    for (dy = -sr; dy <= sr; dy++) for (dx = -sr; dx <= sr; dx++) { var dn = luDens(luBox(m, nb[0] + dx, nb[1] + dx, nb[2] + dy, nb[3] + dy, k)); if (dn === dn && !(dn <= nm)) nm = dn; }
+    r = L.boxes.box; var bx = luDens(luBox(m, r[0], r[1], r[2], r[3], k));
+    r = L.blank.box; var bl = luDens(luBox(m, r[0], r[1], r[2], r[3], k));
+    var W = L.w, s = vote;
+    if (lg === lg) s += W.logo * lg; if (nm === nm) s += W.number * nm; if (bx === bx) s += W.boxes * bx; if (bl === bl) s += W.blank * bl;
+    return { s: s, logo: lg, number: nm, boxes: bx, blank: bl, vote: vote };
+  }
+  function luOffsetVotes(L, b) { // 黑區相對紙中心的偏移：四邊都找到且紙尺寸合理（±25mm）才投；每 mm 0.03 分，只在平手時決勝
+    if (!b || b.found < 4) return null;
+    var pw = b.R - b.L, ph = b.T - b.B;
+    if (!(Math.abs(pw - L.paperW) < 25 && Math.abs(ph - L.paperH) < 25) && !(Math.abs(pw - L.paperH) < 25 && Math.abs(ph - L.paperW) < 25)) return null;
+    var cx = (b.L + b.R) / 2, cy = (b.B + b.T) / 2, px = L.paperCenter[0], py = L.paperCenter[1], ex = [px, py, -px, -py], ey = [py, -px, -py, px];
+    return ex.map(function (e, k) { return -L.w.offset * Math.sqrt((cx - e) * (cx - e) + (cy - ey[k]) * (cy - ey[k])); });
+  }
+  // g／chroma：全圖縮圖（不要用放大裁切，紙邊和角落印刷會被切掉）；T：該灰階像素 → mm（未轉正）
+  function layoutUpright(g, w, h, T, target, chroma) {
+    var fail = function (why) { return { ok: false, th: 0, deg: 0, conf: 0, method: why }; };
+    if (!T || !g || !target) return fail('no-T');
+    var Ti = invertAffine(T); if (!Ti || !isFinite(Ti.a)) return fail('no-T');
+    var M = [Ti.a, Ti.b, Ti.c, Ti.d, Ti.e, Ti.f, Ti.g || 0, Ti.h || 0, 1];
+    var radii = Object.keys(target.ringDiam || {}).map(function (k) { return +target.ringDiam[k] / 2; }).filter(function (r) { return r > 0; }).sort(function (a, b) { return b - a; });
+    if (radii.length < 2) return fail('no-rings');
+    var m = luAlloc(), R1 = radii[0], blackR = (+target.blackDiam || 0) / 2, r0 = R1 + 1.5, nStep = Math.floor((LU_RMAX - r0) / LU_RSTEP) + 1;
+    if (nStep < 40) return fail('ring-too-large');
+    if (!m.rayG || m.rayG.length < LU_NRAY * nStep) { m.rayG = new Float32Array(LU_NRAY * nStep); m.rayC = new Float32Array(LU_NRAY * nStep); }
+    var o = [0, 0], a, t, hG = new Int32Array(256), hC = new Int32Array(256), cnt = 0, tA = Math.min(nStep, Math.round(8.5 / LU_RSTEP) + 1);
+    for (a = 0; a < LU_NRAY; a++) for (t = 0; t < nStep; t++) { var r = r0 + t * LU_RSTEP, q = a * nStep + t;
+      if (luSamp(M, r * m.rcos[a], r * m.rsin[a], g, chroma, w, h, o)) { m.rayG[q] = o[0]; m.rayC[q] = o[1];
+        if (t < tA) { var gi = o[0] | 0, ci = (o[1] + 64) | 0; hG[gi > 255 ? 255 : gi]++; hC[ci < 0 ? 0 : ci > 255 ? 255 : ci]++; cnt++; } } // 第 1 環外 1.5–10mm 必定是紙
+      else m.rayG[q] = -1; }
+    if (cnt < 200) return fail('paper-not-visible');
+    var paperG = Math.max(1, luHistMed(hG, cnt)), paperC = luHistMed(hC, cnt) - 64, useC = !!chroma && paperC >= 15; // 米黃紙黃色度 40–70；< 15＝白紙／色偏
+    var nPts = useC ? luEdgePts(m, r0, nStep, paperG, paperC) : 0, E = useC ? luPaperAngle(m, nPts) : null;
+    var H = luRingAngle(m, M, g, w, h, radii, blackR), F = luFine(E, H), thF = F.th;
+    // 可靠紙邊＝紙邊法有被採用的資格（E 存在且 E.rel ≥ 0.3）。0.3 是 luFine／紙邊框本來就用的門檻：
+    //   rel = clamp((內點−30)/90) ×（3 邊以上 1、2 邊 0.7、1 邊 0.3）；內點 30→0、120→1。
+    // 抓不到可靠紙邊時，細角度只剩環號，米色桌面等情況下可能偏 1–2°；若離最近的 90° 倍數 ≤ 2.5°，對齊到那個倍數，不硬轉細角度。
+    // 2.5° 落在「環號單獨估的誤差（約 ±1–2°）」和「紙本身歪了 5–6°」之間，不是用照片調的。抓得到可靠紙邊時不對齊（維持原行為）。
+    var LU_SNAP_DEG = 2.5, edgeOk = !!(E && E.rel >= 0.3), snapped = false, fineDegRaw = thF * LU_DEG;
+    if (!edgeOk && Math.abs(luModQ(thF)) <= LU_SNAP_DEG / LU_DEG) { thF = 0; snapped = true; F.m += '+snap'; }
+    var c = Math.cos(thF), s = Math.sin(thF), Pm = [M[0] * c - M[1] * s, M[0] * s + M[1] * c, M[2], M[3] * c - M[4] * s, M[3] * s + M[4] * c, M[5], M[6] * c - M[7] * s, M[6] * s + M[7] * c, M[8]];
+    var bnd = E && E.rel >= 0.3 && Math.abs(luModQ(thF - E.th)) < 2 / LU_DEG ? luBounds(m, nPts, thF) : null;
+    var nValid = luInk(m, Pm, g, chroma, w, h, paperG, paperC, useC, bnd);
+    var L = LU_LAYOUT[target.id], k90 = 0, kConf = 0, km, scores = null, k;
+    if (!L) km = 'fallback-no-layout';
+    else if (nValid < 0.05 * LU_N * LU_N) km = 'fallback-no-image';
+    else {
+      var votes = luOffsetVotes(L, bnd), kb = 0, s2 = -Infinity, miss = 0; scores = [];
+      for (k = 0; k < 4; k++) scores.push(luScoreK(m, L, k, votes ? votes[k] : 0));
+      for (k = 1; k < 4; k++) if (scores[k].s > scores[kb].s) kb = k;
+      for (k = 0; k < 4; k++) { if (k !== kb && scores[k].s > s2) s2 = scores[k].s; if (scores[k].logo !== scores[k].logo) miss++; }
+      if (miss >= 3 || !(scores[kb].logo >= 0.10)) km = 'fallback-no-corners'; // 實心標誌對比約 0.3–0.5；< 0.10＝沒找到可信標誌，不硬猜
+      else { k90 = kb; kConf = luClamp((scores[kb].s - s2) / 0.5); km = kConf < 0.3 ? 'corners-ambiguous' : 'corners';
+        if (miss > 0) { km += '-partial'; kConf *= 0.6; } } // 有方向的標誌位置在照片外
+    }
+    var conf = km.indexOf('fallback') === 0 ? (F.rel >= 0.3 ? 0.15 : 0.05) : kConf * (F.rel >= 0.3 ? 1 : 0.5);
+    if (km.indexOf('fallback') === 0) k90 = 0;
+    var th = luModPi(thF + k90 * LU_Q);
+    return { ok: true, th: th, deg: th * LU_DEG, conf: conf, k90: k90, fineDeg: thF * LU_DEG, fineRel: F.rel, method: F.m + '|' + km, scores: scores, edgeOk: edgeOk, snapped: snapped, fineDegRaw: fineDegRaw };
+  }
+  // app 用：先試版面轉正（全圖），把握度 ≥ LU_CONF_MIN 才採用；否則退回 autoUpright（PR #14 原作法，用放大裁切）。
+  // 回傳跟 autoUpright 同樣的欄位（ok, th, deg, k90, fineDeg, sure）＋ src（'layout'／'legacy'）、layout（版面轉正的結果，方便除錯）
+  function uprightAuto(Z, F, target, paper, black) {
+    var lay = F && F.g ? layoutUpright(F.g, F.w, F.h, F.T, target, F.chroma) : null;
+    if (lay && lay.ok && lay.conf >= LU_CONF_MIN) {
+      var deg = Math.round(lay.th * LU_DEG * 10) / 10; deg = ((deg + 540) % 360) - 180;
+      return { ok: true, th: lay.th, deg: deg, k90: lay.k90, fineDeg: lay.fineDeg, sure: true, src: 'layout', conf: lay.conf, layout: { conf: lay.conf, method: lay.method, edgeOk: lay.edgeOk, snapped: lay.snapped, fineDegRaw: lay.fineDegRaw } };
+    }
+    var up = autoUpright(Z.g, Z.w, Z.h, Z.T, target, paper, black);
+    up.src = 'legacy'; up.layout = lay ? { conf: lay.conf, method: lay.method } : null; return up;
+  }
+
+  // v3.4.0（White 12-02 指定 G）：靶紙左上尖角有任何塗黑（隨手斜線即可）＝試射。T 要先轉正（autoUpright）。
+  // 先沿靶紙上緣、左緣找紙邊（紙比背景亮；找不到就用版面上的位置），在「紙內」的尖角三角形（兩邊各約 14mm）裡數
+  // 比附近紙面暗 ≥ 0.25×(紙−黑) 的點（紙外的桌面通常只暗 0.15–0.2）；避開左上印的靶號（x −85.5…−52、y 72…81.5mm）。鉛筆斜線在相機裡常常只比紙暗一點，所以門檻放低、看比例。
+  function sighterMark(g, w, h, T, target, paper, black) {
+    if (target.id !== 'ap10') return { ok: false };
+    var Ti = invertAffine(T), P = [0, 0], C = paper - black;
+    function val(x, y) { applyT(Ti, x, y, P); return bilinear(g, w, h, P[0], P[1]); }
+    function local(x0, x1, y0, y1) { var a = []; for (var y = y0; y <= y1; y += 0.5) for (var x = x0; x <= x1; x += 0.5) { var v = val(x, y); if (v >= 0) a.push(v); } return a.length > 10 ? median(a) : paper; }
+    var pl = local(-50, -30, 74, 82); // 靶號右邊的空白紙
+    function edge(fx, fy, from, to) { // 由紙內往外走，連續 1mm 比紙暗 0.1C 以上＝紙邊
+      var run = 0; for (var t = from; t <= to; t += 0.25) { var v = val(fx(t), fy(t)); if (v < 0) return null; if (v < pl - 0.1 * C) { if (++run >= 4) return t - 0.75; } else run = 0; } return null; }
+    var ys = [], xs = [];
+    [-60, -52, -44, -36].forEach(function (x) { var e = edge(function () { return x; }, function (t) { return t; }, 80, 95); if (e != null) ys.push(e); });
+    [30, 40, 50, 60].forEach(function (y) { var e = edge(function (t) { return -t; }, function () { return y; }, 80, 95); if (e != null) xs.push(-e); });
+    if (ys.length < 2 || xs.length < 2) return { ok: false, frac: 0, sighter: false, reason: 'edge' }; // 找不到紙邊（紙角出了畫面等）＝不判斷，交給使用者
+    var yTop = median(ys), xL = -median(xs.map(function (v) { return -v; }));
+    var n = 0, dk = 0;
+    for (var y = yTop - 0.75; y > yTop - 15; y -= 0.25) for (var x = xL + 0.75; x < xL + 15; x += 0.25) {
+      if ((x - xL) + (yTop - y) > 15) continue;
+      if (x > -85.5 && x < -52 && y > 72 && y < 81.5) continue;
+      var v = val(x, y); if (v < 0) continue; n++; if (v < pl - SG_DK * C) dk++; }
+    var frac = n > 200 ? dk / n : 0;
+    return { ok: n > 200, frac: frac, sighter: frac > SG_FRAC, corner: [xL, yTop], paperLocal: pl };
+  }
+  var SG_DK = 0.25, SG_FRAC = 0.2; // 13 張實拍（瀏覽器）：塗黑那張 0.41，其他 ≤0.01
+
+  // v3.4.0（White 12-02 指定 F）：彈孔旁白紙上手寫的 X＝這發不算。只看白紙區（黑區的淡鉛筆抓不到，White 接受）。
+  // 每個彈孔外圍（孔緣外 0.6–6mm）的白紙上，數「比附近紙面暗 ≥ 0.12×(紙−黑)」的點（mm²）；避開印刷的環線（±0.45mm）、
+  // 環數數字（橫軸／直軸 ±3.2mm 內）、黑區、其他彈孔、第 1 環外。夠多＝有筆跡＝X。holes 的座標要跟 T 同一個座標系（y 向上）。
+  function xMarks(g, w, h, T, target, holes, paper, black) {
+    var Ti = invertAffine(T), P = [0, 0], C = paper - black, pel = target.pellet, Rb = target.blackDiam / 2, R1 = target.ringDiam[1] / 2;
+    var radii = []; Object.keys(target.ringDiam).forEach(function (k) { radii.push(target.ringDiam[k] / 2 - (target.ringLine || 0.15) / 2); });
+    var st = 0.2, A = st * st, r0 = pel / 2 + 0.6, r1 = pel / 2 + 6;
+    // 雙子 2：迴圈裡改比平方距離（門檻先平方），只有要對環線時才開根號；C16：拿掉沒用到的 pts
+    var r02 = r0 * r0, r12 = r1 * r1, rLo = Rb + 0.5, rHi = R1 - 0.3, rLo2 = rLo * rLo, rHi2 = rHi * rHi, oth = pel / 2 + 0.6, oth2 = oth * oth;
+    return holes.map(function (q, qi) {
+      var vals = [];
+      for (var y = q.y - r1; y <= q.y + r1; y += st) for (var x = q.x - r1; x <= q.x + r1; x += st) {
+        var dx = x - q.x, dy = y - q.y, d2 = dx * dx + dy * dy; if (d2 < r02 || d2 > r12) continue;
+        var rr2 = x * x + y * y; if (rr2 < rLo2 || rr2 > rHi2) continue;
+        if (Math.abs(x) < 3.2 || Math.abs(y) < 3.2) continue;
+        var rr = Math.sqrt(rr2), nearRing = false; for (var k = 0; k < radii.length; k++) if (Math.abs(rr - radii[k]) < 0.45) { nearRing = true; break; } if (nearRing) continue;
+        var other = false; for (var o = 0; o < holes.length; o++) { if (o === qi) continue; var ox = x - holes[o].x, oy = y - holes[o].y; if (ox * ox + oy * oy < oth2) { other = true; break; } } if (other) continue;
+        applyT(Ti, x, y, P); var v = bilinear(g, w, h, P[0], P[1]); if (v < 0) continue; vals.push(v);
+      }
+      if (vals.length < 60) return { x: false, area: 0, n: vals.length };
+      var pl = median(vals), dk = 0; for (var i = 0; i < vals.length; i++) if (vals[i] < pl - 0.12 * C) dk++;
+      var area = dk * A; return { x: area >= X_AREA, area: Math.round(area * 100) / 100, n: vals.length };
+    });
+  }
+  var X_AREA = 0.8; // 實拍：有 X 的 0.92（114063 第 1 環）–4.56mm²；沒有 X 的最高 0.6
+
   // ---- 2. 彈孔偵測 ----
-  function minmaxFilter(src, w, h, r, isMax) { // 方形視窗，分離式
-    var t = new Uint8Array(w * h), o = new Uint8Array(w * h), x, y, k, v;
-    for (y = 0; y < h; y++) for (x = 0; x < w; x++) { v = isMax ? 0 : 1;
-      for (k = Math.max(0, x - r); k <= Math.min(w - 1, x + r); k++) { var s = src[y * w + k]; if (isMax ? s : !s) { v = isMax ? 1 : 0; break; } }
-      t[y * w + x] = v; }
-    for (x = 0; x < w; x++) for (y = 0; y < h; y++) { v = isMax ? 0 : 1;
-      for (k = Math.max(0, y - r); k <= Math.min(h - 1, y + r); k++) { var s2 = t[k * w + x]; if (isMax ? s2 : !s2) { v = isMax ? 1 : 0; break; } }
-      o[y * w + x] = v; }
+  function minmaxFilter(src, w, h, r, isMax) { // 方形視窗，分離式；v3.4.0 改用累計個數（跟視窗大小無關，結果跟逐格掃一樣）
+    var t = new Uint8Array(w * h), o = new Uint8Array(w * h), cs = new Int32Array(Math.max(w, h) + 1), x, y, lo, hi, cnt, base;
+    for (y = 0; y < h; y++) { base = y * w; cs[0] = 0;
+      for (x = 0; x < w; x++) cs[x + 1] = cs[x] + (src[base + x] ? 1 : 0);
+      for (x = 0; x < w; x++) { lo = x - r < 0 ? 0 : x - r; hi = x + r > w - 1 ? w - 1 : x + r; cnt = cs[hi + 1] - cs[lo];
+        t[base + x] = isMax ? (cnt > 0 ? 1 : 0) : (cnt === hi - lo + 1 ? 1 : 0); } }
+    for (x = 0; x < w; x++) { cs[0] = 0;
+      for (y = 0; y < h; y++) cs[y + 1] = cs[y] + t[y * w + x];
+      for (y = 0; y < h; y++) { lo = y - r < 0 ? 0 : y - r; hi = y + r > h - 1 ? h - 1 : y + r; cnt = cs[hi + 1] - cs[lo];
+        o[y * w + x] = isMax ? (cnt > 0 ? 1 : 0) : (cnt === hi - lo + 1 ? 1 : 0); } }
     return o;
   }
-  function robustPlane(xs, ys, vs) { // 反覆剔除離群的平面擬合 v = p0 + p1 x + p2 y
-    var idx = []; for (var i = 0; i < vs.length; i++) idx.push(i);
+  function robustPlane(xs, ys, vs) { // 反覆剔除離群的平面擬合 v = p0 + p1 x + p2 y（v3.4.0：同樣的加總順序改成純迴圈，結果一樣、快很多）
+    var N = vs.length, idx = new Int32Array(N), ni = N, i, res = new Float64Array(N);
+    for (i = 0; i < N; i++) idx[i] = i;
     var P = [median(vs), 0, 0];
     for (var it = 0; it < 4; it++) {
-      var S = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], b = [0, 0, 0];
-      idx.forEach(function (i) { var v = [1, xs[i], ys[i]]; for (var a = 0; a < 3; a++) { for (var c = 0; c < 3; c++) S[a][c] += v[a] * v[c]; b[a] += v[a] * vs[i]; } });
-      var sol = solve3(S, b); if (!sol) break; P = sol;
-      var res = []; for (i = 0; i < vs.length; i++) res.push(vs[i] - (P[0] + P[1] * xs[i] + P[2] * ys[i]));
-      var mad = median(res.map(Math.abs)) * 1.4826 + 1;
-      idx = []; for (i = 0; i < vs.length; i++) if (Math.abs(res[i]) < 2.5 * mad) idx.push(i);
-      if (idx.length < 10) break;
+      // 雙子 4：矩陣對稱（s10＝s01、s20＝s02、s21＝s12，加總順序一樣、值逐位元相同），少算重複的三項
+      var s00 = 0, s01 = 0, s02 = 0, s11 = 0, s12 = 0, s22 = 0, b0 = 0, b1 = 0, b2 = 0;
+      for (var t = 0; t < ni; t++) { i = idx[t]; var X = xs[i], Y = ys[i], V = vs[i];
+        s00 += 1; s01 += X; s02 += Y; s11 += X * X; s12 += X * Y; s22 += Y * Y; b0 += V; b1 += X * V; b2 += Y * V; }
+      var sol = solve3([[s00, s01, s02], [s01, s11, s12], [s02, s12, s22]], [b0, b1, b2]); if (!sol) break; P = sol;
+      for (i = 0; i < N; i++) { var e = vs[i] - (P[0] + P[1] * xs[i] + P[2] * ys[i]); res[i] = e; }
+      var ab = new Float64Array(N); for (i = 0; i < N; i++) ab[i] = Math.abs(res[i]);
+      var mad = median(ab) * 1.4826 + 1;
+      ni = 0; for (i = 0; i < N; i++) if (Math.abs(res[i]) < 2.5 * mad) idx[ni++] = i;
+      if (ni < 10) break;
     }
     return P;
   }
@@ -527,6 +926,36 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
   }
 
   // sens: 1 = 標準；<1 較靈敏；>1 較保守
+  // ===== v3.4.0 研發（rd/v340-orient，WR研發仔仔 2026-12-02）：重疊／破邊孔要算幾發（splitOverlap） =====
+  // 作法來自 Opus（沙箱 vision_opus_r5.js 的 evalK），在這裡重寫。
+  // 舊作法（PR #14 以前）：k＝1…kMax 全試，分數＝不吻合率＋0.04k 取最小 → 破邊的單發有時被切成 2 發（81 張的 114064）。
+  // 新作法：只試 round(面積比)±1 發；k 個圓要同時符合
+  //   (a) 任兩個圓心距 ≥ KM_MERGE×彈徑（太近＝其實是同一發的破邊）
+  //   (b) k > 1 時，每個圓「只被自己蓋到」的區塊面積 ≥ KM_OWN×單發面積（每一發都要有自己的一塊）
+  //   由少到多，多一發要讓不吻合率再降 ≥ KM_GAIN 才採用；範圍內都不合格就往下試到 1 發。
+  // 【暫定參數，待更多重疊孔照片驗證】KM_MERGE 0.55／KM_OWN 0.3／KM_GAIN 0.06
+  //   Opus 原值 MERGE 0.4；白幻仔 2026-12-02 掃 24 組，只有 MERGE 0.55（OWN 0.3 或 0.5、GAIN 0.06）同時讓 114064＝14 發、X 資料庫 114050＝9 發。
+  //   窗口很窄：114064 的假孔對圓心距 0.53×彈徑、114050 的真孔對 0.59×；目前只有這兩張照片分得出來，有過擬合風險。
+  var KM_MERGE = 0.55, KM_OWN = 0.3, KM_GAIN = 0.06;
+  // pxs／pys：區塊的格點；lab／id：標記圖與區塊編號；n：圖寬；bx＝[x0,y0,x1,y1] 比對範圍（區塊外框外擴 rS）；dMin＝KM_MERGE×彈徑（格）
+  function splitOverlap(pxs, pys, lab, id, area, n, bx, rS, aS, guess, dMin) {
+    var rS2 = rS * rS, ownMin = KM_OWN * aS;
+    function tryK(k) {
+      var cs = kmeans(pxs, pys, k), bad = 0, own = new Float64Array(k), ok = true, a, b, xx, yy, q;
+      for (a = 0; a < k && ok; a++) for (b = a + 1; b < k; b++) if (Math.hypot(cs[a][0] - cs[b][0], cs[a][1] - cs[b][1]) < dMin) { ok = false; break; }
+      for (yy = bx[1]; yy <= bx[3]; yy++) for (xx = bx[0]; xx <= bx[2]; xx++) {
+        var inBlob = xx >= 0 && yy >= 0 && xx < n && yy < n && lab[yy * n + xx] === id, cov = 0, who = -1;
+        for (q = 0; q < k; q++) { var dx = xx - cs[q][0], dy = yy - cs[q][1]; if (dx * dx + dy * dy <= rS2) { cov++; who = q; } }
+        if (inBlob !== (cov > 0)) bad++; else if (inBlob && cov === 1) own[who]++;
+      }
+      if (k > 1) for (a = 0; a < k; a++) if (own[a] < ownMin) ok = false;
+      return { k: k, cs: cs, mis: bad / area, ok: ok };
+    }
+    var kc = Math.round(guess), lo = Math.max(1, kc - 1), hi = Math.min(30, Math.max(2, kc + 1)), best = null, k, ev;
+    for (k = lo; k <= hi; k++) { ev = tryK(k); if (ev.ok && (!best || best.mis - ev.mis >= KM_GAIN)) best = ev; }
+    for (k = lo - 1; !best && k >= 1; k--) { ev = tryK(k); if (ev.ok || k === 1) best = ev; }
+    return best;
+  }
   function detectHoles(g, w, h, T, target, sens, chroma) {
     sens = sens || 1;
     var Ti = invertAffine(T), PP = [0, 0], pellet = target.pellet, Rb = target.blackDiam / 2, R1 = target.ringDiam[1] / 2;
@@ -535,9 +964,14 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
     var X = new Float32Array(n * n), Y = new Float32Array(n * n), CH = chroma ? new Float32Array(n * n) : null;
     for (var j = 0; j < n; j++) for (var i = 0; i < n; i++) {
       var x = (i + 0.5) / s - Rmax, y = Rmax - (j + 0.5) / s, q = j * n + i;
-      X[q] = x; Y[q] = y; rr[q] = Math.hypot(x, y);
-      applyT(Ti, x, y, PP); var px = PP[0], py = PP[1], v = bilinear(g, w, h, px, py);
-      if (v >= 0 && rr[q] <= Rmax) { G[q] = v; valid[q] = 1; if (CH) CH[q] = bilinear(chroma, w, h, px, py); }
+      X[q] = x; Y[q] = y; rr[q] = Math.sqrt(x * x + y * y); // v3.4.0：sqrt 比 hypot 快（存成 Float32，結果一樣）
+      if (rr[q] > Rmax) continue; // 圓外不用取樣（本來就不算）
+      // applyT＋bilinear 直接展開（灰階和黃色度共用同一組權重；算式跟原本一樣）
+      var wd = (Ti.g ? Ti.g * x : 0) + (Ti.h ? Ti.h * y : 0) + 1, px = (Ti.a * x + Ti.b * y + Ti.c) / wd, py = (Ti.d * x + Ti.e * y + Ti.f) / wd;
+      if (!(px >= 0 && py >= 0 && px <= w - 1.001 && py <= h - 1.001)) continue; // 審查 C8：NaN／分母 0 也跳過（以前會變成 valid＝1 的 NaN）
+      var x0 = px | 0, y0 = py | 0, fx = px - x0, fy = py - y0, k0 = y0 * w + x0;
+      G[q] = (g[k0] * (1 - fx) + g[k0 + 1] * fx) * (1 - fy) + (g[k0 + w] * (1 - fx) + g[k0 + w + 1] * fx) * fy; valid[q] = 1;
+      if (CH) CH[q] = (chroma[k0] * (1 - fx) + chroma[k0 + 1] * fx) * (1 - fy) + (chroma[k0 + w] * (1 - fx) + chroma[k0 + w + 1] * fx) * fy;
     }
     // 背景平面（黑區、白紙各一）
     var bx = [], by = [], bv = [], wx = [], wy = [], wv = [];
@@ -549,15 +983,14 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
     if (C < 15) return { ok: false, reason: wrT('vision.contrast_too_low'), holes: [] };
     // 在換算後的 mm 座標中重新量黑區邊緣（靶心以環線修正後，黑區圓心可能偏一點點）
     var EB = fitBlackEdgeMm(G, valid, n, s, Rmax, Rb, (PB[0] + PW[0]) / 2);
-    var rb = new Float32Array(n * n); for (q = 0; q < n * n; q++) rb[q] = Math.hypot(X[q] - EB.ox, Y[q] - EB.oy) - (EB.R - Rb);
+    var rb = new Float32Array(n * n); for (q = 0; q < n * n; q++) { var ddx = X[q] - EB.ox, ddy = Y[q] - EB.oy; rb[q] = Math.sqrt(ddx * ddx + ddy * ddy) - (EB.R - Rb); }
     // 白紙（米色紙也一樣）上的彈孔：可能比紙暗（陰影、深色底板）也可能比紙亮（白色底板）
     var pres = []; for (q = 0; q < wv.length; q++) pres.push(Math.abs(wv[q] - (PW[0] + PW[1] * wx[q] + PW[2] * wy[q])));
     var pmad = median(pres) * 1.4826;
     // 米色紙：白色底板透出的彈孔亮度和紙差不多，但「不黃」→ 用黃色度找
     var PC = null, tChroma = 0;
     if (CH) {
-      var cv = []; for (q = 0; q < n * n; q += 3) if (valid[q] && rr[q] > Rb + 1 && rr[q] < R1 - 0.5) cv.push(CH[q]);
-      var cx2 = [], cy2 = []; for (q = 0; q < n * n; q += 3) if (valid[q] && rr[q] > Rb + 1 && rr[q] < R1 - 0.5) { cx2.push(X[q]); cy2.push(Y[q]); }
+      var cv = [], cx2 = [], cy2 = []; for (q = 0; q < n * n; q += 3) if (valid[q] && rr[q] > Rb + 1 && rr[q] < R1 - 0.5) { cv.push(CH[q]); cx2.push(X[q]); cy2.push(Y[q]); }
       PC = robustPlane(cx2, cy2, cv);
       var cres = cv.map(function (v, i) { return Math.abs(v - (PC[0] + PC[1] * cx2[i] + PC[2] * cy2[i])); });
       var cmad = median(cres) * 1.4826;
@@ -594,17 +1027,7 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
       // 重疊：試不同發數 k，用「k 個彈孔圓的聯集」和區塊形狀比對，選最吻合的 k
       var pxs = [], pys = [], x0 = c.minx - Math.ceil(rS), y0 = c.miny - Math.ceil(rS), x1 = c.maxx + Math.ceil(rS), y1 = c.maxy + Math.ceil(rS);
       for (var yy = c.miny; yy <= c.maxy; yy++) for (var xx = c.minx; xx <= c.maxx; xx++) if (L.lab[yy * n + xx] === c.id) { pxs.push(xx); pys.push(yy); }
-      var kMax = Math.min(30, Math.max(2, Math.ceil(guess * 1.8) + 1)), best = null;
-      for (var k = 1; k <= kMax; k++) {
-        var cs = kmeans(pxs, pys, k), bad = 0;
-        for (yy = y0; yy <= y1; yy++) for (xx = x0; xx <= x1; xx++) {
-          var inBlob = xx >= 0 && yy >= 0 && xx < n && yy < n && L.lab[yy * n + xx] === c.id, inU = false;
-          for (var q2 = 0; q2 < k && !inU; q2++) if ((xx - cs[q2][0]) * (xx - cs[q2][0]) + (yy - cs[q2][1]) * (yy - cs[q2][1]) <= rS * rS) inU = true;
-          if (inBlob !== inU) bad++;
-        }
-        var score = bad / c.area + 0.04 * k; // 小懲罰，避免切太多
-        if (!best || score < best.score) best = { score: score, k: k, cs: cs, mis: bad / c.area };
-      }
+      var best = splitOverlap(pxs, pys, L.lab, c.id, c.area, n, [x0, y0, x1, y1], rS, aS, guess, KM_MERGE * pellet * s); // v3.4.0 研發：見 splitOverlap
       conf = Math.max(0.1, Math.min(0.9, 1 - best.mis * 1.5) - 0.05 * best.k);
       best.cs.forEach(function (p) { holes.push({ x: (p[0] + 0.5) / s - Rmax, y: Rmax - (p[1] + 0.5) / s, conf: conf, group: best.k }); });
     });
@@ -645,6 +1068,7 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
     out = out || [0, 0]; out[0] = (T.a * x + T.b * y + T.c) / w; out[1] = (T.d * x + T.e * y + T.f) / w; return out;
   }
 
-  var api = { applyT: applyT, invertAffine: invertAffine, refineProjective: refineProjective, chromaFromRGBA: chromaFromRGBA, rotateAffine: rotateAffine, grayFromRGBA: grayFromRGBA, calibrate: calibrate, detectHoles: detectHoles, findBlackBlob: findBlackBlob, findBlackBlobs: findBlackBlobs, fitConic: fitConic, affineFromEllipse: affineFromEllipse };
+  var api = { xMarks: xMarks, sighterMark: sighterMark, autoUpright: autoUpright, layoutUpright: layoutUpright, uprightAuto: uprightAuto, estimateRotation: estimateRotation, applyT: applyT, invertAffine: invertAffine, refineProjective: refineProjective, chromaFromRGBA: chromaFromRGBA, rotateAffine: rotateAffine, grayFromRGBA: grayFromRGBA, calibrate: calibrate, detectHoles: detectHoles, findBlackBlob: findBlackBlob, findBlackBlobs: findBlackBlobs, fitConic: fitConic, affineFromEllipse: affineFromEllipse };
+  api._internal = { median: median, selectK: selectK, minmaxFilter: minmaxFilter, robustPlane: robustPlane, upCells: upCells }; // 審查 C12：只給單元測試用（test/v340_synth.test.js），app 不呼叫
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.BMVision = api;
 })(typeof window !== 'undefined' ? window : this);

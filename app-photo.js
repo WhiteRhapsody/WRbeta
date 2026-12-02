@@ -36,8 +36,23 @@
     if (Math.min(1, VIS_MAX / Math.max(sw, sh)) < F.k * 1.25) return null; // 解析度提升不到 25%：不用放大
     return visRender(P.img, sx, sy, sw, sh);
   }
+  // 審查 C4（防呆）：放大裁切圖要包得住整張靶紙（四個紙角 ±cardSize/2）；紙角在原圖裡、卻落在裁切圖外 → 不採用提早結果，
+  // 改走原本「先校正全圖」的流程（轉正、試射判斷要看到紙邊）。紙角本來就在原圖外的不算（全圖也看不到）。
+  function visCovers(P, Z, T, t) {
+    var Ti = C.invertAffine(T), hc = t.cardSize / 2, ok = true;
+    [[-hc, -hc], [hc, -hc], [hc, hc], [-hc, hc]].forEach(function (m) {
+      var g = C.applyAffine(Ti, m[0], m[1]); if (!isFinite(g.x) || !isFinite(g.y)) { ok = false; return; }
+      var ix = g.x / Z.k + Z.ox, iy = g.y / Z.k + Z.oy, inImg = ix >= 0 && iy >= 0 && ix <= P.w && iy <= P.h;
+      if (inImg && !(g.x >= 0 && g.y >= 0 && g.x <= Z.w - 1 && g.y <= Z.h - 1)) ok = false;
+    });
+    return ok;
+  }
   function visCalibOne(P, t) { // 回傳 { res, Z }（Z＝校正成功時用的灰階；失敗時是全圖）
-    var V = window.BMVision, F = visFull(P), res = V.calibrate(F.g, F.w, F.h, t), best = { res: res, Z: F };
+    var V = window.BMVision, F = visFull(P);
+    // v3.4.0 加速：先只找黑區（便宜），值得放大就直接在放大圖上校正；放大圖校正成功（有透視擬合）就不再校正全圖
+    var bb = V.findBlackBlob(F.g, F.w, F.h), Zf = bb && visZoom(P, F, bb.cx, bb.cy, bb.R);
+    if (Zf) { var rf = V.calibrate(Zf.g, Zf.w, Zf.h, t); if (rf.ok && rf.proj && rf.proj.used && visCovers(P, Zf, rf.T, t)) return { res: rf, Z: Zf }; }
+    var res = V.calibrate(F.g, F.w, F.h, t), best = { res: res, Z: F };
     if (res.ok) {
       var Ti = C.invertAffine(res.T), c0 = C.applyAffine(Ti, 0, 0), R = res.pxPerMm * t.blackDiam / 2;
       var Z = visZoom(P, F, c0.x, c0.y, R);
@@ -71,15 +86,42 @@
   function visRun(P, tid, sens, useAlt) {
     var V = window.BMVision, t = T[tid], mism = null;
     if (P.mode === 'auto') {
-      var r = P._cal && P._cal.tid === tid ? P._cal : (P._cal = visAutoCalib(P, tid)); mism = r.mismatch;
-      if (useAlt && r.mismatch && r.alt) { t = T[r.mismatch]; r = { res: r.alt.res, Z: r.alt.Z }; }
-      else if (P._cal) P._cal.alt = null; // 不換靶種就不用留另一種的裁切圖
-      P.info = r.res; P.rotDeg = 0; visUse(P, r.Z);
-      if (r.res.ok) { P.T = visToImg(r.res.T, r.Z); P.T.rms = r.res.rmsMm; } else P.T = null;
+      // v3.4.0 審查（雙子 1／Carbon C1、C15）：cal＝這次真正採用的校正結果。換靶種時是 P._cal.alt（不是 P._cal 本身），
+      // 轉正結果快取在 cal.up，並一律寫到 P.up；後面判斷試射只讀 P.up，不再透過 r／P._cal 的別名去猜。
+      var base = P._cal && P._cal.tid === tid ? P._cal : (P._cal = visAutoCalib(P, tid)), cal = base; mism = base.mismatch;
+      if (useAlt && base.mismatch && base.alt) { t = T[base.mismatch]; cal = base.alt; }
+      else base.alt = null; // 不換靶種就不用留另一種的裁切圖
+      P.info = cal.res; P.rotDeg = 0; P.up = null; visUse(P, cal.Z);
+      if (cal.res.ok) {
+        // v3.4.0 自動轉正：靶紙直邊（小角度）＋印刷位置（90° 倍數）；認不出來就維持原本「照片上＝靶紙上」
+        // v3.4.0 研發（rd/v340-orient）：先用版面轉正（全圖：紙邊＋環號＋四角印刷），把握度低就退回原本的 autoUpright（放大裁切）
+        if (!cal.up) { if (V.uprightAuto && !window.WR_NO_AUTOROT) { var Fu = visFull(P), TFu = C.mapT(visToImg(cal.res.T, cal.Z), 1 / Fu.k, 0, 0);
+            cal.up = V.uprightAuto({ g: cal.Z.g, w: cal.Z.w, h: cal.Z.h, T: cal.res.T }, { g: Fu.g, w: Fu.w, h: Fu.h, T: TFu, chroma: Fu.chroma }, t, cal.res.paper, cal.res.black); }
+          else cal.up = V.autoUpright && !window.WR_NO_AUTOROT ? V.autoUpright(cal.Z.g, cal.Z.w, cal.Z.h, cal.res.T, t, cal.res.paper, cal.res.black) : { ok: false }; }
+        // 審查 C6：使用者按過「轉正」的角度（P.manRot，度）疊在自動轉正上面，重跑時不再被洗掉
+        var up = P.up = cal.up, man = P.manRot || 0, th = (up.ok ? up.th : 0) + man * Math.PI / 180, rot = up.ok || man !== 0;
+        var Tz = rot ? V.rotateAffine(cal.res.T, th) : cal.res.T;
+        P.T = visToImg(Tz, cal.Z); P.T.rms = cal.res.rmsMm; P.autoRot = up.ok ? up.deg : 0; P.rotDeg = Math.round((P.autoRot + man) * 10) / 10;
+        // 找彈孔仍在「沒轉」的座標做（結果跟以前一模一樣），找到後再把座標轉過去
+        P.detT = rot ? visToImg(cal.res.T, cal.Z) : null; P.detTh = rot ? th : 0;
+      } else P.T = null;
       if (P.zoomed) P.full = null; // 放大裁切成功：全圖灰階先丟掉（手機記憶體），需要時再算
-    } else if (!P.g || P.zoomed) visUse(P, visFull(P)); // 手動校正：用全圖
+    } else { P.detT = null; P.up = null; if (!P.g || P.zoomed) visUse(P, visFull(P)); } // 手動校正：用全圖
     var det = null;
-    if (P.T) { P.Tinv = C.invertAffine(P.T); det = V.detectHoles(P.g, P.gw, P.gh, visToG(P), t, sens, P.chroma); }
+    if (P.T) {
+      P.Tinv = C.invertAffine(P.T);
+      var Tg = P.detT ? C.mapT(P.detT, 1 / P.k, P.ox || 0, P.oy || 0) : visToG(P);
+      det = V.detectHoles(P.g, P.gw, P.gh, Tg, t, sens, P.chroma);
+      if (P.detT && det && det.holes) { var c = Math.cos(P.detTh), sn = Math.sin(P.detTh); // 跟 rotateAffine 同方向
+        det.holes.forEach(function (q) { var x = q.x, y = q.y; q.x = c * x - sn * y; q.y = sn * x + c * y; }); }
+      // v3.4.0 F／G：彈孔旁的 X（這發不算）、左上角塗黑（試射）。只在自動校正、10m 手槍靶做（版面量過的）
+      P.sgMark = null;
+      if (P.mode === 'auto' && P.info && P.info.ok && det && det.holes && !window.WR_NO_MARKS) {
+        var Tu = visToG(P), pa = P.info.paper, bl = P.info.black;
+        if (V.xMarks && t.id === 'ap10') V.xMarks(P.g, P.gw, P.gh, Tu, t, det.holes, pa, bl).forEach(function (m, i) { if (m.x) det.holes[i].xMark = true; });
+        if (V.sighterMark && P.up && P.up.sure) P.sgMark = V.sighterMark(P.g, P.gw, P.gh, Tu, t, pa, bl); // 方向確定才知道哪個是左上角
+      }
+    }
     P.mismatch = mism;
     return { det: det, mismatch: mism, tid: useAlt && mism ? mism : tid };
   }

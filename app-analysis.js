@@ -63,7 +63,7 @@
     var P = anaPhotos[sh.id]; if (!P) { if (done) done(); return; }
     P.busy = true; renderAnalysis();
     setTimeout(function () {
-      var mism = null, autoSw = null;
+      var mism = null, autoSw = null, markNote = null;
       try {
         // v1.7.1：這次分析還沒有別張（只有這一張）時，照片的靶種和選的不一樣就直接改用照片的靶種
         var alone = acur.sheets.length === 1 && acur.sheets[0] === sh && P.mode === 'auto' && !P.noAuto;
@@ -73,12 +73,24 @@
           autoSw = { sh: sh, from: from, to: r.tid };
         } else mism = r.mismatch;
         if (P.T) {
-          sh.shots = (r.det && r.det.holes || []).map(function (q) { return { x: C.round(q.x, 3), y: C.round(q.y, 3), src: 'auto', conf: C.round(q.conf, 2) }; });
+          // v3.4.0（White 12-02 指定 F）：孔旁有手寫 X 的那發＝等同使用者按「消滅彈孔」（發數／總分／預估都扣）；沒認到就照常算
+          var hs = r.det && r.det.holes || [], xn = hs.filter(function (q) { return q.xMark; }).length;
+          sh.shots = hs.filter(function (q) { return !q.xMark; }).map(function (q) { return { x: C.round(q.x, 3), y: C.round(q.y, 3), src: 'auto', conf: C.round(q.conf, 2) }; });
+          // v3.4.0（G）：左上尖角有塗黑＝自動設為試射（只在這張照片第一次「真的判斷過」試射時；之後使用者自己改的不動）
+          // 審查 C6：以前用 !sh.calib 當「第一次」，第一次校正失敗或換靶種重跑後就再也不判斷；改成照片自己的旗標 P.sgChecked
+          var sgAuto = !P.sgChecked && P.sgMark && P.sgMark.sighter && !sh.sighter; if (sgAuto) sh.sighter = true;
+          if (P.sgMark && P.sgMark.ok) P.sgChecked = true;
+          P.markInfo = { total: hs.length, xn: xn, sg: !!(P.sgMark && P.sgMark.sighter) };
+          if (xn || sgAuto) markNote = { sh: sh, xn: xn, sg: sgAuto };
           sh.calib = { mode: P.mode, rms: C.round(P.T.rms, 3), rotDeg: P.rotDeg || 0, at: new Date().toISOString() };
-        } else sh.calib = { mode: 'failed', reason: P.info && P.info.reason || '', at: new Date().toISOString() };
-      } catch (e) { P.T = null; P.info = { reason: wrT('app.analysis_error', [e.message]) }; }
+        } else { P.markInfo = null; sh.calib = { mode: 'failed', reason: P.info && P.info.reason || '', at: new Date().toISOString() }; } // C7：校正失敗就清掉舊的 X 資訊
+      } catch (e) { P.T = null; P.markInfo = null; P.info = { reason: wrT('app.analysis_error', [e.message]) }; }
       P.busy = false; persistA(); renderAnalysis();
-      if (autoSw) { var A = autoSw; toastAct(wrT('app.switched_to_based_on_the', [T[A.to].name]), wrT('app.undo'), function () { anaUndoAutoSwitch(A); }); }
+      // v3.4.0 審查（Carbon C1）：自動換靶種的提示不能把 X／試射的提示吃掉 → 兩個合成一則（換靶種在前，保留「復原」鈕）
+      var mnTxt = ''; if (markNote) { var mn = markNote, parts = []; if (mn.xn) parts.push(wrT('app.x_marks_removed', [mn.xn])); if (mn.sg) parts.push(wrT('app.sg_auto_set'));
+        mnTxt = wrT('app.marks_note', [sheetNo(mn.sh), parts.join(wrT('app.marks_sep'))]); }
+      if (autoSw) { var A = autoSw; toastAct(wrT('app.switched_to_based_on_the', [T[A.to].name]) + (mnTxt ? wrT('app.marks_sep') + mnTxt : ''), wrT('app.undo'), function () { anaUndoAutoSwitch(A); }); }
+      else if (mnTxt) toast(mnTxt, 4000);
       if (mism && !P._mismAsked && !anaMismOpen) { P._mismAsked = true; anaAskMismatch(sh, mism); }
       if (done) done();
     }, 30);
@@ -87,7 +99,7 @@
   // 自動換靶種的「復原」：換回原本選的靶種，用它重新分析這張（之後不再自動換，提示改成警告）
   function anaUndoAutoSwitch(A) {
     var P = anaPhotos[A.sh.id]; if (!P || acur.sheets.indexOf(A.sh) < 0 || acur.targetId !== A.to) return;
-    acur.targetId = A.from; P.noAuto = true; P._mismAsked = true; AV.reset(); fillAnaCalRing(); if (App.curTab === 'analysis') App.syncTargetSel();
+    acur.targetId = A.from; P.noAuto = true; P.manRot = 0; P._mismAsked = true; AV.reset(); fillAnaCalRing(); if (App.curTab === 'analysis') App.syncTargetSel();
     anaProcess(A.sh); toast(wrT('app.changed_back_to', [T[A.from].name]));
   }
   var anaMismOpen = false;
@@ -98,7 +110,7 @@
       var P = anaPhotos[sh.id], i = acur.sheets.indexOf(sh); if (!P || i < 0) return;
       acur.sheets.splice(i, 1); persistA();
       acur = newAnalysis(mid); anaPhotos = {}; anaPhotos[sh.id] = P; sh.shots = []; acur.sheets.push(sh); anaSel = sh.id; anaView = 'target';
-      P.mode = 'auto'; P.calPts = []; P.mismatch = null; AV.reset(); store.set(LS_ACUR, acur.id); fillAnaCalRing(); if (App.curTab === 'analysis') App.syncTargetSel();
+      P.mode = 'auto'; P.calPts = []; P.manRot = 0; P.mismatch = null; AV.reset(); store.set(LS_ACUR, acur.id); fillAnaCalRing(); if (App.curTab === 'analysis') App.syncTargetSel();
       anaProcess(sh); toast(wrT('app.moved_to_a_new_analysis', [T[mid].name]));
     }, function () { anaMismOpen = false; });
   }
@@ -158,7 +170,9 @@
     if (!P.T) { h.innerHTML = wrT('app.auto_calibration_failed_tap_manual_3', [P.info && P.info.reason || wrT('app.unknown_reason')]); return; }
     var un = sh.shots.filter(isUnsure).length;
     var mw = P.mismatch && T[P.mismatch] ? wrT('app.this_looks_like_a_target_3', [T[P.mismatch].name, atgt().name]) : '';
-    h.innerHTML = wrT('app.target_shot_holes_detected_tap', [mw, sheetNo(sh), sh.shots.length, un ? wrT('app.of_which_uncertain_orange_dashed', [un]) : '', f2(P.T.rms || 0), P.rotDeg ? wrT('app.rotated_2', [P.rotDeg]) : '']);
+    // 審查 C7：認出 X 扣掉的發數一直顯示在這行（吐司 4 秒就不見，使用者分不出是「認出 X」還是「漏抓」）
+    var xn = P.markInfo && P.markInfo.xn || 0;
+    h.innerHTML = wrT('app.target_shot_holes_detected_tap', [mw, sheetNo(sh), sh.shots.length, (un ? wrT('app.of_which_uncertain_orange_dashed', [un]) : '') + (xn ? wrT('app.x_marks_hint', [xn]) : ''), f2(P.T.rms || 0), P.rotDeg ? wrT('app.rotated_2', [P.rotDeg]) : '']);
   }
   /* v2.5.0【White 指定】修正彈孔改成兩個模式鈕（取代舊的「點空白新增、點彈孔刪除」）：
    *   沒選模式＝點靶面不做任何事（單指可以直接捲動畫面）；添加＝每點一下加一發（疊在既有彈孔上也照加）；
@@ -306,20 +320,21 @@
   App.anaPopClose = function () { anaPop(null, false); anaShMenu(null); anaPickHint(false); }; // v2.5.0 返回鍵
   function anaPickHint(on) { $('anaPickHint').hidden = !on; $('anaPickInfo').setAttribute('aria-expanded', on ? 'true' : 'false'); }
   $('anaPickInfo').onclick = function (e) { e.stopPropagation(); anaPickHint($('anaPickHint').hidden); };
-  $('anaAutoCal').onclick = function () { if (lockedBlock(selSheet())) return; var sh = selSheet(), P = sh && anaPhotos[sh.id]; anaPop(null, false); if (P) { P.mode = 'auto'; P.calPts = []; $('anaCalRingRow').style.display = 'none'; anaProcess(sh); } };
+  $('anaAutoCal').onclick = function () { if (lockedBlock(selSheet())) return; var sh = selSheet(), P = sh && anaPhotos[sh.id]; anaPop(null, false); if (P) { P.mode = 'auto'; P.calPts = []; P.manRot = 0; $('anaCalRingRow').style.display = 'none'; anaProcess(sh); } };
   $('anaRedetect').onclick = function () { if (lockedBlock(selSheet())) return; var sh = selSheet(), P = sh && anaPhotos[sh.id]; anaPop(null, false); if (P && P.T) anaProcess(sh); };
   var anaSens0 = $('anaSens').value;
   $('anaSens').onchange = function () { var s0 = selSheet(); if (isLocked() || (s0 && s0.locked)) { // v2.9.3（White「整合」(a)）沒有照片也擋
      lockedBlock(s0); $('anaSens').value = anaSens0; anaSensSync(); return; } anaSens0 = $('anaSens').value; anaSensSync(); var sh = selSheet(), P = sh && anaPhotos[sh.id]; if (P && P.T) anaProcess(sh); };
   function anaSensSync() { var v = $('anaSens').value; $('anaSensSeg').querySelectorAll('button').forEach(function (b) { var on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); }); }
   $('anaSensSeg').querySelectorAll('button').forEach(function (b) { b.onclick = function () { if ($('anaSens').value === b.dataset.v) return; $('anaSens').value = b.dataset.v; $('anaSens').onchange(); }; });
-  $('anaManual').onclick = function () { if (lockedBlock(selSheet())) return; var sh = selSheet(), P = sh && anaPhotos[sh.id]; anaPop(null, false); if (!P) return; P.mode = 'manual'; P.calPts = []; P.T = null; P.Tinv = null; $('anaCalRingRow').style.display = ''; anaView = 'photo'; renderAnalysis(); anaPZLayout(true); };
+  $('anaManual').onclick = function () { if (lockedBlock(selSheet())) return; var sh = selSheet(), P = sh && anaPhotos[sh.id]; anaPop(null, false); if (!P) return; P.mode = 'manual'; P.calPts = []; P.manRot = 0; P.T = null; P.Tinv = null; $('anaCalRingRow').style.display = ''; anaView = 'photo'; renderAnalysis(); anaPZLayout(true); };
   $('anaCalRing').onchange = function () { if (lockedBlock(selSheet())) return; var sh = selSheet(), P = sh && anaPhotos[sh.id]; if (P && P.mode === 'manual') { P.calPts = []; P.T = null; P.Tinv = null; renderAnalysis(); } };
   function anaRotate(deg) {
     var sh = selSheet(), P = sh && anaPhotos[sh.id]; if (!P || !P.T) return;
     if (lockedBlock(sh)) return;
     var th = deg * Math.PI / 180, c = Math.cos(th), sn = Math.sin(th), rms = P.T.rms;
     P.T = window.BMVision.rotateAffine(P.T, th); P.T.rms = rms; P.Tinv = C.invertAffine(P.T); P.rotDeg = (P.rotDeg || 0) + deg;
+    if (P.mode === 'auto') P.manRot = (P.manRot || 0) + deg; // 審查 C6：使用者按「轉正」的角度另外記，重跑偵測（靈敏度、重新偵測）時保留
     sh.shots = sh.shots.map(function (q) { return Object.assign({}, q, { x: C.round(c * q.x - sn * q.y, 3), y: C.round(sn * q.x + c * q.y, 3) }); });
     if (sh.calib) sh.calib.rotDeg = P.rotDeg;
     persistA(); renderAnalysis(); toast(wrT('app.rotated', [P.rotDeg]));
@@ -600,7 +615,13 @@
   function anaHasLockedSheet() { if (!acur.sheets.some(function (x) { return x.locked; })) return false; toast(wrT('app.sh_has_locked'), 3600); return true; }
   App.isLocked = isLocked; App.lockedBlock = lockedBlock; App.lockToast = lockToast; App.isAbsLocked = isAbs;
   var LOCK_EDIT_IDS = ['anaModeAdd', 'anaModeDel', 'anaCalBtn', 'anaUndo', 'anaCamBtn', 'anaPickBtn', 'anaFileBtn'];
+  // v3.4.0（E）整筆鎖定／唯讀時靶紙與照片都 data-xh=off（不出十字線）。審查 C13：按鎖頭鎖定／解鎖只跑 lockSync、沒有重畫，
+  // 以前要等下一次 renderAnalysis 才同步（解鎖後十字線出不來、剛鎖上還會出）→ 抽成函式，lockSync 也呼叫
+  function anaXhSync() {
+    var xhOff = anaSwOn(); [anaSvg, $('anaPhotoSvg')].forEach(function (el) { if (!el) return; if (xhOff) el.setAttribute('data-xh', 'off'); else if (el.getAttribute('data-xh') === 'off') el.removeAttribute('data-xh'); });
+  }
   function lockSync() {
+    anaXhSync();
     var b = $('anaNameLock'), abs = isAbs(), locked = isLocked() || abs, show = (!ro && anaInRecords()) || !!(ro && ro.kind === 'friend');
     b.hidden = !show; b.parentNode.classList.toggle('has-lock', show);
     document.body.classList.toggle('ana-locked', locked && !ro); b.classList.toggle('lk-abs', abs);
@@ -967,6 +988,8 @@
     if (App.siusReport) try { App.siusReport.card(); } catch (e) {} // v3.0 beta：測試期回報表單（小白單紀錄才有）
     if (anaSel !== 'all' && !sh) anaSel = 'all';
     P = sh && anaPhotos[sh.id];
+    // v3.4.0（White 12-02 指定 E）：整筆鎖定／唯讀時，碰靶紙完全沒反應（不出十字線），只能左右滑換張，跟小白單一樣
+    anaXhSync();
     if (anaView === 'photo' && !P) anaView = 'target';
     if (P && !P.busy && !P.T && anaView !== 'photo' && P._autoPhoto !== true) { anaView = 'photo'; P._autoPhoto = true; setTimeout(function () { anaPZLayout(true); }, 0); } // 校正失敗：自動切到照片
     if (document.activeElement !== $('anaName')) $('anaName').value = acur.name || '';
