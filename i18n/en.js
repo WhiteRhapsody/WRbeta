@@ -1748,6 +1748,8 @@
   "home.v321_1": "SIUS slips: the analysis page has a new \"Export 1:1 target PDF\" — one card per 10 shots (sighters and match separate), printed at true ISSF size; rings, ring numbers, holes, scores and the card number are all vector. Paper colour, black zone, ring line width, the serial, the 6-cell box and the WR mark follow measurements of a real card. Card numbers are issued only after the record has uploaded (offline or not-yet-uploaded records print \"UNNUMBERED\").",
   "sius.why3_tailkeep": "Bottom-of-photo shot read only once; the second reader read the same score and coordinates, so it was kept. Check it against the slip",
   "cloud.sn_warn": "Heads-up: this account has issued {0} target serial numbers in the last hour (more than 100). Serials are shared by everyone, so please don't re-export just to test. This export was numbered as usual.",
+  "home.v344_1": "Fix: if the preview layer is missing, a finger preview no longer shows an error.",
+  "home.v344_2": "The error notice now includes the file name and line number, so a screenshot is easier to report.",
   "home.v343_1": "SIUS slip: recognition is faster. A clear photo is several times quicker.",
   "home.v343_2": "SIUS slip: a poorly taken photo may be a bit slower.",
   "home.v343_3": "SIUS slip: the recognition result is the same as before.",

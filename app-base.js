@@ -166,7 +166,9 @@
     svg.addEventListener('pointercancel', function () { active = null; onPreview(null); });
   }
   function previewMark(svg, p, cls, t) {
-    var g = svg.querySelector('#preview'); while (g.firstChild) g.removeChild(g.firstChild);
+    if (!svg) return; // v3.4.4：雙子意見，svg 本身是空的也不要往下走
+    var g = svg.querySelector('#preview'); if (!g) return; // v3.4.4：沒有 #preview（小白單卡會拿掉 id）就跳過，不要讀 firstChild
+    while (g.firstChild) g.removeChild(g.firstChild);
     if (!p) return;
     var E = +svg.dataset.extent;
     el('line', { x1: p.x - E, y1: -p.y, x2: p.x + E, y2: -p.y, stroke: '#f5a623', 'stroke-width': E * 0.002 }, g);

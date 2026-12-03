@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1b2a3a">
 <title>WRbeta</title>
-<link rel="manifest" href="manifest.webmanifest?v=v3.4.3">
-<link rel="icon" href="icon.svg?v=v3.4.3">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=v3.4.3">
+<link rel="manifest" href="manifest.webmanifest?v=v3.4.4">
+<link rel="icon" href="icon.svg?v=v3.4.4">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=v3.4.4">
 <script>/* v2.9.0 首頁：同一個分頁第一次打開才顯示（app-home.js） */try{if(!sessionStorage.getItem('wr_home_seen'))document.documentElement.classList.add('wr-home');}catch(e){document.documentElement.classList.add('wr-home');}</script>
-<!--STYLE--><link rel="stylesheet" href="style.css?v=v3.4.3"><link rel="stylesheet" href="themes.css?v=v3.4.3"><!--/STYLE-->
+<!--STYLE--><link rel="stylesheet" href="style.css?v=v3.4.4"><link rel="stylesheet" href="themes.css?v=v3.4.4"><!--/STYLE-->
 </head>
 <body>
 <!-- v2.5.0 分析模塊圖示（White 2026-11-20「超讚」；24×24 單線條，顏色跟著 currentColor，所有主題通用） -->
@@ -61,7 +61,51 @@
 <noscript><div class="notice">⚠️ 瀏覽器停用了 JavaScript，請用 Chrome 開啟。</div></noscript>
 <div id="storageNotice" class="notice soft" style="display:none">此畫面無法存檔（儲存空間被封鎖），可以操作，但關閉後資料會消失。請用 Chrome 開啟以保存紀錄。</div>
 <div id="errNotice" class="notice" style="display:none"></div>
-<script>window.addEventListener('error',function(e){try{var n=document.getElementById('errNotice');n.style.display='';n.textContent=(window.wrT&&wrT.isEn()?'Program error: ':'程式錯誤：')+(e.message||e)+(window.wrT&&wrT.isEn()?' (please take a screenshot and report it)':'（請截圖回報）');}catch(_){}});</script>
+<script>
+(function () {
+  function wrErrBase(u) {
+    if (!u || typeof u !== 'string') return '';
+    u = u.split('#')[0].split('?')[0].replace(/\\/g, '/');
+    var i = u.lastIndexOf('/'), b = i >= 0 ? u.slice(i + 1) : u;
+    try { b = decodeURIComponent(b); } catch (e) {}
+    return /^[A-Za-z0-9][A-Za-z0-9._-]*\.[A-Za-z0-9]+$/.test(b) ? b : '';
+  }
+  function wrErrFromStack(stack) {
+    if (!stack || typeof stack !== 'string') return '';
+    var lines = stack.split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      var s = lines[i];
+      var m = s.match(/(?:\(|@|\s)((?:file:\/\/|https?:\/\/|blob:|[A-Za-z]:\/|\/)[^)\s]+?):(\d+)(?::\d+)?\)?\s*$/) ||
+              s.match(/(?:\(|@|\s)((?:[A-Za-z0-9._-]+\.[A-Za-z0-9]+)):(\d+)(?::\d+)?\)?\s*$/);
+      if (!m) continue;
+      var f = wrErrBase(m[1]), n = +m[2];
+      if (f && n >= 1) return f + ':' + n;
+    }
+    return '';
+  }
+  function wrErrWhere(ev) {
+    ev = ev || {};
+    var f = wrErrBase(ev.filename), n = +ev.lineno;
+    if (f && n >= 1) return f + ':' + n;
+    var r = ev.reason != null ? ev.reason : (ev.error || null);
+    var stack = r && r.stack ? r.stack : (typeof r === 'string' && /\n/.test(r) ? r : '');
+    return wrErrFromStack(stack);
+  }
+  function wrErrText(msg, where, en) {
+    var s = (en ? 'Program error: ' : '程式錯誤：') + (msg || '') + (en ? ' (please take a screenshot and report it)' : '（請截圖回報）');
+    if (where) s += '（' + where + '）';
+    return s;
+  }
+  window.wrErrBase = wrErrBase; window.wrErrFromStack = wrErrFromStack; window.wrErrWhere = wrErrWhere; window.wrErrText = wrErrText;
+  function wrShow(msg, ev) {
+    try { var n = document.getElementById('errNotice'); if (n) { n.style.display = ''; n.textContent = wrErrText(msg, wrErrWhere(ev), window.wrT && wrT.isEn()); } } catch (_) {}
+  }
+  window.addEventListener('error', function (e) { wrShow(e.message || e, e); });
+  window.addEventListener('unhandledrejection', function (e) {
+    var r = e.reason; wrShow((r && r.message) ? r.message : (r != null ? String(r) : ''), e);
+  });
+})();
+</script>
 <!-- v3.0 beta：順序＝預報·對照／小白單／分析（中間、稍大、打開 App 預設）／紀錄／設定/說明（齒輪） -->
 <!-- v1.5.0 功能切換（Pro）：A 底部圖示列（預設，閒置自動淡出、輕滑淡入）／B 浮動按鈕／C 左右滑動；在「設定/說明 › 設定」切換 -->
 <nav id="wrNav" class="tabs wr-nav pro-only" aria-label="功能">
@@ -501,22 +545,22 @@
 </div>
 <div id="toast"></div>
 <div id="wrHome" hidden></div>
-<!--VERSION--><script src="version.js?v=v3.4.3"></script><!--/VERSION-->
-<!--I18N--><script src="i18n/zh-TW.js?v=v3.4.3"></script><script src="i18n/en.js?v=v3.4.3"></script><script src="i18n/i18n.js?v=v3.4.3"></script><!--/I18N-->
-<!--CORE--><script src="core.js?v=v3.4.3"></script><!--/CORE-->
-<!--CODEC--><script src="recordcode.js?v=v3.4.3"></script><!--/CODEC-->
-<!--LITEFLOW--><script src="liteflow.js?v=v3.4.3"></script><!--/LITEFLOW-->
-<!--VISION--><script src="vision.js?v=v3.4.3"></script><!--/VISION-->
-<!--FBCFG--><script src="firebase-config.js?v=v3.4.3"></script><!--/FBCFG-->
-<!--CLOUD--><script src="cloud.js?v=v3.4.3"></script><!--/CLOUD-->
-<!--MEMBER--><script src="member.js?v=v3.4.3"></script><script src="member-friends.js?v=v3.4.3"></script><script src="member-admin.js?v=v3.4.3"></script><!--/MEMBER-->
-<!--PRESS--><script src="press.js?v=v3.4.3"></script><!--/PRESS-->
-<!--XHAIR--><script src="crosshair.js?v=v3.4.3"></script><!--/XHAIR-->
-<!--THEMEFX--><script src="themefx.js?v=v3.4.3"></script><!--/THEMEFX-->
-<!--LAYOUT--><script src="layout.js?v=v3.4.3"></script><!--/LAYOUT-->
-<!--DOCK--><script src="dock.js?v=v3.4.3"></script><!--/DOCK-->
-<!--APP--><script src="app-base.js?v=v3.4.3"></script><script src="app-forecast.js?v=v3.4.3"></script><script src="app-lite.js?v=v3.4.3"></script><script src="app-photo.js?v=v3.4.3"></script><script src="app-mods.js?v=v3.4.3"></script>
-<script src="app-analysis.js?v=v3.4.3"></script><script src="sius-img.js?v=v3.4.3"></script><script src="sius.js?v=v3.4.3"></script><script src="sius-ocr.js?v=v3.4.3"></script><script src="sius-x-parse.js?v=v3.4.3"></script><script src="sius-x-align.js?v=v3.4.3"></script><script src="sius-x-check.js?v=v3.4.3"></script><script src="sius-x-img.js?v=v3.4.3"></script><script src="sius-x-core.js?v=v3.4.3"></script><script src="sius-arrow.js?v=v3.4.3"></script><script src="sius-reread.js?v=v3.4.3"></script><script src="sius-x.js?v=v3.4.3"></script><script src="sius-x-img0.js?v=v3.4.3"></script><script src="sius-reread0.js?v=v3.4.3"></script><script src="sius-x0.js?v=v3.4.3"></script><script src="sius-v3.js?v=v3.4.3"></script><script src="sius-pp.js?v=v3.4.3"></script><script src="sius-owner.js?v=v3.4.3"></script><script src="app-sius.js?v=v3.4.3"></script><script src="report.js?v=v3.4.3"></script><script src="app-records.js?v=v3.4.3"></script><script src="app-nav.js?v=v3.4.3"></script><script src="app.js?v=v3.4.3"></script><script src="app-account.js?v=v3.4.3"></script><script src="app-back.js?v=v3.4.3"></script><script src="app-coach.js?v=v3.4.3"></script><script src="app-home.js?v=v3.4.3"></script><script src="pdf-report.js?v=v3.4.3"></script><script src="pdf-export.js?v=v3.4.3"></script><script src="pdf-glyphs.js?v=v3.4.3"></script><script src="pdf-target.js?v=v3.4.3"></script><!--/APP-->
+<!--VERSION--><script src="version.js?v=v3.4.4"></script><!--/VERSION-->
+<!--I18N--><script src="i18n/zh-TW.js?v=v3.4.4"></script><script src="i18n/en.js?v=v3.4.4"></script><script src="i18n/i18n.js?v=v3.4.4"></script><!--/I18N-->
+<!--CORE--><script src="core.js?v=v3.4.4"></script><!--/CORE-->
+<!--CODEC--><script src="recordcode.js?v=v3.4.4"></script><!--/CODEC-->
+<!--LITEFLOW--><script src="liteflow.js?v=v3.4.4"></script><!--/LITEFLOW-->
+<!--VISION--><script src="vision.js?v=v3.4.4"></script><!--/VISION-->
+<!--FBCFG--><script src="firebase-config.js?v=v3.4.4"></script><!--/FBCFG-->
+<!--CLOUD--><script src="cloud.js?v=v3.4.4"></script><!--/CLOUD-->
+<!--MEMBER--><script src="member.js?v=v3.4.4"></script><script src="member-friends.js?v=v3.4.4"></script><script src="member-admin.js?v=v3.4.4"></script><!--/MEMBER-->
+<!--PRESS--><script src="press.js?v=v3.4.4"></script><!--/PRESS-->
+<!--XHAIR--><script src="crosshair.js?v=v3.4.4"></script><!--/XHAIR-->
+<!--THEMEFX--><script src="themefx.js?v=v3.4.4"></script><!--/THEMEFX-->
+<!--LAYOUT--><script src="layout.js?v=v3.4.4"></script><!--/LAYOUT-->
+<!--DOCK--><script src="dock.js?v=v3.4.4"></script><!--/DOCK-->
+<!--APP--><script src="app-base.js?v=v3.4.4"></script><script src="app-forecast.js?v=v3.4.4"></script><script src="app-lite.js?v=v3.4.4"></script><script src="app-photo.js?v=v3.4.4"></script><script src="app-mods.js?v=v3.4.4"></script>
+<script src="app-analysis.js?v=v3.4.4"></script><script src="sius-img.js?v=v3.4.4"></script><script src="sius.js?v=v3.4.4"></script><script src="sius-ocr.js?v=v3.4.4"></script><script src="sius-x-parse.js?v=v3.4.4"></script><script src="sius-x-align.js?v=v3.4.4"></script><script src="sius-x-check.js?v=v3.4.4"></script><script src="sius-x-img.js?v=v3.4.4"></script><script src="sius-x-core.js?v=v3.4.4"></script><script src="sius-arrow.js?v=v3.4.4"></script><script src="sius-reread.js?v=v3.4.4"></script><script src="sius-x.js?v=v3.4.4"></script><script src="sius-x-img0.js?v=v3.4.4"></script><script src="sius-reread0.js?v=v3.4.4"></script><script src="sius-x0.js?v=v3.4.4"></script><script src="sius-v3.js?v=v3.4.4"></script><script src="sius-pp.js?v=v3.4.4"></script><script src="sius-owner.js?v=v3.4.4"></script><script src="app-sius.js?v=v3.4.4"></script><script src="report.js?v=v3.4.4"></script><script src="app-records.js?v=v3.4.4"></script><script src="app-nav.js?v=v3.4.4"></script><script src="app.js?v=v3.4.4"></script><script src="app-account.js?v=v3.4.4"></script><script src="app-back.js?v=v3.4.4"></script><script src="app-coach.js?v=v3.4.4"></script><script src="app-home.js?v=v3.4.4"></script><script src="pdf-report.js?v=v3.4.4"></script><script src="pdf-export.js?v=v3.4.4"></script><script src="pdf-glyphs.js?v=v3.4.4"></script><script src="pdf-target.js?v=v3.4.4"></script><!--/APP-->
 <script>
 (function () {
   var need = [['wrT','i18n'],['BMCore','core.js'],['BMCode','recordcode.js'],['BMLite','liteflow.js'],['BMVision','vision.js'],['WRCloud','cloud.js'],['WRMember','member.js'],['WRMemberParts','member.js'],['WRPress','press.js'],['WRCrosshair','crosshair.js'],['WRFx','themefx.js'],['WRLayout','layout.js'],['WRDock','dock.js'],['WRApp','app-base.js'],['BMApp','app.js']];
