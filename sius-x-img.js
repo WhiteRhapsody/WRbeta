@@ -59,22 +59,23 @@
   // M（可省略）：同尺寸的墨點遮罩（只算亮底上的字，桌面紋路不算）
   function estShear(G, maxDeg, stepDeg, M) {
     maxDeg = maxDeg || 8; stepDeg = stepDeg || 0.4; var g = G.g, w = G.w, h = G.h, cx = w / 2, np = 0, y, x;
-    // rd/sius-100（加速，結果不變）：點座標改放 Float64Array（先數再填）
-    // 雙子 PR #11：M 的判斷提到迴圈外、每列的 y*w 先算好
-    var mg = M ? M.g : null, row;
-    if (mg) { for (y = 0; y < h; y++) { row = y * w; for (x = 0; x < w; x += 2) if (mg[row + x]) np++; } }
-    else { for (y = 0; y < h; y++) { row = y * w; for (x = 0; x < w; x += 2) if (g[row + x] < 150) np++; } }
-    if (np < 200) return 0;
-    var px = new Float64Array(np), py = new Float64Array(np), q0 = 0;
-    if (mg) { for (y = 0; y < h; y++) { row = y * w; for (x = 0; x < w; x += 2) if (mg[row + x]) { px[q0] = x - cx; py[q0] = y; q0++; } } }
-    else { for (y = 0; y < h; y++) { row = y * w; for (x = 0; x < w; x += 2) if (g[row + x] < 150) { px[q0] = x - cx; py[q0] = y; q0++; } } }
-    var best = 0, bs = -1, H = new Float64Array(h * 2 + 10), off = h / 2;
-    for (var a = -maxDeg; a <= maxDeg + 1e-9; a += stepDeg) {
-      var t = Math.tan(a * Math.PI / 180); H.fill(0);
-      for (var i = 0; i < px.length; i++) { var yy = Math.round(py[i] - px[i] * t + off); if (yy >= 0 && yy < H.length) H[yy]++; }
-      var sc = 0; for (i = 0; i < H.length; i++) sc += H[i] * H[i];
-      if (sc > bs + 1e-6) { bs = sc; best = t; }
+    var mg = M ? M.g : null, row, sy = h > 320 ? 2 : 1;
+    if (mg) { for (y = 0; y < h; y += sy) { row = y * w; for (x = 0; x < w; x += 2) if (mg[row + x]) np++; } }
+    else { for (y = 0; y < h; y += sy) { row = y * w; for (x = 0; x < w; x += 2) if (g[row + x] < 150) np++; } }
+    if (np < 120) return 0;
+    var px = new Float32Array(np), py = new Float32Array(np), q0 = 0;
+    if (mg) { for (y = 0; y < h; y += sy) { row = y * w; for (x = 0; x < w; x += 2) if (mg[row + x]) { px[q0] = x - cx; py[q0] = y; q0++; } } }
+    else { for (y = 0; y < h; y += sy) { row = y * w; for (x = 0; x < w; x += 2) if (g[row + x] < 150) { px[q0] = x - cx; py[q0] = y; q0++; } } }
+    var H = new Int32Array(h * 2 + 10), off = h / 2, hLen = H.length;
+    function evalDeg(deg) {
+      var t = Math.tan(deg * Math.PI / 180); H.fill(0);
+      for (var i = 0; i < np; i++) { var yy = (py[i] - px[i] * t + off + 0.5) | 0; if (yy >= 0 && yy < hLen) H[yy]++; }
+      var sc = 0; for (i = 0; i < hLen; i++) sc += H[i] * H[i];
+      return { sc: sc, t: t };
     }
+    var best = 0, bs = -1, bestDeg = 0, coarse = Math.max(stepDeg, 1.5);
+    for (var a = -maxDeg; a <= maxDeg + 1e-9; a += coarse) { var r = evalDeg(a); if (r.sc > bs + 1e-6) { bs = r.sc; best = r.t; bestDeg = a; } }
+    for (a = Math.max(-maxDeg, bestDeg - coarse); a <= Math.min(maxDeg, bestDeg + coarse) + 1e-9; a += stepDeg) { var r2 = evalDeg(a); if (r2.sc > bs + 1e-6) { bs = r2.sc; best = r2.t; } }
     return Math.abs(best) < 1e-9 ? 0 : best;
   }
   function shear(G, t) {
@@ -273,6 +274,19 @@
     for (i = 0; i < 255; i++) { acc += hist[i]; if (!a && acc >= tot * 0.02) { lo = i; a = 1; } if (acc >= tot * 0.6) { hi = i; break; } }
     if (hi - lo < 20) return G; var o = new Uint8ClampedArray(n), sc = 255 / (hi - lo); for (i = 0; i < n; i++) o[i] = (G.g[i] - lo) * sc; return { g: o, w: G.w, h: G.h }; }
   function cropMask(m, w, x0, y0, x1, y1) { var W = x1 - x0, o = new Uint8Array(W * (y1 - y0)); for (var y = y0; y < y1; y++) o.set(m.subarray(y * w + x0, y * w + x1), (y - y0) * W); return o; }
-  var api = { norm: norm, plan2: plan2, paperSpans: paperSpans, pitchOf: pitchOf, estWarp: estWarp, warp: warp };
+  // 8-bit 灰階未壓縮 BMP（直接送 Tesseract WASM，省下 Canvas 建立、RGBA 展開、PNG zlib 壓縮與解壓縮）
+  function grayToBMP(G) {
+    var w = G.w, h = G.h, stride = (w + 3) & ~3, off = 1078, size = off + stride * h;
+    var buf = new ArrayBuffer(size), dv = new DataView(buf), u8 = new Uint8Array(buf);
+    dv.setUint8(0, 0x42); dv.setUint8(1, 0x4D); dv.setUint32(2, size, true); dv.setUint32(10, off, true);
+    dv.setUint32(14, 40, true); dv.setInt32(18, w, true); dv.setInt32(22, -h, true);
+    dv.setUint16(26, 1, true); dv.setUint16(28, 8, true); dv.setUint32(34, stride * h, true);
+    dv.setUint32(38, 2835, true); dv.setUint32(42, 2835, true); dv.setUint32(46, 256, true);
+    for (var i = 0; i < 256; i++) { var p = 54 + i * 4; u8[p] = i; u8[p + 1] = i; u8[p + 2] = i; }
+    if (stride === w) u8.set(G.g, off);
+    else for (var y = 0; y < h; y++) u8.set(G.g.subarray(y * w, (y + 1) * w), off + y * stride);
+    return u8;
+  }
+  var api = { norm: norm, plan2: plan2, paperSpans: paperSpans, pitchOf: pitchOf, estWarp: estWarp, warp: warp, grayToBMP: grayToBMP };
   for (var kk in api) I[kk] = api[kk];
 })(typeof window !== 'undefined' ? window : this);

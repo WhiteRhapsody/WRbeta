@@ -22,32 +22,44 @@
       return WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]));
     } catch (e) { return false; }
   }
-  var gen = 0, ld = null; // ld：{ det, rec, keys } 的 Promise（載好留著，同一次開 App 再用不必重載）
+  var gen = 0, ld = null, ldRec = null; // ldRec：只載 rec＋keys（快速逐行覆核用，不載 det_tiny 省時間與記憶體）；ld：完整 det＋rec
   function timeout(p, ms) { return new Promise(function (res, rej) { var t = setTimeout(function () { rej(new Error('pp-timeout')); }, ms); p.then(function (v) { clearTimeout(t); res(v); }, function (e) { clearTimeout(t); rej(e); }); }); }
-  function load() {
-    if (ld) return ld;
+  function loadRec() {
+    if (ldRec) return ldRec;
     if (!CFG.on) return Promise.reject(new Error('pp-off'));
     if (!supported()) return Promise.reject(new Error('pp-unsupported'));
     var b = base(), t0 = now(), made = [], dead = 0;
     var free = function () { made.forEach(function (m) { try { m.release(); } catch (e) {} }); made = []; };
-    ld = timeout((root.ort ? Promise.resolve() : loadScript(VENDOR + F.ort)).then(function () {
+    ldRec = timeout((root.ort ? Promise.resolve() : loadScript(VENDOR + F.ort)).then(function () {
       var ort = root.ort; if (!ort || !ort.InferenceSession) throw new Error('pp-ort');
       ort.env.wasm.wasmPaths = b; ort.env.wasm.numThreads = 1; ort.env.wasm.proxy = CFG.proxy !== 0 && typeof Worker !== 'undefined'; ort.env.logLevel = 'error';
       var so = { executionProviders: ['wasm'], graphOptimizationLevel: 'all' };
-      return ort.InferenceSession.create(b + F.det, so).then(function (det) {
-        made.push(det);
-        return ort.InferenceSession.create(b + F.rec, so).then(function (rec) {
-          made.push(rec);
-          return fetch(b + F.keys).then(function (r) { if (!r.ok) throw new Error('pp-keys'); return r.text(); }).then(function (t) {
-            var keys = ['']; t.replace(/\r/g, '').replace(/\n+$/, '').split('\n').forEach(function (c) { keys.push(c); }); keys.push(' '); // 0＝blank，最後一個＝空白（PaddleOCR CTC 規則）
-            if (dead) throw new Error('pp-timeout');
-            return { det: det, rec: rec, keys: keys, ms: Math.round(now() - t0) };
-          });
+      return ort.InferenceSession.create(b + F.rec, so).then(function (rec) {
+        made.push(rec);
+        return fetch(b + F.keys).then(function (r) { if (!r.ok) throw new Error('pp-keys'); return r.text(); }).then(function (t) {
+          var keys = ['']; t.replace(/\r/g, '').replace(/\n+$/, '').split('\n').forEach(function (c) { keys.push(c); }); keys.push(' ');
+          if (dead) throw new Error('pp-timeout');
+          try { recWorkers(); } catch (e) {}
+          return { rec: rec, keys: keys, ms: Math.round(now() - t0) };
         });
       });
-    }), CFG.loadTimeout).catch(function (e) { ld = null; dead = 1; free(); throw e; }); // 失敗／逾時：已經建好的 session 釋放掉（不留著佔手機記憶體）
+    }), CFG.loadTimeout).catch(function (e) { ldRec = null; dead = 1; free(); throw e; });
+    return ldRec;
+  }
+  function load() {
+    if (ld) return ld;
+    var b = base(), t0 = now(), detRef = null, dead = 0;
+    ld = timeout(loadRec().then(function (R) {
+      var so = { executionProviders: ['wasm'], graphOptimizationLevel: 'all' };
+      return root.ort.InferenceSession.create(b + F.det, so).then(function (det) {
+        detRef = det;
+        if (dead) { try { det.release(); } catch (e) {} throw new Error('pp-timeout'); }
+        return { det: det, rec: R.rec, keys: R.keys, ms: Math.round(now() - t0) };
+      });
+    }), CFG.loadTimeout).catch(function (e) { ld = null; dead = 1; if (detRef) try { detRef.release(); } catch (er) {} throw e; });
     return ld;
   }
+  function warm() { try { loadRec().catch(function () {}); } catch (e) {} }
   function stop() { gen++; }
   /* ---------- 影像小工具（灰階 G＝{ g:Uint8ClampedArray, w, h }） ---------- */
   function shrink(G, k) { // 盒狀縮小 k 倍（整數）
@@ -84,9 +96,9 @@
   }
   function rotG(G, k) { return root.WRSiusX && root.WRSiusX.rotG ? root.WRSiusX.rotG(G, k) : G; }
   /* ---------- 偵測（DB）：機率圖 → 連通區塊 → 旋轉外框（主軸＝二階矩）→ 外擴（unclip） ---------- */
-  function detect(S, G, my) {
-    var ort = root.ort, r = Math.min(1, CFG.detMax / Math.max(G.w, G.h)); if (Math.min(G.w, G.h) * r < CFG.detMin) r = Math.min(CFG.detMax / Math.max(G.w, G.h), CFG.detMin / Math.min(G.w, G.h));
-    r = Math.min(r, Math.sqrt(CFG.detPx / (G.w * G.h))); // 手機記憶體：偵測圖最多約 320 萬像素（裁好的小白單本來就在這以內；沒裁到紙的整張照片才會縮）
+  function detect(S, G, my, dc) {
+    dc = dc || CFG; var ort = root.ort, r = Math.min(1, dc.detMax / Math.max(G.w, G.h)); if (Math.min(G.w, G.h) * r < dc.detMin) r = Math.min(dc.detMax / Math.max(G.w, G.h), dc.detMin / Math.min(G.w, G.h));
+    r = Math.min(r, Math.sqrt(dc.detPx / (G.w * G.h))); // 手機記憶體：偵測圖最多約 320 萬像素（裁好的小白單本來就在這以內；沒裁到紙的整張照片才會縮）
     var W = Math.max(32, Math.round(G.w * r / 32) * 32), H = Math.max(32, Math.round(G.h * r / 32) * 32), rx = W / G.w, ry = H / G.h;
     var n = W * H, x, y;
     // v3.2.0（v3.1.4 Gemini 審查 P0：detMax 3200 在手機上一次推論太吃記憶體）：解析度不降（小字才讀得到）。
@@ -102,6 +114,13 @@
         for (x = 0; x < W; x++) { var sx = Math.min(G.w - 1, (x + 0.5) / rx - 0.5), x0 = Math.max(0, Math.floor(sx)), x1 = Math.min(G.w - 1, x0 + 1), fx = Math.max(0, sx - x0);
           var v = (G.g[y0 * G.w + x0] * (1 - fx) + G.g[y0 * G.w + x1] * fx) * (1 - fy) + (G.g[y1 * G.w + x0] * (1 - fx) + G.g[y1 * G.w + x1] * fx) * fy, z = v / 127.5 - 1, p = y * W + x;
           inp[p] = z; inp[tn + p] = z; inp[2 * tn + p] = z; } }
+      var dw = (DW || []).filter(function (R) { return !R.dead && !R.busy; })[0];
+      if (dw) { dw.busy = 1; var dims = [1, 3, th, W], inp2 = inp; inp = null;
+        return dw.ready.then(function () { return dw.run(inp2, dims); }).then(function (r) { dw.busy = 0; inp2 = null; if (my !== gen) throw CANCEL;
+          var d = r.data, yy0 = tl.k0 - tl.a0, yy1 = Math.min(th, tl.k1 - tl.a0); pr.set(d.subarray(yy0 * W, yy1 * W), tl.k0 * W); },
+          function (e) { dw.busy = 0; if (e === CANCEL) throw e; dw.dead = 1; inp = inp2; inp2 = null; return mainRun(); }); }
+      return mainRun();
+      function mainRun() {
       var feeds = {}; feeds[S.det.inputNames[0]] = new ort.Tensor('float32', inp, [1, 3, th, W]); inp = null;
       var free = function () { if (feeds) { try { feeds[S.det.inputNames[0]].dispose(); } catch (e) {} feeds = null; } };
       return S.det.run(feeds).then(function (out) {
@@ -112,13 +131,14 @@
         pr.set(d.subarray(yy0 * W, yy1 * W), tl.k0 * W);
         try { o.dispose(); } catch (e) {}
       }, function (e) { free(); throw e; }); // 推論失敗（多半是記憶體不夠）也先放掉輸入，再改用切塊重跑（審查建議）
+      }
     };
     var chain = Promise.resolve(); tiles.forEach(function (tl) { chain = chain.then(function () { return runTile(tl); }); });
     return chain.then(function () { return 0; }, function (e) { // 整張推論失敗（記憶體不夠）→ 這張跟之後都改用切塊
       if (e === CANCEL || tiled || !CFG.detTile || H <= CFG.detTile) throw e;
       S.detTiled = true; pr = null; return 1;
     }).then(function (redo) {
-      if (redo) return detect(S, G, my);
+      if (redo) return detect(S, G, my, dc);
       if (my !== gen) throw CANCEL;
       var bm = new Uint8Array(n), i;
       for (i = 0; i < n; i++) if (pr[i] > CFG.thresh) bm[i] = 1;
@@ -181,10 +201,14 @@
    * 數量：CFG.recW（量測用覆寫）；iPhone／記憶體 ≤3 GB／4 核以下 → 0（照舊只用 proxy）；8 核以上 → 1 個（proxy＋1＝2 路） */
   function nRecW() { if (CFG.recW != null) return CFG.recW; if (lowMem()) return 0; var ua = (root.navigator && navigator.userAgent) || '';
     if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && root.navigator && navigator.maxTouchPoints > 1)) return 0;
-    var hc = (root.navigator && navigator.hardwareConcurrency) || 4; return hc >= 8 ? 1 : 0; }
-  var RW = null;
-  function recWorkers() {
-    if (RW) return RW; RW = []; var n = nRecW(); if (!n || typeof Worker === 'undefined' || typeof Blob === 'undefined') return RW;
+    var hc = (root.navigator && navigator.hardwareConcurrency) || 4; return hc >= 8 ? 2 : 0; } // rd/sius-race-wr R2：8 核以上 2 個（結果不變，只是同時算）
+  var RW = null, DW = null;
+  function recWorkers() { if (!RW) RW = mkWorkers(F.rec, nRecW()); return RW; }
+  /* rd/sius-race-wr：偵測（det）也開自己的 worker，幾張照片同時偵測（同一個模型、同樣的輸入＝結果一樣）。數量 CFG.detW 或 nDetW()（iPhone／低記憶體 0） */
+  function nDetW() { if (CFG.detW != null) return CFG.detW; if (nRecW() === 0) return 0; var hc = (root.navigator && navigator.hardwareConcurrency) || 4; return hc >= 8 ? 2 : 0; }
+  function detWorkers() { if (!DW) DW = mkWorkers(F.det, nDetW()); return DW; }
+  function mkWorkers(model, n) {
+    var RW = []; if (!n || typeof Worker === 'undefined' || typeof Blob === 'undefined') return RW;
     var b = base(), src = "var S=null,Q=[];onmessage=function(e){var m=e.data;if(m.init){try{importScripts(m.ort);ort.env.wasm.wasmPaths=m.base;ort.env.wasm.numThreads=1;ort.env.wasm.proxy=false;ort.env.logLevel='error';" +
       "ort.InferenceSession.create(m.model,{executionProviders:['wasm'],graphOptimizationLevel:'all'}).then(function(s){S=s;postMessage({ready:1});},function(er){postMessage({err:String(er&&er.message||er)});});}catch(er){postMessage({err:String(er&&er.message||er)});}return;}" +
       "var f={};f[S.inputNames[0]]=new ort.Tensor('float32',m.data,m.dims);S.run(f).then(function(r){var t=r[S.outputNames[0]],d=t.data;postMessage({id:m.id,data:d,dims:t.dims},[d.buffer]);},function(er){postMessage({id:m.id,err:String(er&&er.message||er)});});};";
@@ -196,7 +220,7 @@
         var c = R.cb[m.id]; delete R.cb[m.id]; if (c) { if (m.err) c[1](new Error(m.err)); else c[0](m); } };
       w.onerror = function (e) { R.dead = 1; clearTimeout(to); rj(new Error('rw-error')); for (var k in R.cb) { R.cb[k][1](new Error('rw-error')); } R.cb = {}; if (e && e.preventDefault) e.preventDefault(); };
       R.run = function (data, dims) { var id = ++R.id; return new Promise(function (a, c) { R.cb[id] = [a, c]; w.postMessage({ id: id, data: data, dims: dims }); }); }; // 複製過去（不轉移）：失敗時主 session 還能用同一份重跑
-      w.postMessage({ init: 1, ort: b + F.ort, base: b, model: b + F.rec }); RW.push(R);
+      R.busy = 0; w.postMessage({ init: 1, ort: b + F.ort, base: b, model: b + model }); RW.push(R);
     })();
     return RW;
   }
@@ -267,8 +291,8 @@
     opt = opt || {}; var my = gen, t0 = now(), T = { load: 0, decode: 0, orient: 0, det: 0, rec: 0, total: 0 }, passes = [], info = { images: [] }, nf = files.length, base0 = opt.imgBase || 0, prog = opt.onProgress || function () {};
     var chk = function () { if (my !== gen || (opt.cancelled && opt.cancelled())) throw CANCEL; };
     return load().then(function (S) {
-      T.load = Math.round(now() - t0); chk(); try { recWorkers(); } catch (e) {}
-      var k = 0;
+      T.load = Math.round(now() - t0); chk(); try { recWorkers(); detWorkers(); } catch (e) {}
+      var k = 0, par = Math.max(1, Math.min(nf, CFG.par != null ? CFG.par : 1 + (DW ? DW.length : 0)));
       function one() {
         if (k >= nf) return Promise.resolve(); chk();
         var idx = k++, ta = now(), G0;
@@ -277,10 +301,26 @@
           chk(); T.decode += now() - ta; var tb = now(), rk = opt.rot && opt.rot[base0 + idx], G;
           var pb = paperBox(g); G0 = pb ? crop(g, pb) : g; g = null;
           if (rk != null) G = rotG(G0, Math.round(rk / 90));
-          else { var best = null; [0, 1, 2, 3].forEach(function (q) { var R = rotG(G0, q), sc = uprightScore(R); if (!best || sc > best.s) best = { s: sc, k: q, R: R }; }); G = best.R; rk = best.k * 90; }
+          else { var best = null, sk = Math.max(1, Math.ceil(Math.max(G0.w, G0.h) / 900)), Sm = CFG.fastUp !== 0 && sk > 1 ? shrink(G0, sk) : G0; // rd/sius-race-wr：先縮小再轉 4 個方向計分，只把選中的方向轉成大圖
+            [0, 1, 2, 3].forEach(function (q) { var R = rotG(Sm, q), sc = uprightScore(R); if (!best || sc > best.s) best = { s: sc, k: q }; }); G = rotG(G0, best.k); rk = best.k * 90; }
           G0 = null; T.orient += now() - tb; var tc = now(), given = opt.rot && opt.rot[base0 + idx] != null;
           if (root.__wrTL) root.__wrTL.push({ e: 'main', k: 'ppDecode' + idx, t0: Math.round(ta), t1: Math.round(tb) }, { e: 'main', k: 'ppOrient' + idx, t0: Math.round(tb), t1: Math.round(tc) });
-          return detect(S, G, my).then(function (boxes) {
+          var bands = opt.bands && opt.bands[base0 + idx];
+          if (bands && bands.length && given) { // rd/sius-race-wr R3：只讀可疑那幾發附近的橫條（原引擎已轉正；切橫條再偵測＋辨識，省掉整張）
+            var outL = [], bi = 0, Gf = G;
+            var nextBand = function () {
+              if (bi >= bands.length) return Promise.resolve(); chk();
+              var bd = bands[bi++], y0 = Math.max(0, Math.floor(bd[0] * Gf.h)), y1 = Math.min(Gf.h, Math.ceil(bd[1] * Gf.h)); if (y1 - y0 < 32) return nextBand();
+              var Gb = { g: Gf.g.subarray(y0 * Gf.w, y1 * Gf.w), w: Gf.w, h: y1 - y0 }, t1 = now();
+              return detect(S, Gb, my, opt.det).then(function (bx) { T.det += now() - t1; var t2 = now();
+                return recognize(S, Gb, bx, my).then(function (recs) { T.rec += now() - t2; lines(bx, recs).forEach(function (l) { outL.push(l.text); }); return nextBand(); }); });
+            };
+            return nextBand().then(function () {
+              passes.push({ img: base0 + idx, kind: 'pp', band: 1, lines: outL.map(norm), ppRaw: outL });
+              info.images.push({ img: base0 + idx, w: Gf.w, h: Gf.h, rot: rk, band: bands.length, lines: outL.length }); G = Gf = null; return one();
+            });
+          }
+          return detect(S, G, my, opt.det).then(function (boxes) {
             T.det += now() - tc; chk(); if (root.__wrTL) root.__wrTL.push({ e: 'ppdet', k: 'det' + idx, t0: Math.round(tc), t1: Math.round(now()) });
             if (given || boxes.length < 4) return boxes;
             // 投影只分得出橫／直，分不出正／倒：拿最寬的 8 個框，正著讀跟轉 180 度讀比把握，倒的比較好 → 整張轉 180 度重新偵測
@@ -292,7 +332,7 @@
               T.orient += now() - te; var s1 = osc(r1), s2 = osc(r2); info.flip = (info.flip || []).concat([[s1, s2]]);
               if (s2 < s1 || (s2 === s1 && mean(r2) <= mean(r1) + 0.1)) return boxes;
               G = rotG(G, 2); rk = (rk + 180) % 360; var tf = now();
-              return detect(S, G, my).then(function (b2) { T.det += now() - tf; return b2; });
+              return detect(S, G, my, opt.det).then(function (b2) { T.det += now() - tf; return b2; });
             }); });
           }).then(function (boxes) {
             chk(); var td = now();
@@ -309,9 +349,66 @@
           info.images.push({ img: base0 + idx, err: String(e && e.message || e).slice(0, 60) }); G0 = null; return one();
         });
       }
-      return one();
+      var lanes = []; for (var li = 0; li < par; li++) lanes.push(one());
+      return Promise.all(lanes).then(function () { var bi = function (a, b) { return a.img - b.img; }; passes.sort(bi); info.images.sort(bi); });
     }).then(function () { for (var kk in T) T[kk] = Math.round(T[kk]); T.total = Math.round(now() - t0); prog(1); return { passes: passes, timing: T, info: info }; },
       function (e) { if (my !== gen || (opt.cancelled && opt.cancelled())) throw CANCEL; throw e; });
   }
-  root.WRSiusPP = { run: run, load: load, stop: stop, supported: supported, norm: norm, lines: lines, CFG: CFG, VENDOR: VENDOR, FILES: F };
+  /* crops：[{ img, G }]（已切好的單行或小段灰階圖，直接跑 PP-OCRv6_rec_tiny 覆核，省去整張 DB det 與上百框推論） */
+  function runCrops(crops, opt) {
+    opt = opt || {}; var my = gen, t0 = now(), T = { load: 0, rec: 0, total: 0 };
+    var chk = function () { if (my !== gen || (opt.cancelled && opt.cancelled())) throw CANCEL; };
+    return loadRec().then(function (S) {
+      T.load = Math.round(now() - t0); chk();
+      if (!crops || !crops.length) { T.total = Math.round(now() - t0); return { passes: [], timing: T }; }
+      var ort = root.ort, H = CFG.recH, order = crops.map(function (_, i) { return i; }).sort(function (a, b) { return (crops[a].G.w / Math.max(1, crops[a].G.h)) - (crops[b].G.w / Math.max(1, crops[b].G.h)); });
+      var recs = new Array(crops.length), oi = 0, bsz = Math.min(4, CFG.batch || 4), tr0 = now();
+      function nextBatch() {
+        var ids = order.slice(oi, oi + bsz); oi += ids.length;
+        var mr = 2; ids.forEach(function (j) { mr = Math.max(mr, crops[j].G.w / Math.max(1, crops[j].G.h)); });
+        var Wb = Math.min(960, Math.max(96, Math.ceil(H * mr / 8) * 8)), data = new Float32Array(ids.length * 3 * H * Wb), plane = H * Wb;
+        ids.forEach(function (j, bi) {
+          var g0 = crops[j].G, box = { cx: g0.w / 2, cy: g0.h / 2, ux: 1, uy: 0, vx: 0, vy: 1, w: g0.w, h: g0.h };
+          var w = Math.max(8, Math.min(Wb, Math.ceil(H * g0.w / Math.max(1, g0.h)))), one = sample(g0, box, w);
+          for (var c = 0; c < 3; c++) for (var y = 0; y < H; y++) data.set(one.subarray(c * H * w + y * w, c * H * w + y * w + w), bi * 3 * plane + c * plane + y * Wb);
+        });
+        return { ids: ids, Wb: Wb, data: data };
+      }
+      function decB(B, dims, P) {
+        var Tm = dims[1], C = dims[2];
+        B.ids.forEach(function (j, bi) {
+          var s = '', last = 0, sc = 0, nc = 0;
+          for (var k = 0; k < Tm; k++) { var off = (bi * Tm + k) * C, bj = 0, bv = -1; for (var c = 0; c < C; c++) { var v = P[off + c]; if (v > bv) { bv = v; bj = c; } }
+            if (bj && bj !== last) { s += S.keys[bj] || ''; sc += bv; nc++; } last = bj; }
+          recs[j] = { text: s, score: nc ? sc / nc : 0 };
+        });
+      }
+      var mainRun = function (B) { var feeds = {}; feeds[S.rec.inputNames[0]] = new ort.Tensor('float32', B.data, [B.ids.length, 3, H, B.Wb]);
+        return S.rec.run(feeds).then(function (r) { try { feeds[S.rec.inputNames[0]].dispose(); } catch (e) {} B.data = null; var t = r[S.rec.outputNames[0]]; return { dims: t.dims, data: t.data }; }); };
+      function lane(runB) {
+        if (my !== gen || (opt.cancelled && opt.cancelled())) return Promise.reject(CANCEL);
+        if (oi >= order.length) return Promise.resolve();
+        var B = nextBatch();
+        return runB(B).then(function (r) { decB(B, r.dims, r.data); return lane(runB); });
+      }
+      var lanes = [lane(mainRun)];
+      if (order.length > bsz) recWorkers().forEach(function (R) { if (R.dead) return;
+        var runW = function (B) { return R.run(B.data, [B.ids.length, 3, H, B.Wb]).then(function (r) { B.data = null; return r; }, function () { R.dead = 1; return mainRun(B); }); };
+        lanes.push(R.ready.then(function () { return lane(runW); }, function () {})); });
+      return Promise.all(lanes).then(function () {
+        T.rec = Math.round(now() - tr0); T.total = Math.round(now() - t0);
+        var byImg = {}, imgOrder = [], cropLines = [];
+        crops.forEach(function (c, i) {
+          var r = recs[i]; if (!r || !r.text.trim() || r.score < CFG.textScore) return;
+          var nl = norm(r.text.trim());
+          cropLines.push({ img: c.img, k: c.k, line: nl, raw: r.text.trim(), score: r.score });
+          if (!byImg[c.img]) { byImg[c.img] = { lines: [], raw: [], hdr: c.hdr || [] }; imgOrder.push(c.img); }
+          byImg[c.img].lines.push(nl); byImg[c.img].raw.push(r.text.trim());
+        });
+        var passes = opt.perCrop ? [] : imgOrder.map(function (im) { var o = byImg[im]; return { img: im, kind: 'pp', lines: o.hdr.concat(o.lines), ppRaw: o.hdr.concat(o.raw) }; });
+        return { passes: passes, cropLines: cropLines, timing: T };
+      });
+    });
+  }
+  root.WRSiusPP = { run: run, runCrops: runCrops, load: load, loadRec: loadRec, warm: warm, stop: stop, supported: supported, norm: norm, lines: lines, CFG: CFG, VENDOR: VENDOR, FILES: F };
 })(typeof window !== 'undefined' ? window : this);

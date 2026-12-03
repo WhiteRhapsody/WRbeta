@@ -14,7 +14,7 @@
   function blockLines(data) {
     var out = [];
     ((data && data.blocks) || []).forEach(function (b) { (b.paragraphs || []).forEach(function (p) { (p.lines || []).forEach(function (l) {
-      out.push({ text: String(l.text || '').replace(/\s+$/, ''), bbox: l.bbox, words: (l.words || []).map(function (w) { return { t: String(w.text || ''), b: w.bbox }; }) });
+      out.push({ text: String(l.text || '').replace(/\s+$/, ''), bbox: l.bbox, conf: l.confidence, words: (l.words || []).map(function (w) { return { t: String(w.text || ''), b: w.bbox, conf: w.confidence, sym: w.symbols }; }) });
     }); }); });
     return out;
   }

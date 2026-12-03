@@ -57,6 +57,8 @@
     build(); if (!st) fresh();
     if (st.busy || st.recId) return;
     fs.forEach(function (f) { st.files.push(f); try { st.urls.push(URL.createObjectURL(f)); } catch (e) { st.urls.push(''); } });
+    if (window.WRSiusX && WRSiusX.prewarmFiles) try { WRSiusX.prewarmFiles(fs); } catch (e) {}
+    if (window.WRSiusPP && WRSiusPP.warm) try { WRSiusPP.warm(); } catch (e) {}
     st.sel = null; xbHoldOn(); render();
     toast(wrT('sius.queued', [st.files.length - (st.nDone || 0)]), 2600);
   }
@@ -109,7 +111,7 @@
   }
   function close() { if (st && st.busy) { st.cancel = true; stopAll(); } if (App.curTab === 'sius') App.showTab('analysis'); }
   function recheck() { if (!st) fresh(); st.ck = st.model ? CHK(st.model) : null; render(); }
-  App.renderSius = function () { build(); if (!st) fresh(); recheck(); };
+  App.renderSius = function () { build(); if (window.WRSiusX && WRSiusX.warm) try { WRSiusX.warm(); } catch (e) {} if (!st) fresh(); recheck(); };
 
   /* ---------- 照片 → v3.0 beta 引擎（M6b＋補漏）→ 合併 ---------- */
   function addFiles(fs) {
@@ -132,7 +134,7 @@
       if (my.cancel) { done({ cancel: true }); return; }
       var nP0 = my.passes.length, nF0 = my.fbPasses.length, nQ0 = (my.ppPasses || []).length;
       my.passes = my.passes.concat(res.passes || []); my.fbPasses = my.fbPasses.concat(res.fbPasses || []); my.ppPasses = (my.ppPasses || []).concat(res.ppPasses || []); // v3.1.4 混合引擎
-      my.busy = false; stopAll(); my.nDone = my.files.length; my.skipped = res.timing && res.timing.skipped || 0;
+      my.busy = false; my.nDone = my.files.length; my.skipped = res.timing && res.timing.skipped || 0; // 完成後保留熱啟動 worker 池，僅取消／錯誤時才 stopAll()
       var tb = Date.now(), m = buildModel(my.passes, my.fbPasses, my.ppPasses);
       my.timing = res.timing ? JSON.parse(JSON.stringify(res.timing)) : null; if (my.timing) my.timing.build = Date.now() - tb; else my.timing = { total: Date.now() - my.t0 };
       my.timing.n = my.files.length;
