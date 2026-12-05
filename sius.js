@@ -395,10 +395,10 @@
       var at = q.sighter ? -1 : mi++;
       var sw = !!(q.ocr && q.ocr.scoreWins && !q.ed); // v3.1.0：分數跟座標對不上又反解不出來 → 分數為準，座標不進靶面/分析（留著給重新打開時參考）
       if (sw || q.x == null || q.y == null || !isFinite(q.x) || !isFinite(q.y)) { // v3.1.0：有分數、沒座標 → 不能放上靶面，但分數照算（存在 sius.noxy，重新打開時放回去）
-        if (q.dec != null && isFinite(q.dec)) { var z = { s: q.sighter ? 1 : 0, pd: q.dec, t: q.t || '' }; if (q.inner) z.pi = 1; if (q.n != null) z.n = q.n; if (q.pn != null && q.pn !== q.n) z.pn = q.pn; if (q.blk) z.b = q.blk; if (q.hh != null) z.hh = q.hh; if (sw) z.sw = 1; if (q.lt) z.lt = q.lt; if (q.why) z.why = q.why; if (q.x != null && isFinite(q.x)) z.x = r2(+q.x); if (q.y != null && isFinite(q.y)) z.y = r2(+q.y); nxy.push(z); }
+        if ((q.dec != null && isFinite(q.dec)) || q.unc) { var z = { s: q.sighter ? 1 : 0, pd: q.dec != null && isFinite(q.dec) ? q.dec : null, t: q.t || '' }; if (q.unc) z.unc = 1; if (q.man) z.man = 1; if (q.subAcc) z.sa = 1; if (q.inner) z.pi = 1; if (q.n != null) z.n = q.n; if (q.pn != null && q.pn !== q.n) z.pn = q.pn; if (q.blk) z.b = q.blk; if (q.hh != null) z.hh = q.hh; if (sw) z.sw = 1; if (q.lt) z.lt = q.lt; if (q.why) z.why = q.why; if (q.x != null && isFinite(q.x)) z.x = r2(+q.x); if (q.y != null && isFinite(q.y)) z.y = r2(+q.y); nxy.push(z); }
         return;
       }
-      var s = { x: r2(+q.x), y: r2(+q.y), src: 'sius', t: q.t || '' }; if (q.dec != null) s.pd = q.dec; if (q.inner) s.pi = 1; if (q.n != null) s.n = q.n; if (q.pn != null && q.pn !== q.n) s.pn = q.pn; if (q.blk) s.b = q.blk; if (q.hh != null) s.hh = q.hh; if (q.lt) s.lt = q.lt; if (q.why) s.why = q.why; // v3.1.2：每發存燈號（g/y/r）＋亮燈原因代碼
+      var s = { x: r2(+q.x), y: r2(+q.y), src: 'sius', t: q.t || '' }; if (q.dec != null) s.pd = q.dec; if (q.inner) s.pi = 1; if (q.n != null) s.n = q.n; if (q.pn != null && q.pn !== q.n) s.pn = q.pn; if (q.blk) s.b = q.blk; if (q.hh != null) s.hh = q.hh; if (q.lt) s.lt = q.lt; if (q.why) s.why = q.why; if (q.unc) s.unc = 1; if (q.man) s.man = 1; if (q.subAcc) s.sa = 1; // v3.4.7：unc＝無視錯誤存檔的紅燈（未確認，不算統計）、man＝手動修正、sa＝照收小計反推建議值；v3.1.2：每發存燈號（g/y/r）＋亮燈原因代碼
       if (q.sighter) sg.push(s); else (mt[Math.floor(at / 10)] = mt[Math.floor(at / 10)] || []).push(s);
     });
     var sheets = [], k = 0, mk = function (shots, extra) { var h = { id: 'h' + now + (k++) + Math.floor(Math.random() * 1000), created: new Date(now).toISOString(), shots: shots, calib: { mode: 'sius' } }; for (var e in extra || {}) h[e] = extra[e]; return h; };
@@ -412,19 +412,23 @@
     if (model.event) rec.sius.event = model.event;
     if (model.date) rec.sius.date = model.date;
     if (model.gun && model.gun.unverified) rec.sius.unverified = true;
+    applyShotShort(rec, model.shotShort); // v3.4.7：少讀／發數未確認寫進 sius.shotShort；short 併入 uncMiss（紀錄碼既有尾段）
     return rec;
   }
   // 紀錄 → 模型（分析頁的核對卡、重新開啟編輯用）
+  // v3.4.7：舊紀錄沒有這些欄位＝照舊（已確認、非手動）
+  function uncBack(o, q) { if (q.unc) o.unc = 1; if (q.man) { o.man = 1; o.ed = 1; o.okd = 1; } if (q.sa) o.subAcc = 1; }
   function fromRecord(rec) {
     var si = rec.sius || {};
     var m = { v: 2, targetId: rec.targetId, gun: { id: rec.targetId, auto: false, unverified: !!si.unverified }, event: si.event || '', date: si.date || '', name: rec.name || '', shots: [], subs: (si.subs || []).slice(), total: si.total || null };
-    (rec.sheets || []).forEach(function (sh) { (sh.shots || []).forEach(function (q) { var o = { n: q.n == null ? null : q.n, sighter: !!sh.sighter, dec: q.pd == null ? null : q.pd, inner: !!q.pi, t: q.t || '', x: q.x, y: q.y }; if (q.pn != null) o.pn = q.pn; if (q.b) o.blk = q.b; if (q.hh != null) o.hh = q.hh; if (q.lt) o.lt0 = q.lt; if (q.why) o.why0 = q.why; m.shots.push(o); }); });
+    (rec.sheets || []).forEach(function (sh) { (sh.shots || []).forEach(function (q) { var o = { n: q.n == null ? null : q.n, sighter: !!sh.sighter, dec: q.pd == null ? null : q.pd, inner: !!q.pi, t: q.t || '', x: q.x, y: q.y }; if (q.pn != null) o.pn = q.pn; if (q.b) o.blk = q.b; if (q.hh != null) o.hh = q.hh; if (q.lt) o.lt0 = q.lt; if (q.why) o.why0 = q.why; uncBack(o, q); m.shots.push(o); }); });
     (si.noxy || []).forEach(function (z) { // v3.1.0：沒座標的發放回原來的位置（依發序）
-      var o = { n: z.n == null ? null : z.n, sighter: !!z.s, dec: z.pd, inner: !!z.pi, t: z.t || '', x: z.x == null ? null : z.x, y: z.y == null ? null : z.y }; if (z.pn != null) o.pn = z.pn; if (z.b) o.blk = z.b; if (z.hh != null) o.hh = z.hh; if (z.lt) o.lt0 = z.lt; if (z.why) o.why0 = z.why; if (z.sw) o.ocr = { scoreWins: 1, rpXY: 1 };
+      var o = { n: z.n == null ? null : z.n, sighter: !!z.s, dec: z.pd, inner: !!z.pi, t: z.t || '', x: z.x == null ? null : z.x, y: z.y == null ? null : z.y }; if (z.pn != null) o.pn = z.pn; if (z.b) o.blk = z.b; if (z.hh != null) o.hh = z.hh; if (z.lt) o.lt0 = z.lt; if (z.why) o.why0 = z.why; uncBack(o, z); if (z.sw) o.ocr = { scoreWins: 1, rpXY: 1 };
       var at = m.shots.length; for (var i = 0; i < m.shots.length; i++) { var w = m.shots[i]; if (!!w.sighter === o.sighter && w.n != null && o.n != null && w.n > o.n) { at = i; break; } if (o.sighter && !w.sighter) { at = i; break; } }
       m.shots.splice(at, 0, o);
     });
     if (si.practice) m.practice = true;
+    var ss0 = shotShortOf(rec); if (ss0) m.shotShort = ss0; // v3.4.7：重新打開時把發數檢查結果帶回來
     var sg = m.shots.filter(function (q) { return q.sighter; }), mt = m.shots.filter(function (q) { return !q.sighter; }); m.shots = sg.concat(mt);
     // v3.0.3：試射有好幾組時序號會重複（每組從 1 開始）→ 內部依序重編，印的序號留在 pn
     var seenN = {}, dupN = sg.some(function (q) { if (q.n == null) return false; if (seenN[q.n]) return true; seenN[q.n] = 1; return false; });
@@ -439,6 +443,51 @@
     var n = new Date(); return prefix + ' ' + n.getFullYear() + '/' + p(n.getMonth() + 1) + '/' + p(n.getDate());
   }
 
-  var api = { norm: norm, secOf: secOf, fmtSec: fmtSec, gapSec: gapSec, parseShot: parseShot, parseOther: parseOther, parseLine: parseLine, parsePass: parsePass, merge: merge, parseText: parseText, check: check, problems: problems, rhythm: rhythm, toRecord: toRecord, fromRecord: fromRecord, recName: recName };
+  /* v3.4.7 整張單發數檢查（畫面紅字＋未確認）：model／紀錄上的 shotShort
+   *   少讀：{expect, got, short, src}（src 只供參考）
+   *   無法確認：{expect:null, got, short:null, src:'none', unknown:true}（正式段有發，表頭／小計／總分都沒讀到）
+   * 沒有這個欄位＝不提示、不改編碼。不猜少的是哪幾發、不補格子、不改燈號。 */
+  function shotShortOf(s) {
+    if (!s) return null;
+    var ss = s.shotShort || (s.sius && s.sius.shotShort) || null;
+    if (!ss) return null;
+    if (ss.unknown) return ss;
+    if (+ss.short > 0) return ss;
+    return null;
+  }
+  function shotShortText(ss) {
+    ss = shotShortOf({ shotShort: ss }) || ss;
+    if (!ss) return '';
+    if (typeof wrT !== 'function') return ss.unknown ? 'sius.shot_short_unknown' : 'sius.shot_short';
+    return ss.unknown ? wrT('sius.shot_short_unknown') : wrT('sius.shot_short', [ss.short]);
+  }
+  function shotShortHTML(ss, escFn) {
+    var tx = shotShortText(ss);
+    if (!tx) return '';
+    var esc = escFn || function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+    return '<div class="sius-shotshort" role="alert">' + esc(tx) + '</div>';
+  }
+  function applyShotShort(rec, ss) {
+    if (!rec) return rec;
+    var si = rec.sius = rec.sius || {};
+    var prev = si.shotShort && !si.shotShort.unknown ? (+si.shotShort.short || 0) : 0;
+    if (prev && si.uncMiss) si.uncMiss = Math.max(0, (+si.uncMiss || 0) - prev);
+    delete si.shotShort; delete rec.shotShort;
+    if (!ss) return rec;
+    if (ss.unknown) {
+      si.shotShort = { expect: null, got: ss.got, short: null, src: ss.src || 'none', unknown: true };
+      rec.shotShort = { unknown: true, got: ss.got, src: si.shotShort.src };
+      return rec;
+    }
+    var n = +ss.short || 0;
+    if (n > 0) {
+      si.shotShort = { expect: ss.expect, got: ss.got, short: n, src: ss.src };
+      rec.shotShort = si.shotShort;
+      si.uncMiss = (+si.uncMiss || 0) + n;
+    }
+    return rec;
+  }
+
+  var api = { norm: norm, secOf: secOf, fmtSec: fmtSec, gapSec: gapSec, parseShot: parseShot, parseOther: parseOther, parseLine: parseLine, parsePass: parsePass, merge: merge, parseText: parseText, check: check, problems: problems, rhythm: rhythm, toRecord: toRecord, fromRecord: fromRecord, recName: recName, shotShortOf: shotShortOf, shotShortText: shotShortText, shotShortHTML: shotShortHTML, applyShotShort: applyShotShort };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.WRSius = api;
 })(typeof window !== 'undefined' ? window : this);

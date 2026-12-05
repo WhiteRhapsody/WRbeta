@@ -154,33 +154,35 @@
       }).then(function () { return prep(ws); });
     }
     var RR = root.WRSiusReread0, ropt = { cancelled: opt.cancelled, keepGeo: !!(RR && RR.CFG.on), geo: [] };
+    var mk = function (k) { T[k] = now() - t0; }; // rd/sius-v346：x0 拆時（從 x0 開始算的毫秒數）
     return poolP.then(function (ws) {
-      chk(); prog(0.08, 'read');
+      mk('wPool'); chk(); prog(0.08, 'read');
       // v3.1.0：還有讀不到／對不上的 → 行距缺口、兩行黏一起、讀不完整的行：箭頭塗白、發號範圍外塗白、放大 2 倍再讀（WRSiusReread）
       var reread = function () {
         var G0 = ropt.geo; ropt.geo = []; if (!RR || !RR.CFG.on || !G0.length) return;
         G0.sort(function (a, b) { return a.img - b.img || a.gi - b.gi; }); // rd/sius-100：照段落順序（以前是誰先讀完誰先，順序不固定）
         var tm = now(), jobs2 = [];
         G0.forEach(function (g) { var cs = []; try { cs = RR.plan(g.G, g.text, g.geo, I(), { focus: opt.focus || null }); } catch (e) { cs = []; } cs.forEach(function (c) { jobs2.push({ img: g.img, kind: 'rr2x', parts: [c.G] }); }); });
-        if (!jobs2.length) return;
-        total += jobs2.length; info.reread = jobs2.length;
-        return readAll(ws, jobs2, tick, { cancelled: opt.cancelled }, my).then(function (ts3) { ts3.forEach(function (t, ji) { passes.push({ img: jobs2[ji].img, kind: 'rr2x', lines: t.text.split('\n') }); }); T.ocr += now() - tm; });
+        T.rrPlan = now() - tm; if (!jobs2.length) return;
+        total += jobs2.length; info.reread = jobs2.length; T.nRr = jobs2.length; var trr = now();
+        return readAll(ws, jobs2, tick, { cancelled: opt.cancelled }, my).then(function (ts3) { ts3.forEach(function (t, ji) { passes.push({ img: jobs2[ji].img, kind: 'rr2x', lines: t.text.split('\n') }); }); T.ocr += now() - tm; T.ocrRr = now() - trr; mk('wRrEnd'); });
       };
       return prep(ws).then(function () {
         chk(); total = 0; jobs.forEach(function (j) { total += j.parts.length; });
-        var td = now();
+        mk('wPrepEnd'); T.n1 = total; var td = now();
         return readAll(ws, jobs, tick, ropt, my).then(function (ts) {
           ts.forEach(function (t, ji) { var ps = { img: jobs[ji].img, kind: jobs[ji].kind, lines: t.text.split('\n') }; if (t.arrows) ps.lineArrows = t.arrows; if (t.minus) ps.lineMinus = t.minus; passes.push(ps); });
-          jobs = null;
+          jobs = null; T.ocr1 = now() - td; mk('wOcr1End'); var tck = now();
           // 合併後還有讀不到／對不上 → 每張照片補一種讀法（0.8 倍）
           var need = false; try { var m = X().merge((opt.basePasses || []).concat(passes), { targetId: opt.targetId }), ck = X().check(m); need = ck.bad > 0 || ck.rows.some(function (r) { return r.missing; }); } catch (e) { need = false; }
+          T.chk = now() - tck; T.need = need ? 1 : 0;
           if (opt.light) { T.ocr += now() - td; ropt.keepGeo = false; return (need || (opt.focus && Object.keys(opt.focus).length)) ? reread() : (ropt.geo = [], undefined); }
           if (!need) { T.ocr += now() - td; ropt.geo = []; return; }
           ropt.keepGeo = false;
           var tm = now(), more = grays.map(function (G, idx) { var p = I().plan2(G, { v: CFG, mult: 0.8 }).passes[0]; return { img: base0 + idx, kind: 'strips08', parts: p.parts }; });
-          T.segment += now() - tm; T.ocr += tm - td; var te = now();
-          total += more.reduce(function (a, j) { return a + j.parts.length; }, 0);
-          return readAll(ws, more, tick, ropt, my).then(function (ts2) { ts2.forEach(function (t, ji) { var ps = { img: more[ji].img, kind: more[ji].kind, lines: t.text.split('\n') }; if (t.arrows) ps.lineArrows = t.arrows; if (t.minus) ps.lineMinus = t.minus; passes.push(ps); }); T.ocr += now() - te; info.more = true; }).then(reread);
+          T.segment += now() - tm; T.seg08 = now() - tm; T.ocr += tm - td; var te = now();
+          total += more.reduce(function (a, j) { return a + j.parts.length; }, 0); T.n08 = more.reduce(function (a, j) { return a + j.parts.length; }, 0);
+          return readAll(ws, more, tick, ropt, my).then(function (ts2) { ts2.forEach(function (t, ji) { var ps = { img: more[ji].img, kind: more[ji].kind, lines: t.text.split('\n') }; if (t.arrows) ps.lineArrows = t.arrows; if (t.minus) ps.lineMinus = t.minus; passes.push(ps); }); T.ocr += now() - te; T.ocr08 = now() - te; mk('wOcr08End'); info.more = true; }).then(reread);
         });
       });
     }).then(function () {
@@ -188,7 +190,27 @@
       return { passes: passes, n: nf, timing: T, info: info };
     }, function (e) { grays = null; jobs = null; ropt.geo = []; if (my !== gen || (opt.cancelled && opt.cancelled())) throw CANCEL; throw e; });
   }
+  /* rd/sius-v346 X0_ROWS_ONLY：只辨識傳進來的幾行小圖（已經是長條圖上裁好的一行），不再全頁解碼／轉正／切段。
+   * crops：[{ img, li, G:{g,w,h} }]；回傳 Promise<{ crops:[{ img, li, lines:[…] }], timing:{ wPool, ocr, total } }>。worker 沿用 x0 自己的池。 */
+  function runCrops(crops, opt) {
+    opt = opt || {}; var my = gen, t0 = now(), T = {};
+    crops = (crops || []).filter(function (c) { return c && c.G && c.G.g; });
+    if (!crops.length) return Promise.resolve({ crops: [], timing: { total: 0 } });
+    var nW = nWorkers();
+    return getPool(nW).then(function (ws) {
+      T.wPool = Math.round(now() - t0); var to = now(), out = new Array(crops.length), qi = 0;
+      function lane(w) {
+        if (my !== gen || (opt.cancelled && opt.cancelled())) return Promise.reject(CANCEL);
+        if (qi >= crops.length) return Promise.resolve();
+        var i = qi++, G = crops[i].G;
+        if (opt.zoom && I().resize) { try { G = I().resize(G, opt.zoom); } catch (e) { G = crops[i].G; } }
+        return rec(w, G, my, true).then(function (r) { out[i] = { img: crops[i].img, li: crops[i].li, key: crops[i].key, lines: String(r.data.text || '').split('\n') }; return lane(w); });
+      }
+      return Promise.all(ws.map(lane)).then(function () { T.ocr = Math.round(now() - to); T.total = Math.round(now() - t0); return { crops: out, timing: T }; });
+    });
+  }
   root.WRSiusX0 = {
+    runCrops: runCrops,
     run: run, prep: prep, stop: stop, nWorkers: nWorkers, fileToGray: fileToGray, rotG: rotG, oScore: oScore,
     merge: function (p, o) { return X().merge(p, o); }, check: function (m) { return X().check(m); },
     setOrient: function (f) { orientImpl = f; }, CFG: CFG

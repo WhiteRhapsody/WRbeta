@@ -5,7 +5,7 @@
   'use strict';
   // 給其他模組用（函式）
   App.saveSessions = saveSessions; App.savePrefs = savePrefs; App.isAna = isAna; App.isShared = isShared; App.newSession = newSession; App.newAnalysis = newAnalysis;
-  App.fmtTW = fmtTW; App.anaShots = anaShots; App.isSighter = isSighter; App.persist = persist; App.tgt = tgt; App.el = el; App.drawTarget = drawTarget;
+  App.fmtTW = fmtTW; App.anaShots = anaShots; App.uncCount = uncCount; App.uncHTML = uncHTML; App.hasUnc = hasUnc; App.shotShortOf = shotShortOf; App.isSighter = isSighter; App.persist = persist; App.tgt = tgt; App.el = el; App.drawTarget = drawTarget;
   App.labelSize = labelSize; App.drawShot = drawShot; App.previewMark = previewMark; App.stat = stat; App.offsetText = offsetText;
   App.renderStats = renderStats; App.shotTable = shotTable; App.attachZoom = attachZoom; App.ask = ask; App.toast = toast; App.toastAct = toastAct;
   App.showTab = showTab;
@@ -52,6 +52,9 @@
   // v1.8.0：第一次打開（還沒有任何設定）＝新使用者 → 預設主題「簡約亮色」；舊使用者照樣用上次的主題（prefs.liteTheme）
   var FRESH = !prefs || !Object.keys(prefs).length;
   function savePrefs() { store.set(LS_PREF, JSON.stringify(prefs)); }
+  // v3.5.0 純點模式設定（分析頁管理選單「彈著顯示」）：mode＝num（數字，原本）／dot（只顯示點）；size＝A／B／C（預設 B）
+  function dotPref() { return { mode: prefs.dotMode === 'dot' ? 'dot' : 'num', size: /^[ABC]$/.test(prefs.dotSize || '') ? prefs.dotSize : 'B' }; }
+  App.dotPref = dotPref;
   /* 資料格式（v2）：sessions 陣列同時放兩種紀錄
    *   預報：{ v:2, kind:'forecast', id:'s…', created ISO(UTC), name, note, targetId, preds:[{x,y,t}], actuals:[{x,y,src,conf}], calib }
    *   分析：{ v:2, kind:'analysis', id:'a…', created, tz:'Asia/Taipei', name, note, targetId,
@@ -77,7 +80,33 @@
   // v2.9.2（§7 第 10 項，White 2026-11-24）設為「試射」的靶紙（sheet.sighter＝true）不算進總結：總分、平均、群、60發預估都排除。
   //   all＝true 時連試射一起回傳（只用在「這筆有沒有彈孔」這類判斷）。舊紀錄沒有 sighter 欄位＝全部都算（向下相容）。
   function isSighter(sh) { return !!(sh && sh.sighter); }
-  function anaShots(s, all) { var o = []; (s.sheets || []).forEach(function (sh) { if (all || !isSighter(sh)) o = o.concat(sh.shots || []); }); return o; }
+  function anaShots(s, all) { var o = []; (s.sheets || []).forEach(function (sh) { if (all || !isSighter(sh)) o = o.concat(all ? (sh.shots || []) : (sh.shots || []).filter(function (q) { return !(q && q.unc); })); }); return o; } // v3.4.7：未確認（unc）不算統計
+  // v3.4.7 第 26 項：小白單「無視錯誤存檔」留下的未確認發數（靶紙上的＋沒座標的＋缺發）；舊紀錄＝0
+  //   shotShort.short 存檔時已併入 uncMiss，這裡不再加一次。unknown 沒有 n，只靠旗標顯示「發數未確認」。
+  function shotShortOf(s) {
+    if (window.WRSius && WRSius.shotShortOf) return WRSius.shotShortOf(s);
+    if (!s) return null;
+    var ss = s.shotShort || (s.sius && s.sius.shotShort) || null;
+    if (!ss) return null;
+    if (ss.unknown) return ss;
+    if (+ss.short > 0) return ss;
+    return null;
+  }
+  function uncCount(s) {
+    if (!s) return 0; var n = 0;
+    (s.sheets || []).forEach(function (sh) { (sh.shots || []).forEach(function (q) { if (q && q.unc) n++; }); });
+    var si = s.sius || {}; (si.noxy || []).forEach(function (z) { if (z && z.unc) n++; });
+    (s.uncNoxy || []).forEach(function (z) { if (z) n++; }); // v3.4.7：紀錄碼還原的未確認發（不寫在 sius，免得分析頁多出小白單專用按鈕）
+    return n + (+si.uncMiss || 0) + (+s.uncMiss || 0);
+  }
+  function hasUnc(s) { var ss = shotShortOf(s); return uncCount(s) > 0 || !!(ss && ss.unknown); }
+  function uncHTML(s) {
+    var n = uncCount(s), ss = shotShortOf(s), unk = !!(ss && ss.unknown);
+    if (!n && !unk) return '';
+    var tx = n ? wrT('app.unc_n', [n]) : wrT('app.unc_unknown');
+    if (n && unk) tx = wrT('app.unc_n', [n]) + ' · ' + wrT('app.unc_unknown');
+    return '<span class="wr-unc" title="' + App.esc(wrT('app.unc_tip')) + '">' + App.esc(tx) + '</span>';
+  }
   var sessions = loadSessions();
   var cur = null;
   (function initCur() {
@@ -100,30 +129,74 @@
     if (parent) parent.appendChild(e);
     return e;
   }
-  function drawTarget(svg, t, zoom) {
+  /* v3.5.0 正式靶面掃描色（White 2026-12-05 核准）：分析頁、預報、對照的靶紙改用 1:1 靶紙 PDF 的掃描色（src/pdf-target.js 的 LOOK）：
+   * 紙 #FFDAB1、黑區 #000000、黑區外環線環號 #000000、黑區內環線環號 #F7DDC1（奶油色，不是白）、線寬 0.18mm。
+   * 賽博龐克、電子世界保留 themes.css 的 .tg-* 覆寫（照舊畫原色＋原線寬）；精簡版（Lite）這次不動（不傳 opt.scan）。首頁裝飾靶不在這裡。 */
+  var SCAN = { paper: '#FFDAB1', black: '#000000', ink: '#000000', cream: '#F7DDC1', line: 0.18 };
+  var OLD = { paper: '#f4f1e8', black: '#141414', ink: '#141414', cream: '#fff', line: 0 };
+  /* v3.5.0 外圈淡出（White 2026-12-05 14:58 接受，規格 wr-theme-fade/spec.md；形狀沿用瞄準鏡 A 版）：只做瞄準鏡、鋼琴烤漆與霧面、精密精品。
+   * 圓角方框距離場：內框半寬 70.75mm 圓角 18mm（約 2 環外側開始）、外框半寬 85mm 圓角 22mm（10m 手槍卡 170mm；步槍卡等比例縮）；smootherstep。
+   * 顏色先轉冷暗再收透明（各主題色階如下）。紙烘成一張 RGBA 圖；環線環號用同一張 alpha 當 mask 一起淡；黑區與 4 環以內不受影響。
+   * 彈著、離群框、群中心、散布圈畫在 #lines／#marks（遮罩外），不淡。 */
+  var FADE = {
+    scope: [[0, [255, 218, 177], 255], [0.18, [88, 96, 100], 255], [0.42, [32, 40, 44], 255], [0.68, [10, 18, 22], 255], [0.86, [4, 8, 10], 140], [1, [0, 0, 0], 0]],
+    piano: [[0, [255, 218, 177], 255], [0.18, [92, 92, 94], 255], [0.42, [36, 36, 37], 255], [0.68, [13, 13, 13], 255], [0.86, [6, 6, 6], 140], [1, [5, 5, 5], 0]],
+    luxury: [[0, [255, 218, 177], 255], [0.18, [86, 92, 114], 255], [0.42, [32, 38, 60], 255], [0.68, [15, 19, 35], 255], [0.86, [11, 14, 26], 140], [1, [10, 13, 24], 0]]
+  };
+  var fadeCache = {};
+  function bodyTheme() { var m = /(?:^|\s)lt-(\w+)/.exec(document.body ? document.body.className : ''); return m ? m[1] : ''; }
+  function fadeTheme() { var th = bodyTheme(); return FADE[th] ? th : ''; }
+  function sdfBox(x, y, h, r) { var qx = Math.abs(x) - h + r, qy = Math.abs(y) - h + r; return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r; }
+  function fadeImgs(th) {
+    if (fadeCache[th]) return fadeCache[th];
+    var N = 720, cv = document.createElement('canvas'), mk = document.createElement('canvas'); cv.width = cv.height = mk.width = mk.height = N;
+    var cx = cv.getContext('2d'), mx = mk.getContext('2d'); if (!cx || !mx) return null;
+    var im = cx.createImageData(N, N), mi = mx.createImageData(N, N), st = FADE[th], c = (N - 1) / 2, half = N / 2;
+    for (var j = 0; j < N; j++) for (var i = 0; i < N; i++) {
+      var x = (i - c) / half * 85, y = (j - c) / half * 85, si = sdfBox(x, y, 70.75, 18), so = sdfBox(x, y, 85, 22), d = si - so;
+      var u = si <= 0 ? 0 : so >= 0 ? 1 : si / (Math.abs(d) < 1e-6 ? 1e-6 : d); u = Math.min(1, Math.max(0, u)); u = u * u * u * (u * (u * 6 - 15) + 10);
+      var k = 0; while (k < st.length - 2 && u >= st[k + 1][0]) k++;
+      var a0 = st[k], a1 = st[k + 1], f = a1[0] > a0[0] ? Math.min(1, Math.max(0, (u - a0[0]) / (a1[0] - a0[0]))) : 0, o = (j * N + i) * 4;
+      for (var q = 0; q < 3; q++) im.data[o + q] = Math.round(a0[1][q] + (a1[1][q] - a0[1][q]) * f);
+      var al = Math.round(a0[2] + (a1[2] - a0[2]) * f); im.data[o + 3] = al;
+      mi.data[o] = mi.data[o + 1] = mi.data[o + 2] = 255; mi.data[o + 3] = al;
+    }
+    cx.putImageData(im, 0, 0); mx.putImageData(mi, 0, 0);
+    return (fadeCache[th] = { paper: cv.toDataURL('image/png'), mask: mk.toDataURL('image/png') });
+  }
+  var fadeUid = 0;
+  function drawTarget(svg, t, zoom, opt) {
     while (svg.firstChild) svg.removeChild(svg.firstChild);
     var E = t.cardSize / zoom;
     svg.setAttribute('viewBox', (-E / 2) + ' ' + (-E / 2) + ' ' + E + ' ' + E);
     svg.dataset.extent = E;
-    var g = el('g', { id: 'tg' }, svg);
-    el('rect', { x: -t.cardSize / 2, y: -t.cardSize / 2, width: t.cardSize, height: t.cardSize, fill: '#f4f1e8', 'class': 'tg-paper' }, g);
-    el('circle', { cx: 0, cy: 0, r: t.blackDiam / 2, fill: '#141414', 'class': 'tg-black' }, g);
-    var lw = t.ringLine;
+    var th = bodyTheme(), scan = !!(opt && opt.scan) && th !== 'cyberpunk' && th !== 'tron', K = scan ? SCAN : OLD;
+    var fth = scan ? fadeTheme() : '', F = fth && window.document && fadeImgs(fth);
+    svg.classList.toggle('tg-scan', scan); svg.classList.toggle('tg-fade', !!F);
+    var g = el('g', { id: 'tg' }, svg), cs = t.cardSize, rg = g;
+    if (F) { // 淡出：紙＝烘好的圖；環線環號放進同一個 alpha 遮罩
+      var mid = 'tgFade' + (++fadeUid), defs = el('defs', {}, g), mm = el('mask', { id: mid, maskUnits: 'userSpaceOnUse', x: -cs / 2, y: -cs / 2, width: cs, height: cs }, defs);
+      el('image', { href: F.mask, x: -cs / 2, y: -cs / 2, width: cs, height: cs, preserveAspectRatio: 'none' }, mm);
+      el('image', { href: F.paper, x: -cs / 2, y: -cs / 2, width: cs, height: cs, preserveAspectRatio: 'none', 'class': 'tg-paper tg-fadeimg' }, g);
+      rg = el('g', { mask: 'url(#' + mid + ')', 'class': 'tg-fadeg' }, g);
+    } else el('rect', { x: -cs / 2, y: -cs / 2, width: cs, height: cs, fill: K.paper, 'class': 'tg-paper' }, g);
+    el('circle', { cx: 0, cy: 0, r: t.blackDiam / 2, fill: K.black, 'class': 'tg-black' }, g);
+    var lw = scan ? K.line : t.ringLine;
     for (var n = 1; n <= 10; n++) {
       var d = t.ringDiam[n];
       var inBlack = d <= t.blackDiam + 1e-9;
-      if (n === 10 && t.tenIsDot) { el('circle', { cx: 0, cy: 0, r: d / 2, fill: '#fff', 'class': 'tg-ten' }, g); continue; }
+      if (n === 10 && t.tenIsDot) { el('circle', { cx: 0, cy: 0, r: d / 2, fill: K.cream, 'class': 'tg-ten' }, g); continue; }
       if (Math.abs(d - t.blackDiam) < 1e-9) continue; // 黑區外緣即該環線
-      el('circle', { cx: 0, cy: 0, r: d / 2, fill: 'none', stroke: inBlack ? '#fff' : '#141414', 'stroke-width': lw, 'class': 'tg-ring ' + (inBlack ? 'tg-ring-in' : 'tg-ring-out'), 'data-b': n >= 10 ? 't' : n === 9 ? 'h' : inBlack ? 'i' : 'o' }, g);
+      el('circle', { cx: 0, cy: 0, r: d / 2, fill: 'none', stroke: inBlack ? K.cream : K.ink, 'stroke-width': lw, 'class': 'tg-ring ' + (inBlack ? 'tg-ring-in' : 'tg-ring-out'), 'data-b': n >= 10 ? 't' : n === 9 ? 'h' : inBlack ? 'i' : 'o' }, inBlack ? g : rg);
     }
-    if (t.innerTen.mode === 'ring') el('circle', { cx: 0, cy: 0, r: t.innerTen.diam / 2, fill: 'none', stroke: '#fff', 'stroke-width': lw, 'class': 'tg-ring tg-ring-in tg-x', 'data-b': 't' }, g);
+    if (t.innerTen.mode === 'ring') el('circle', { cx: 0, cy: 0, r: t.innerTen.diam / 2, fill: 'none', stroke: K.cream, 'stroke-width': lw, 'class': 'tg-ring tg-ring-in tg-x', 'data-b': 't' }, g);
     // 環數數字（印在每一環計分區中間，上下左右）
     var fs = t.id === 'ap10' ? 2.0 : 1.5;
     t.printedNumbers.forEach(function (n) {
       var rm = (t.ringDiam[n] + t.ringDiam[n + 1]) / 4;
       var inBlack = t.ringDiam[n] <= t.blackDiam + 1e-9;
       [[0, -rm], [0, rm], [-rm, 0], [rm, 0]].forEach(function (p) {
-        var tx = el('text', { x: p[0], y: p[1], 'font-size': fs, 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: inBlack ? '#fff' : '#141414', 'font-family': 'Arial,sans-serif', 'class': 'tg-num ' + (inBlack ? 'tg-num-in' : 'tg-num-out') }, g);
+        var tx = el('text', { x: p[0], y: p[1], 'font-size': fs, 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: inBlack ? K.cream : K.ink, 'font-family': 'Arial,sans-serif', 'class': 'tg-num ' + (inBlack ? 'tg-num-in' : 'tg-num-out') }, inBlack ? g : rg);
         tx.textContent = n;
       });
     });
@@ -171,9 +244,19 @@
     while (g.firstChild) g.removeChild(g.firstChild);
     if (!p) return;
     var E = +svg.dataset.extent;
-    el('line', { x1: p.x - E, y1: -p.y, x2: p.x + E, y2: -p.y, stroke: '#f5a623', 'stroke-width': E * 0.002 }, g);
-    el('line', { x1: p.x, y1: -p.y - E, x2: p.x, y2: -p.y + E, stroke: '#f5a623', 'stroke-width': E * 0.002 }, g);
-    el('circle', { cx: p.x, cy: -p.y, r: t.pellet / 2, fill: 'rgba(245,166,35,.45)', stroke: '#f5a623', 'stroke-width': E * 0.003 }, g);
+    if (document.body.classList.contains('lite')) { // 精簡版（Lite）這次不動：維持原本的橘色
+      el('line', { x1: p.x - E, y1: -p.y, x2: p.x + E, y2: -p.y, stroke: '#f5a623', 'stroke-width': E * 0.002 }, g);
+      el('line', { x1: p.x, y1: -p.y - E, x2: p.x, y2: -p.y + E, stroke: '#f5a623', 'stroke-width': E * 0.002 }, g);
+      el('circle', { cx: p.x, cy: -p.y, r: t.pellet / 2, fill: 'rgba(245,166,35,.45)', stroke: '#f5a623', 'stroke-width': E * 0.003 }, g);
+      return;
+    }
+    // v3.5.0 十字線配色：顏色讀主題的 --xh-*（themes.css 的 svg .xh-pv），先畫深色描邊再畫十字色；線寬 1.5px、孔邊 2px（不隨縮放變粗細）
+    var pv = el('g', { 'class': 'xh-pv' }, g), ns = { 'vector-effect': 'non-scaling-stroke' };
+    [['xh-ph', 'xh-poh'], ['xh-pl', 'xh-po']].forEach(function (c) {
+      el('line', Object.assign({ x1: p.x - E, y1: -p.y, x2: p.x + E, y2: -p.y, 'class': c[0] }, ns), pv);
+      el('line', Object.assign({ x1: p.x, y1: -p.y - E, x2: p.x, y2: -p.y + E, 'class': c[0] }, ns), pv);
+      el('circle', Object.assign({ cx: p.x, cy: -p.y, r: t.pellet / 2, 'class': c[1] }, ns), pv);
+    });
   }
 
   // ---------- 數據面板 ----------

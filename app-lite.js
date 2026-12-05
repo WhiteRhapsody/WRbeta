@@ -68,9 +68,9 @@
     return { bg: 'rgb(' + c.join(',') + ')', hi: 'rgb(' + hi.join(',') + ')', fg: dark ? '#1d1a14' : '#ffffff', lbl: dark ? 'rgba(29,26,20,.7)' : 'rgba(255,255,255,.85)' };
   }
   // v1.6.0：10 款主題（前 4 款沿用；後 6 款見 docs/theme6）。只有賽博龐克、電子世界會改畫靶面（幾何不變，見 themefx.js）
-  var LITE_THEMES = ['sport', 'hud', 'light', 'glass', 'cyberpunk', 'tron', 'piano', 'racing', 'appliance', 'luxury'];
-  var THEME_NAME = { sport: wrT('app.sport'), hud: wrT('app.tactical_hud'), light: wrT('app.minimal_light'), glass: wrT('app.glass_gradient'), cyberpunk: wrT('app.cyberpunk'), tron: wrT('app.digital_world'), piano: wrT('app.piano_gloss_matte'), racing: wrT('app.racing'), appliance: wrT('app.tech_appliance'), luxury: wrT('app.precision_luxe') };
-  var THEME_META = { hud: '#050a0e', light: '#f2ecdd', sport: '#002776', glass: '#0b0221', cyberpunk: '#07050d', tron: '#000207', piano: '#050505', racing: '#0d0e10', appliance: '#0e1520', luxury: '#0c0a08' };
+  var LITE_THEMES = ['sport', 'hud', 'light', 'glass', 'cyberpunk', 'tron', 'piano', 'racing', 'appliance', 'luxury', 'scope']; // v3.5.0 加瞄準鏡
+  var THEME_NAME = { sport: wrT('app.sport'), hud: wrT('app.tactical_hud'), light: wrT('app.minimal_light'), glass: wrT('app.glass_gradient'), cyberpunk: wrT('app.cyberpunk'), tron: wrT('app.digital_world'), piano: wrT('app.piano_gloss_matte'), racing: wrT('app.racing'), appliance: wrT('app.tech_appliance'), luxury: wrT('app.precision_luxe'), scope: wrT('app.scope_theme') };
+  var THEME_META = { hud: '#050a0e', light: '#f2ecdd', sport: '#002776', glass: '#0b0221', cyberpunk: '#07050d', tron: '#000207', piano: '#050505', racing: '#0d0e10', appliance: '#0e1520', luxury: '#0c0a08', scope: '#000000' };
   // 各款外觀的方塊外形（viewBox 100×52；數字框位置固定，見 style.css .lp-c-*）
   var HEX = { big: '0,12.5 5,0.6 60.5,0.6 65.5,12.5 60.5,24.4 5,24.4', cnt: '62.2,0.6 94.6,0.6 99.6,12.5 94.6,24.4 62.2,24.4 67.2,12.5',
     est: '0.4,38.6 5.4,26.2 49.4,26.2 44.4,38.6 49.4,51 5.4,51', sum: '51.1,26.2 94.6,26.2 99.6,38.6 94.6,51 51.1,51 46.1,38.6' };
@@ -84,7 +84,7 @@
     glass: HEX
   };
   // 新 6 款的 Lite 資訊方塊外形沿用相近的舊款
-  LITE_GEOM.cyberpunk = LITE_GEOM.hud; LITE_GEOM.tron = LITE_GEOM.hud; LITE_GEOM.piano = LITE_GEOM.light; LITE_GEOM.appliance = LITE_GEOM.light; LITE_GEOM.racing = LITE_GEOM.sport; LITE_GEOM.luxury = HEX;
+  LITE_GEOM.cyberpunk = LITE_GEOM.hud; LITE_GEOM.tron = LITE_GEOM.hud; LITE_GEOM.piano = LITE_GEOM.light; LITE_GEOM.appliance = LITE_GEOM.light; LITE_GEOM.racing = LITE_GEOM.sport; LITE_GEOM.luxury = HEX; LITE_GEOM.scope = LITE_GEOM.light;
   var liteTheme = LITE_THEMES.indexOf(prefs.liteTheme) >= 0 ? prefs.liteTheme : FRESH ? 'light' : 'sport';
   function setLiteTheme(th, quiet) {
     if (LITE_THEMES.indexOf(th) < 0) th = 'sport';
@@ -110,7 +110,8 @@
     piano: { bg: '#121214', hi: '#2a2a2e', fg: '#f4f4f5', lbl: '#a1a1aa' },
     racing: { bg: '#3a0a02', hi: '#6a1404', fg: '#ffd21a', lbl: '#ffb38a' },
     appliance: { bg: '#18222f', hi: '#24344a', fg: '#e8f3ff', lbl: '#9fb3c8' },
-    luxury: { bg: '#1a150e', hi: '#2c2416', fg: '#efdcb0', lbl: '#b9a47c' }
+    luxury: { bg: '#1a150e', hi: '#2c2416', fg: '#efdcb0', lbl: '#b9a47c' },
+    scope: { bg: '#07141a', hi: '#0e3a42', fg: '#e8f4f2', lbl: '#7aa8b0' }
   };
   function liteBig(dec, label, txt) {
     var col = scoreColor(dec), P = $('litePanel');

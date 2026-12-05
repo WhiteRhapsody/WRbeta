@@ -18,6 +18,7 @@
 
   var FORMAT = 1;
   var MODEL_VER = 1;
+  var UNC_VER = 3; /* 第一個 4 位元＝3：同第 1 版模型＋尾段記「未確認」的發（v3.4.7 第 26 項）；沒有未確認發的紀錄仍是第 1 版，舊碼照常讀 */
   var FC_VER = 2; /* 第一個 4 位元＝2：預報紀錄（v1.8.0） */
   var MARK = '*A1';
   /* 複製貼上安全的 86 字元字母表（不含空白、引號、反斜線、<>& 與開頭符號 *） */
@@ -348,6 +349,20 @@
     } catch (e) { return null; }
   }
 
+  // v3.4.7 第 26 項：未確認的發另外記在尾段，不算進紀錄碼的統計（群中心、尺度桶）。
+  //   原本有座標的發連座標一起編（還原後座標要回來）；沒有座標的發只帶試射旗標＋發序。
+  //   還原後放 rec.uncNoxy／rec.uncMiss，不寫 rec.sius（避免分析頁把還原紀錄當成小白單，多出「匯出 1:1 靶紙 PDF」與核對卡）。
+  function uncHasXY(q) { return q && q.x != null && isFinite(q.x) && q.y != null && isFinite(q.y); }
+  function encI16(e, v) { var i = v | 0; if (i < -32768) i = -32768; if (i > 32767) i = 32767; encRawBits(e, i & 0xffff, 16); }
+  function decI16(d) { var u = decRawBits(d, 16); return u >= 32768 ? u - 65536 : u; }
+  function uncItem(sg, q) { var o = { s: sg ? 1 : 0, n: q.n == null ? null : q.n }; if (uncHasXY(q)) { o.x = q.x; o.y = q.y; } return o; }
+  function uncList(rec) {
+    var out = [], i, j, sh, q, z, si = rec && rec.sius || {}, a;
+    for (i = 0; i < ((rec && rec.sheets) || []).length; i++) { sh = rec.sheets[i]; for (j = 0; j < (sh.shots || []).length; j++) { q = sh.shots[j]; if (q && q.unc) out.push(uncItem(sh.sighter || q.sighter, q)); } }
+    a = si.noxy || []; for (i = 0; i < a.length; i++) { z = a[i]; if (z && z.unc) out.push(uncItem(z.s, z)); }
+    a = rec && rec.uncNoxy || []; for (i = 0; i < a.length; i++) { z = a[i]; if (z) out.push(uncItem(z.s, z)); } // 還原後再編一次
+    return { list: out.slice(0, 4095), miss: Math.min(255, +si.uncMiss || +((rec && rec.uncMiss)) || 0) };
+  }
   function collectShots(rec) {
     var sheets = [], i, sh, shots, j, x, y, sx, sy, n, mx, my;
     var list = rec && rec.sheets ? rec.sheets : [];
@@ -356,6 +371,7 @@
       shots = [];
       sx = 0; sy = 0; n = 0;
       for (j = 0; j < (sh.shots || []).length; j++) {
+        if (sh.shots[j] && sh.shots[j].unc) continue; // v3.4.7：未確認的發（小白單無視錯誤存檔）不放進紀錄碼，免得還原後被當成確認過
         x = qmm(sh.shots[j].x); y = qmm(sh.shots[j].y);
         shots.push([x, y]);
         sx += x; sy += y; n++;
@@ -368,16 +384,18 @@
   }
 
   function contentKey(rec) {
-    var parts = [String(rec.targetId || ''), String(minuteOf(rec.created)), String(rec.name || '')], i, j, sh, q;
+    var parts = [String(rec.targetId || ''), String(minuteOf(rec.created)), String(rec.name || '')], i, j, sh, q, z;
     var list = rec.sheets || [];
     for (i = 0; i < list.length; i++) {
       parts.push('|');
       sh = list[i].shots || [];
       for (j = 0; j < sh.length; j++) {
         q = sh[j];
+        if (q && q.unc) continue;
         parts.push(qmm(q.x) + ',' + qmm(q.y));
       }
     }
+    var u = uncList(rec); if (u.list.length || u.miss) { parts.push('|u' + u.list.length + ':' + u.miss); for (i = 0; i < u.list.length; i++) { z = u.list[i]; parts.push((z.s || 0) + ',' + (z.n == null ? '' : z.n) + (uncHasXY(z) ? ',' + qmm(z.x) + ',' + qmm(z.y) : '')); } }
     return parts.join(';');
   }
   function contentHash(rec) { return fnv1a(isForecast(rec) ? contentKeyFc(rec) : contentKey(rec)); }
@@ -386,7 +404,7 @@
     var model = modelOf(MODEL_VER);
     var tid = rec.targetId || 'ap10';
     var ti = TARGET_IDS.indexOf(tid); if (ti < 0) ti = 0;
-    var sheets = collectShots(rec);
+    var sheets = collectShots(rec), unc = uncList(rec), ver = unc.list.length || unc.miss ? UNC_VER : MODEL_VER;
     var name = rec.name ? String(rec.name).slice(0, 60) : '';
     var nb = utf8Bytes(name); if (nb.length > 240) nb = nb.slice(0, 240);
     var i, j, sh, nAll = 0, sumSq = 0, dx, dy;
@@ -401,7 +419,7 @@
     var bkt = pickBucket(model, rms);
     var s0 = model.scaleBuckets[bkt];
     var e = new AcEnc();
-    encRawBits(e, MODEL_VER, 4);
+    encRawBits(e, ver, 4);
     encRawBits(e, ti, 4);
     encRawBits(e, minuteOf(rec.created) >>> 0, 32);
     encBit(e, nb.length ? 1 : 0, TOT >> 1);
@@ -427,6 +445,16 @@
         adaptAdd(st, dx, dy);
       }
     }
+    if (ver === UNC_VER) { // 尾段：每發＝試射 1 位元＋發序 12 位元（0＝沒有發序）＋有座標 1 位元（有則再帶 X／Y，0.01mm、16 位元有號整數）＋缺發數
+      encRawBits(e, unc.list.length, 12);
+      for (i = 0; i < unc.list.length; i++) {
+        encRawBits(e, unc.list[i].s, 1);
+        encRawBits(e, unc.list[i].n == null ? 0 : Math.min(4094, unc.list[i].n) + 1, 12);
+        if (uncHasXY(unc.list[i])) { encRawBits(e, 1, 1); encI16(e, qmm(unc.list[i].x)); encI16(e, qmm(unc.list[i].y)); }
+        else encRawBits(e, 0, 1);
+      }
+      encRawBits(e, unc.miss, 8);
+    }
     return e.finish();
   }
 
@@ -435,7 +463,7 @@
     var d = new AcDec(bytes);
     var mv = decRawBits(d, 4);
     if (mv === FC_VER) return unpackForecast(d);
-    var model = modelOf(mv);
+    var model = modelOf(mv === UNC_VER ? MODEL_VER : mv);
     if (!model) return null;
     var ti = decRawBits(d, 4);
     if (ti < 0 || ti >= TARGET_IDS.length) return null;
@@ -473,7 +501,20 @@
       }
       sheets.push({ id: 'c' + i, created: created, shots: shots, calib: null, photo: null });
     }
-    return { v: 2, kind: 'analysis', targetId: tid, created: created, tz: 'Asia/Taipei', name: name, note: '', sheets: sheets };
+    var rec = { v: 2, kind: 'analysis', targetId: tid, created: created, tz: 'Asia/Taipei', name: name, note: '', sheets: sheets };
+    if (mv === UNC_VER) { // 還原未確認的發：有座標的帶回來，沒有的只帶發序。放 rec.uncNoxy／uncMiss，不寫 rec.sius。
+      var nu = decRawBits(d, 12), nz = [], k, zs, zn, has, z0;
+      if (nu > 4095) return null;
+      for (k = 0; k < nu; k++) {
+        zs = decRawBits(d, 1); zn = decRawBits(d, 12); has = decRawBits(d, 1);
+        z0 = { s: zs, pd: null, t: '', n: zn ? zn - 1 : null, unc: 1, lt: 'r' };
+        if (has) { z0.x = umm(decI16(d)); z0.y = umm(decI16(d)); }
+        nz.push(z0);
+      }
+      var um = decRawBits(d, 8);
+      rec.uncNoxy = nz; if (um) rec.uncMiss = um;
+    }
+    return rec;
   }
 
   /* ---------- 預報紀錄（v1.8.0） ---------- */
@@ -587,8 +628,8 @@
       plain = packForecast(rec);
     } else {
       var sheets = rec.sheets || [];
-      for (i = 0; i < sheets.length; i++) n += (sheets[i].shots || []).length;
-      if (!n) return null;
+      for (i = 0; i < sheets.length; i++) n += (sheets[i].shots || []).filter(function (q) { return !(q && q.unc); }).length;
+      if (!n && !uncList(rec).list.length) return null; // 全部都是未確認的發也要能存（尾段帶發序）
       plain = packRecord(rec);
     }
     var crc = crc16(plain);

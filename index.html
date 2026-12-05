@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1b2a3a">
 <title>WRbeta</title>
-<link rel="manifest" href="manifest.webmanifest?v=v3.4.4">
-<link rel="icon" href="icon.svg?v=v3.4.4">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=v3.4.4">
+<link rel="manifest" href="manifest.webmanifest?v=v3.5.0">
+<link rel="icon" href="icon.svg?v=v3.5.0">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=v3.5.0">
 <script>/* v2.9.0 首頁：同一個分頁第一次打開才顯示（app-home.js） */try{if(!sessionStorage.getItem('wr_home_seen'))document.documentElement.classList.add('wr-home');}catch(e){document.documentElement.classList.add('wr-home');}</script>
-<!--STYLE--><link rel="stylesheet" href="style.css?v=v3.4.4"><link rel="stylesheet" href="themes.css?v=v3.4.4"><!--/STYLE-->
+<!--STYLE--><link rel="stylesheet" href="style.css?v=v3.5.0"><link rel="stylesheet" href="themes.css?v=v3.5.0"><!--/STYLE-->
 </head>
 <body>
 <!-- v2.5.0 分析模塊圖示（White 2026-11-20「超讚」；24×24 單線條，顏色跟著 currentColor，所有主題通用） -->
@@ -313,6 +313,14 @@
         <select id="anaSens" hidden aria-hidden="true" tabindex="-1"><option value="1.3">保守</option><option value="1" selected>標準</option><option value="0.75">靈敏</option></select>
       </div>
       <div class="pf" id="anaSensNote">改了會重找這張的彈孔，新照片也照這個</div>
+      <!-- v3.5.0 純點模式（White 2026-12-05 核准，設計稿 wr-dot-mode）：放在偵測靈敏度與清空／刪除之間；只改顯示，所有靶紙一起套用，設定記在本機 -->
+      <div class="ana-sep" aria-hidden="true"></div>
+      <div class="ph">彈著顯示</div>
+      <div class="ana-dot">
+        <div class="wr-seg" id="anaDotSeg" role="radiogroup" aria-label="彈著顯示"><button type="button" role="radio" data-v="num" aria-checked="true" class="on">數字</button><button type="button" role="radio" data-v="dot" aria-checked="false">只顯示點</button></div>
+        <div id="anaDotSize" hidden><div class="ph">點的大小</div><div class="wr-seg" id="anaDotSizeSeg" role="radiogroup" aria-label="點的大小"><button type="button" role="radio" data-v="A" aria-checked="false">實際大小</button><button type="button" role="radio" data-v="B" aria-checked="true" class="on">一半</button><button type="button" role="radio" data-v="C" aria-checked="false">空心環</button></div></div>
+      </div>
+      <div class="pf" id="anaDotNote">只改顯示，不影響分數；所有靶紙一起套用</div>
       <div class="ana-sep" aria-hidden="true"></div>
       <div class="ph">清空／刪除</div>
       <button type="button" id="anaClearAll" role="menuitem" class="pi all"><svg class="nv-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="13" height="15" rx="2"/><path d="M4 6.5v13a2 2 0 0 0 2 2h10"/><path d="M11 7l5 5M16 7l-5 5"/></svg><span><b>清空全部靶紙</b><small id="anaAllSub">這次分析的全部照片</small></span></button>
@@ -467,10 +475,10 @@
     <div class="set-h">測試期回報 <small class="set-sub">幫小白單辨識變準</small></div>
     <label class="chk set-chk"><input type="checkbox" id="repConsent"> 存小白單時，把辨識結果上傳給 WRbeta（每一發讀到什麼、你改了哪些、花多久、App 版本、手機型號）。需要登入；照片目前不上傳。</label>
   </div>
-  <div class="card set-card" id="liteThemeCard" data-mod="theme" data-mod-name="主題"><div class="set-h">主題 <small class="set-sub">10 款・Pro 與 Lite 共用</small></div>
-    <div class="th-grid" id="themeGrid" role="radiogroup" aria-label="主題"><button type="button" role="radio" data-th="sport" aria-checked="false"><i class="sw sw-sport" aria-hidden="true"></i><b>運動風</b><small>深藍碳纖維＋橘</small></button><button type="button" role="radio" data-th="hud" aria-checked="false"><i class="sw sw-hud" aria-hidden="true"></i><b>戰術 HUD</b><small>黑碳纖維＋青光</small></button><button type="button" role="radio" data-th="light" aria-checked="false"><i class="sw sw-light" aria-hidden="true"></i><b>簡約亮色</b><small>乳白斜髮絲紋・戶外清楚（預設）</small></button><button type="button" role="radio" data-th="glass" aria-checked="false"><i class="sw sw-glass" aria-hidden="true"></i><b>玻璃漸層</b><small>夜空霓虹玻璃</small></button><button type="button" role="radio" data-th="cyberpunk" aria-checked="false"><i class="sw sw-cyberpunk" aria-hidden="true"></i><b>賽博龐克</b><small>霓虹故障・會動的靶面</small></button><button type="button" role="radio" data-th="tron" aria-checked="false"><i class="sw sw-tron" aria-hidden="true"></i><b>電子世界</b><small>光跡網格・會動的靶面</small></button><button type="button" role="radio" data-th="piano" aria-checked="false"><i class="sw sw-piano" aria-hidden="true"></i><b>鋼琴烤漆與霧面</b><small>黑白鋼琴漆</small></button><button type="button" role="radio" data-th="racing" aria-checked="false"><i class="sw sw-racing" aria-hidden="true"></i><b>賽車</b><small>碳纖維＋紅橘</small></button><button type="button" role="radio" data-th="appliance" aria-checked="false"><i class="sw sw-appliance" aria-hidden="true"></i><b>科技家電</b><small>霧面深藍＋暖橘點</small></button><button type="button" role="radio" data-th="luxury" aria-checked="false"><i class="sw sw-luxury" aria-hidden="true"></i><b>精密精品</b><small>黑金細線</small></button></div>
-    <select id="liteThemeSel" aria-label="主題（下拉選單）" hidden><option value="sport">1 運動風</option><option value="hud">2 戰術 HUD</option><option value="light">3 簡約亮色</option><option value="glass">4 玻璃漸層</option><option value="cyberpunk">5 賽博龐克</option><option value="tron">6 電子世界</option><option value="piano">7 鋼琴烤漆與霧面</option><option value="racing">8 賽車</option><option value="appliance">9 科技家電</option><option value="luxury">10 精密精品</option></select>
-    <div class="lbl">主題只改變畫面外觀；照片檢視與自動偵測彈孔不受影響。只有賽博龐克、電子世界會改畫靶面（環徑不變）。</div></div>
+  <div class="card set-card" id="liteThemeCard" data-mod="theme" data-mod-name="主題"><div class="set-h">主題 <small class="set-sub">11 款・Pro 與 Lite 共用</small></div>
+    <div class="th-grid" id="themeGrid" role="radiogroup" aria-label="主題"><button type="button" role="radio" data-th="sport" aria-checked="false"><i class="sw sw-sport" aria-hidden="true"></i><b>運動風</b><small>深藍碳纖維＋橘</small></button><button type="button" role="radio" data-th="hud" aria-checked="false"><i class="sw sw-hud" aria-hidden="true"></i><b>戰術 HUD</b><small>黑碳纖維＋青光</small></button><button type="button" role="radio" data-th="light" aria-checked="false"><i class="sw sw-light" aria-hidden="true"></i><b>簡約亮色</b><small>乳白斜髮絲紋・戶外清楚（預設）</small></button><button type="button" role="radio" data-th="glass" aria-checked="false"><i class="sw sw-glass" aria-hidden="true"></i><b>玻璃漸層</b><small>夜空霓虹玻璃</small></button><button type="button" role="radio" data-th="cyberpunk" aria-checked="false"><i class="sw sw-cyberpunk" aria-hidden="true"></i><b>賽博龐克</b><small>霓虹故障・會動的靶面</small></button><button type="button" role="radio" data-th="tron" aria-checked="false"><i class="sw sw-tron" aria-hidden="true"></i><b>電子世界</b><small>光跡網格・會動的靶面</small></button><button type="button" role="radio" data-th="piano" aria-checked="false"><i class="sw sw-piano" aria-hidden="true"></i><b>鋼琴烤漆與霧面</b><small>黑白鋼琴漆</small></button><button type="button" role="radio" data-th="racing" aria-checked="false"><i class="sw sw-racing" aria-hidden="true"></i><b>賽車</b><small>碳纖維＋紅橘</small></button><button type="button" role="radio" data-th="appliance" aria-checked="false"><i class="sw sw-appliance" aria-hidden="true"></i><b>科技家電</b><small>霧面深藍＋暖橘點</small></button><button type="button" role="radio" data-th="luxury" aria-checked="false"><i class="sw sw-luxury" aria-hidden="true"></i><b>精密精品</b><small>黑金細線</small></button><button type="button" role="radio" data-th="scope" aria-checked="false"><i class="sw sw-scope" aria-hidden="true"></i><b>瞄準鏡</b><small>近黑底・冰青光</small></button></div>
+    <select id="liteThemeSel" aria-label="主題（下拉選單）" hidden><option value="sport">1 運動風</option><option value="hud">2 戰術 HUD</option><option value="light">3 簡約亮色</option><option value="glass">4 玻璃漸層</option><option value="cyberpunk">5 賽博龐克</option><option value="tron">6 電子世界</option><option value="piano">7 鋼琴烤漆與霧面</option><option value="racing">8 賽車</option><option value="appliance">9 科技家電</option><option value="luxury">10 精密精品</option><option value="scope">11 瞄準鏡</option></select>
+    <div class="lbl">主題只改變畫面外觀；照片檢視與自動偵測彈孔不受影響。賽博龐克、電子世界會改畫靶面配色；瞄準鏡、鋼琴烤漆與霧面、精密精品的靶紙外圈會淡進背景（環徑不變）。</div></div>
   </div>
   </div>
   <!-- v1.8.0「帳號」子標籤：沒登入＝說明＋用 Google 帳號登入；登入後＝個人資料、我的統計、同步狀態、選填資料、登出、刪除帳號
@@ -520,6 +528,7 @@
       <button type="button" data-th="racing"><i class="sw sw-racing"></i><span><b>8 賽車</b><small>碳纖維＋紅橘</small></span></button>
       <button type="button" data-th="appliance"><i class="sw sw-appliance"></i><span><b>9 科技家電</b><small>霧面深藍＋暖橘點</small></span></button>
       <button type="button" data-th="luxury"><i class="sw sw-luxury"></i><span><b>10 精密精品</b><small>黑金細線</small></span></button>
+      <button type="button" data-th="scope"><i class="sw sw-scope"></i><span><b>11 瞄準鏡</b><small>近黑底・冰青光</small></span></button>
     </div>
     <button type="button" class="lt-sheet-x">關閉</button>
   </div>
@@ -534,7 +543,7 @@
   <div class="lt-sheet-card">
     <div class="lt-sheet-h">更多</div>
     <div class="lt-more-list">
-      <button type="button" data-act="theme"><b>🎨 外觀</b><small>10 款主題</small></button>
+      <button type="button" data-act="theme"><b>🎨 外觀</b><small>11 款主題</small></button>
       <button type="button" data-act="records"><b>🗂 紀錄</b><small><span class="rc-only">紀錄碼備份、比較、還原</span><span class="rc-no">比較、管理紀錄</span></small></button>
       <button type="button" data-act="analysis"><b>📈 多張分析</b><small>不預報，連拍多張</small></button>
       <button type="button" data-act="about"><b>⚙️ 設定/說明</b><small>外觀、帳號（雲端）、使用方法、更新</small></button>
@@ -545,22 +554,22 @@
 </div>
 <div id="toast"></div>
 <div id="wrHome" hidden></div>
-<!--VERSION--><script src="version.js?v=v3.4.4"></script><!--/VERSION-->
-<!--I18N--><script src="i18n/zh-TW.js?v=v3.4.4"></script><script src="i18n/en.js?v=v3.4.4"></script><script src="i18n/i18n.js?v=v3.4.4"></script><!--/I18N-->
-<!--CORE--><script src="core.js?v=v3.4.4"></script><!--/CORE-->
-<!--CODEC--><script src="recordcode.js?v=v3.4.4"></script><!--/CODEC-->
-<!--LITEFLOW--><script src="liteflow.js?v=v3.4.4"></script><!--/LITEFLOW-->
-<!--VISION--><script src="vision.js?v=v3.4.4"></script><!--/VISION-->
-<!--FBCFG--><script src="firebase-config.js?v=v3.4.4"></script><!--/FBCFG-->
-<!--CLOUD--><script src="cloud.js?v=v3.4.4"></script><!--/CLOUD-->
-<!--MEMBER--><script src="member.js?v=v3.4.4"></script><script src="member-friends.js?v=v3.4.4"></script><script src="member-admin.js?v=v3.4.4"></script><!--/MEMBER-->
-<!--PRESS--><script src="press.js?v=v3.4.4"></script><!--/PRESS-->
-<!--XHAIR--><script src="crosshair.js?v=v3.4.4"></script><!--/XHAIR-->
-<!--THEMEFX--><script src="themefx.js?v=v3.4.4"></script><!--/THEMEFX-->
-<!--LAYOUT--><script src="layout.js?v=v3.4.4"></script><!--/LAYOUT-->
-<!--DOCK--><script src="dock.js?v=v3.4.4"></script><!--/DOCK-->
-<!--APP--><script src="app-base.js?v=v3.4.4"></script><script src="app-forecast.js?v=v3.4.4"></script><script src="app-lite.js?v=v3.4.4"></script><script src="app-photo.js?v=v3.4.4"></script><script src="app-mods.js?v=v3.4.4"></script>
-<script src="app-analysis.js?v=v3.4.4"></script><script src="sius-img.js?v=v3.4.4"></script><script src="sius.js?v=v3.4.4"></script><script src="sius-ocr.js?v=v3.4.4"></script><script src="sius-x-parse.js?v=v3.4.4"></script><script src="sius-x-align.js?v=v3.4.4"></script><script src="sius-x-check.js?v=v3.4.4"></script><script src="sius-x-img.js?v=v3.4.4"></script><script src="sius-x-core.js?v=v3.4.4"></script><script src="sius-arrow.js?v=v3.4.4"></script><script src="sius-reread.js?v=v3.4.4"></script><script src="sius-x.js?v=v3.4.4"></script><script src="sius-x-img0.js?v=v3.4.4"></script><script src="sius-reread0.js?v=v3.4.4"></script><script src="sius-x0.js?v=v3.4.4"></script><script src="sius-v3.js?v=v3.4.4"></script><script src="sius-pp.js?v=v3.4.4"></script><script src="sius-owner.js?v=v3.4.4"></script><script src="app-sius.js?v=v3.4.4"></script><script src="report.js?v=v3.4.4"></script><script src="app-records.js?v=v3.4.4"></script><script src="app-nav.js?v=v3.4.4"></script><script src="app.js?v=v3.4.4"></script><script src="app-account.js?v=v3.4.4"></script><script src="app-back.js?v=v3.4.4"></script><script src="app-coach.js?v=v3.4.4"></script><script src="app-home.js?v=v3.4.4"></script><script src="pdf-report.js?v=v3.4.4"></script><script src="pdf-export.js?v=v3.4.4"></script><script src="pdf-glyphs.js?v=v3.4.4"></script><script src="pdf-target.js?v=v3.4.4"></script><!--/APP-->
+<!--VERSION--><script src="version.js?v=v3.5.0"></script><!--/VERSION-->
+<!--I18N--><script src="i18n/zh-TW.js?v=v3.5.0"></script><script src="i18n/en.js?v=v3.5.0"></script><script src="i18n/i18n.js?v=v3.5.0"></script><!--/I18N-->
+<!--CORE--><script src="core.js?v=v3.5.0"></script><!--/CORE-->
+<!--CODEC--><script src="recordcode.js?v=v3.5.0"></script><!--/CODEC-->
+<!--LITEFLOW--><script src="liteflow.js?v=v3.5.0"></script><!--/LITEFLOW-->
+<!--VISION--><script src="vision.js?v=v3.5.0"></script><!--/VISION-->
+<!--FBCFG--><script src="firebase-config.js?v=v3.5.0"></script><!--/FBCFG-->
+<!--CLOUD--><script src="cloud.js?v=v3.5.0"></script><!--/CLOUD-->
+<!--MEMBER--><script src="member.js?v=v3.5.0"></script><script src="member-friends.js?v=v3.5.0"></script><script src="member-admin.js?v=v3.5.0"></script><!--/MEMBER-->
+<!--PRESS--><script src="press.js?v=v3.5.0"></script><!--/PRESS-->
+<!--XHAIR--><script src="crosshair.js?v=v3.5.0"></script><!--/XHAIR-->
+<!--THEMEFX--><script src="themefx.js?v=v3.5.0"></script><!--/THEMEFX-->
+<!--LAYOUT--><script src="layout.js?v=v3.5.0"></script><!--/LAYOUT-->
+<!--DOCK--><script src="dock.js?v=v3.5.0"></script><!--/DOCK-->
+<!--APP--><script src="app-base.js?v=v3.5.0"></script><script src="app-forecast.js?v=v3.5.0"></script><script src="app-lite.js?v=v3.5.0"></script><script src="app-photo.js?v=v3.5.0"></script><script src="app-mods.js?v=v3.5.0"></script>
+<script src="app-analysis.js?v=v3.5.0"></script><script src="sius-img.js?v=v3.5.0"></script><script src="sius.js?v=v3.5.0"></script><script src="sius-ocr.js?v=v3.5.0"></script><script src="sius-x-parse.js?v=v3.5.0"></script><script src="sius-x-align.js?v=v3.5.0"></script><script src="sius-x-check.js?v=v3.5.0"></script><script src="sius-x-img.js?v=v3.5.0"></script><script src="sius-x-core.js?v=v3.5.0"></script><script src="sius-arrow.js?v=v3.5.0"></script><script src="sius-reread.js?v=v3.5.0"></script><script src="sius-x.js?v=v3.5.0"></script><script src="sius-x-img0.js?v=v3.5.0"></script><script src="sius-reread0.js?v=v3.5.0"></script><script src="sius-x0.js?v=v3.5.0"></script><script src="sius-v3.js?v=v3.5.0"></script><script src="sius-pp.js?v=v3.5.0"></script><script src="sius-owner.js?v=v3.5.0"></script><script src="app-sius.js?v=v3.5.0"></script><script src="report.js?v=v3.5.0"></script><script src="app-records.js?v=v3.5.0"></script><script src="app-nav.js?v=v3.5.0"></script><script src="app.js?v=v3.5.0"></script><script src="app-account.js?v=v3.5.0"></script><script src="app-back.js?v=v3.5.0"></script><script src="app-coach.js?v=v3.5.0"></script><script src="app-home.js?v=v3.5.0"></script><script src="pdf-report.js?v=v3.5.0"></script><script src="pdf-export.js?v=v3.5.0"></script><script src="pdf-glyphs.js?v=v3.5.0"></script><script src="pdf-target.js?v=v3.5.0"></script><!--/APP-->
 <script>
 (function () {
   var need = [['wrT','i18n'],['BMCore','core.js'],['BMCode','recordcode.js'],['BMLite','liteflow.js'],['BMVision','vision.js'],['WRCloud','cloud.js'],['WRMember','member.js'],['WRMemberParts','member.js'],['WRPress','press.js'],['WRCrosshair','crosshair.js'],['WRFx','themefx.js'],['WRLayout','layout.js'],['WRDock','dock.js'],['WRApp','app-base.js'],['BMApp','app.js']];

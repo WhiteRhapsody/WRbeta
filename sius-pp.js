@@ -240,7 +240,7 @@
       var T = dims[1], C = dims[2];
       B.ids.forEach(function (j, bi) {
         var s = '', last = 0, sc = 0, nc = 0;
-        for (var k = 0; k < T; k++) { var off = (bi * T + k) * C, bj = 0, bv = -1; for (var c = 0; c < C; c++) { var v = P[off + c]; if (v > bv) { bv = v; bj = c; } }
+        for (var k = 0; k < T; k++) { var off = (bi * T + k) * C, bj = 0, bv = -Infinity; for (var c = 0; c < C; c++) { var v = P[off + c]; if (v > bv) { bv = v; bj = c; } }
           if (bj && bj !== last) { s += S.keys[bj] || ''; sc += bv; nc++; } last = bj; }
         out[j] = { text: s, score: nc ? sc / nc : 0 };
       });
@@ -378,7 +378,7 @@
         var Tm = dims[1], C = dims[2];
         B.ids.forEach(function (j, bi) {
           var s = '', last = 0, sc = 0, nc = 0;
-          for (var k = 0; k < Tm; k++) { var off = (bi * Tm + k) * C, bj = 0, bv = -1; for (var c = 0; c < C; c++) { var v = P[off + c]; if (v > bv) { bv = v; bj = c; } }
+          for (var k = 0; k < Tm; k++) { var off = (bi * Tm + k) * C, bj = 0, bv = -Infinity; for (var c = 0; c < C; c++) { var v = P[off + c]; if (v > bv) { bv = v; bj = c; } }
             if (bj && bj !== last) { s += S.keys[bj] || ''; sc += bv; nc++; } last = bj; }
           recs[j] = { text: s, score: nc ? sc / nc : 0 };
         });

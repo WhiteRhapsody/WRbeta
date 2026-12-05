@@ -202,6 +202,18 @@
       };
       if (orange) rowObj.orange = true;
       if (tHint) rowObj.tHint = true;
+      // rd/sius-v346：只記錄「座標算環數對分數」這一步（第 2 段基礎列核對）的燈號與差幾環，放 window.__rdLog，不改任何判斷
+      try {
+        var rdL = root.__rdLog; if (!rdL) rdL = root.__rdLog = { runs: [] };
+        if (!rdL.cur) rdL.cur = { snaps: [], spans: [], info: {} };
+        var rdK = (q.sighter ? 'Q' : 'M') + (q.pn != null ? q.pn : q.n);
+        var rdXY = miss.indexOf('dec') >= 0 || miss.indexOf('xy') >= 0 ? 'bad' : dd >= 2 ? (orange ? 'near' : 'bad') : dd === 1 ? 'near' : 'ok';
+        if (rdXY === 'ok' && !innerOk) rdXY = 'near'; // 只看座標算的環數／分數（含內十、橘燈），不含時間與 OCR 衝突造成的降燈
+        (rdL.cur.xyRing = rdL.cur.xyRing || []).push({ k: rdK, i: i, st: st, xySt: rdXY, orange: orange ? 1 : 0,
+          ddTenths: dd, diffRings: dd == null ? null : dd / 10,
+          decInt: q.decInt ? 1 : 0, printed: q.dec == null ? null : q.dec, calcDec: sc ? sc.dec : null, calcRing: sc ? sc.ring : null,
+          innerOk: innerOk ? 1 : 0, miss: miss.slice() });
+      } catch (e) {}
       rows.push(rowObj);
     });
 

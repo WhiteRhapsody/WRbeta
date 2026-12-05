@@ -138,6 +138,10 @@
     var t = T[s.targetId] || T.ap10, rs = recShots(s), st = C.analyzeShots(t, rs.shots), h = '<div class="pf-stats">';
     var box = function (k, v, u) { return '<div class="pf-st"><small>' + k + '</small><b>' + v + (u ? '<i>' + u + '</i>' : '') + '</b></div>'; };
     h += box(wrT('app.target_type'), esc(t.name)) + box(wrT('app.shots'), st.n, wrT('app.shots_7'));
+    if (isAna(s) && App.hasUnc && App.hasUnc(s)) { // v3.4.7：未確認發數（含少讀）或發數未確認旗標
+      var nU = App.uncCount(s), ssU = App.shotShortOf && App.shotShortOf(s), unkU = !!(ssU && ssU.unknown);
+      h += box(wrT('app.unc_h'), '<span class="wr-unc">' + (nU ? App.uncCount(s) : '') + (nU && unkU ? ' · ' : '') + (unkU ? esc(wrT('app.unc_unknown')) : '') + '</span>', nU ? wrT('app.unc_unit') : '');
+    }
     if (st.n) h += box(wrT('app.total'), wrT('app.x_7', [st.total, f1(st.totalDec)])) + box(wrT('app.average_2'), f2(st.avgDec)) + (st.n > 1 ? box(wrT('app.group_size_2'), f1(st.groupSize), 'mm') : '');
     if (!isAna(s) && s.preds && s.preds.length && s.actuals && s.actuals.length) { var cmp = C.comparePredictions(t, s.preds, s.actuals, s.pairMode || 'optimal'); if (cmp.m) h += box(wrT('app.avg_call_error'), f2(cmp.meanErr), 'mm'); }
     return wrT('app.data', [h, isAna(s) ? wrT('app.analysis_targets', [(s.sheets || []).length]) : wrT('app.calls_blue_call_red_actual'), rs.src]);
@@ -161,6 +165,7 @@
         var ps = C.computeStats(t, s.preds), xs = C.computeStats(t, s.actuals), cmp = C.comparePredictions(t, s.preds, s.actuals, s.pairMode || 'optimal');
         meta = wrT('app.calls_actual', [ps.n, ps.n ? wrT('app.x', [ps.total, f1(ps.totalDec)]) : '', xs.n, xs.n ? wrT('app.x', [xs.total, f1(xs.totalDec)]) : '', cmp.m ? wrT('app.avg_call_error_mm', [f2(cmp.meanErr)]) : '']);
       }
+      if (ana && App.uncHTML) meta += ' ' + App.uncHTML(s); // v3.4.7：未確認的發（紅字，不算統計）
       if (shared) meta = '<span class="rec-shtag">' + esc(s.sharedOwner ? wrT('app.rec_shared_from', [s.sharedOwner]) : wrT('app.rec_shared')) + '</span> ' + meta;
       div.innerHTML = wrT('app.x_8', [recPick[s.id] ? ' checked' : '', ana ? 'b-ana' : 'b-fc', ana ? wrT('app.analysis_2') : wrT('app.call_2'), esc(fmtTW(s.created)), t.name, isCur && !shared ? wrT('app.current') : '', meta]);
       div.querySelector('.rec-chk').onchange = function () { if (this.checked) recPick[s.id] = 1; else delete recPick[s.id]; updateCmpBtn(); };
@@ -293,7 +298,7 @@
   }
   $('exportAll').onclick = function () {
     if (!App.rcOk()) return;
-    var blob = new Blob([JSON.stringify({ app: 'WRbeta', appVersion: App.APP_VERSION, version: SCHEMA_V, schema: wrT('app.sessions_kind_forecast_analysis_coordinates'), exported: new Date().toISOString(), sessions: App.sessions }, null, 1)], { type: 'application/json' });
+    var blob = new Blob([JSON.stringify({ app: 'WRbeta', appVersion: App.APP_VERSION, version: SCHEMA_V, schema: wrT('app.sessions_kind_forecast_analysis_coordinates'), exported: new Date().toISOString(), unconfirmed: (function () { var o = {}; App.sessions.forEach(function (x) { var n = App.uncCount ? App.uncCount(x) : 0; if (n) o[x.id] = n; }); return o; })(), sessions: App.sessions }, null, 1)], { type: 'application/json' });
     var a = document.createElement('a'), url = URL.createObjectURL(blob); a.href = url; a.download = wrT('app.wrbeta_records_json', [new Date().toISOString().slice(0, 10)]); a.click(); setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 1000);
   };
   $('importFile').onchange = function () {

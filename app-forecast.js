@@ -44,7 +44,7 @@
   }
   function renderPredict() {
     var t = tgt();
-    drawTarget(predSvg, t, 1); PV.ensure(); PV.clamp(); PV.apply();
+    drawTarget(predSvg, t, 1, { scan: true }); PV.ensure(); PV.clamp(); PV.apply();
     var g = predSvg.querySelector('#marks');
     App.cur.preds.forEach(function (p, i) { drawShot(g, predSvg, p, i + 1, 'pred-c', t.pellet); });
     if (predPrev) previewMark(predSvg, predPrev, 'pred-c', t);
@@ -211,7 +211,7 @@
   function srcMode() { return document.querySelector('input[name=src]:checked').value; }
   function renderCompare() {
     var t = tgt();
-    drawTarget(cmpSvg, t, 1); CV.ensure(); CV.clamp(); CV.apply();
+    drawTarget(cmpSvg, t, 1, { scan: true }); CV.ensure(); CV.clamp(); CV.apply();
     var lines = cmpSvg.querySelector('#lines'), g = cmpSvg.querySelector('#marks');
     var sp = $('showPred').checked, sa = $('showAct').checked;
     var E = +cmpSvg.dataset.extent;

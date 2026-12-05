@@ -587,10 +587,73 @@ body.lt-luxury{
   --w-fade:rgba(8,10,17,.95);
   --w-deco-h:1px;
   --w-deco:linear-gradient(90deg,transparent,#d9bf8a 30%,#b08452 70%,transparent)}
+/* v3.5.0 新主題「瞄準鏡」（scope；White 2026-12-05 核准，色票 wr-theme-scope/tokens.md）：近黑底、冰青光、卡片不發光；正式靶面走掃描色（不寫 .tg-*）＋外圈淡出 */
+body.lt-scope{
+  --w-num:var(--w-sans);
+  --w-logoF:var(--w-sans);
+  --w-page0:#000000;
+  --w-page:radial-gradient(80% 50% at 50% 62%,rgba(139,224,226,.08),transparent 62%),#000000;
+  --w-tx:#e8f4f2;
+  --w-tx2:#7aa8b0;
+  --w-okc:#5fe0b8;
+  --w-bar:#000000;
+  --w-barBd:rgba(139,224,226,.28);
+  --w-barTx:#d4efe8;
+  --w-verBg:#8be0e2;
+  --w-verTx:#031014;
+  --w-tgBg:rgba(139,224,226,.08);
+  --w-tgBd:rgba(139,224,226,.35);
+  --w-tgTx:#8be0e2;
+  --w-acc:#8be0e2;
+  --w-accTx:#031014;
+  --w-accSh:rgba(139,224,226,.45);
+  --w-accTxt:#8be0e2;
+  --w-vstyle:normal;
+  --w-card:#07141a;
+  --w-cardBd:rgba(139,224,226,.22);
+  --w-cardSh:0 1px 0 rgba(255,255,255,.04),0 4px 16px rgba(0,0,0,.5);
+  --w-glass:rgba(139,224,226,.08);
+  --w-glassBd:rgba(139,224,226,.35);
+  --w-glassSh:inset 0 1px 0 rgba(255,255,255,.06);
+  --w-paper:#d4e6d8;
+  --w-black:#0a1c22;
+  --w-ringW:#0a3038;
+  --w-ringB:#d4efe8;
+  --w-stageBd:transparent;
+  --w-stageSh:none;
+  --w-box:rgba(7,20,26,.92);
+  --w-boxBd:rgba(139,224,226,.4);
+  --w-boxTx:#e8f4f2;
+  --w-segBg:rgba(0,0,0,.4);
+  --w-segBd:rgba(139,224,226,.25);
+  --w-rbA:#0e3a42;
+  --w-rbB:#071820;
+  --w-rbBd:rgba(139,224,226,.55);
+  --w-rbTx:#e8f4f2;
+  --w-popBg:rgba(4,14,18,.97);
+  --w-popBd:rgba(139,224,226,.35);
+  --w-popTx:#e8f4f2;
+  --w-qiBg:#8be0e2;
+  --w-qiTx:#031014;
+  --w-camA:#b0e8e6;
+  --w-camB:#5ec8c6;
+  --w-camBd:#d4efe8;
+  --w-camTx:#031014;
+  --w-camSh:rgba(139,224,226,.35);
+  --w-camRing:rgba(139,224,226,.14);
+  --w-navBg:#000000;
+  --w-navBd:rgba(139,224,226,.28);
+  --w-navTx:#7aa8b0;
+  --w-fade:rgba(0,0,0,.95);
+  --w-good:#5fe0b8;
+  --w-bad:#ff6b6b;
+  --w-warn:#ffb340;
+  --w-line:rgba(139,224,226,.12);
+  --w-r:13px}
 body.lt-light{--w-line:rgba(0,0,0,.09);--w-inBg:#fff;--w-inBd:#cfcec7;--w-th:#efeee9;--w-hover:rgba(0,0,0,.04);--w-good:#2f7d4a;--w-bad:#c62828;--w-warn:#a35a00;--w-blue:#1e5fb8;--w-sel:#fff1dc}
 
 /* ---------- 新 6 款：功能列／圓鈕（--nv-*，v1.5.0 的新控制都用它） ---------- */
-body:is(.lt-cyberpunk,.lt-tron,.lt-piano,.lt-racing,.lt-appliance,.lt-luxury){
+body:is(.lt-cyberpunk,.lt-tron,.lt-piano,.lt-racing,.lt-appliance,.lt-luxury,.lt-scope){
   --nv-base:var(--w-navBg);--nv-tx:linear-gradient(transparent,transparent);--nv-bd:var(--w-navBd);--nv-fg:var(--w-navTx);
   --nv-on-bg:linear-gradient(180deg,var(--w-camA),var(--w-camB));--nv-on-fg:var(--w-camTx);--nv-glow:var(--w-camSh);--nv-acc:var(--w-accTxt);
   --nv-btn:linear-gradient(180deg,var(--w-rbA),var(--w-rbB));--nv-btn-bd:var(--w-rbBd);--nv-btn-fg:var(--w-rbTx);--nv-sub:var(--w-tgTx);
@@ -601,6 +664,7 @@ body.lt-piano{--nv-on-bg:linear-gradient(180deg,#fafafa,#b9bbc0 55%,#8d9096);--n
 body.lt-racing{--nv-on-bg:linear-gradient(180deg,#ff9a2a,#ff4a00);--nv-on-fg:#1a0a00;--nv-acc:#ffd21a}
 body.lt-appliance{--w-r:16px;--nv-on-bg:rgba(143,211,255,.18);--nv-on-fg:#bfe6ff;--nv-glow:rgba(143,211,255,.3);--nv-acc:#ffb547}
 body.lt-luxury{--nv-on-bg:linear-gradient(180deg,#efdcb0,#c8a96e);--nv-on-fg:#16110a;--nv-glow:rgba(217,191,138,.35);--nv-acc:#e3c98f}
+body.lt-scope{--nv-on-bg:rgba(139,224,226,.16);--nv-on-fg:#d4efe8;--nv-glow:rgba(139,224,226,.3);--nv-acc:#8be0e2}
 body.lt-tron #wrNav button.active{box-shadow:inset 0 0 0 1px #46d2ff,0 0 12px rgba(70,210,255,.4)!important}
 body.lt-appliance #wrNav button.active{box-shadow:inset 0 0 0 1px rgba(143,211,255,.5)!important}
 
@@ -679,7 +743,7 @@ table.ana-st tr.on td{background:var(--w-sel)}table.ana-st tr.sum td{background:
 
 
 /* ---------- Lite：新 6 款的變數（Lite 預報三步驟、鬼影、底部步驟列、四個資訊方塊） ---------- */
-body.lite:is(.lt-cyberpunk,.lt-tron,.lt-piano,.lt-racing,.lt-appliance,.lt-luxury){
+body.lite:is(.lt-cyberpunk,.lt-tron,.lt-piano,.lt-racing,.lt-appliance,.lt-luxury,.lt-scope){
   --lt-page:var(--w-page);--lt-k:var(--w-tx2);--lt-v:var(--w-tx);--lt-hint:var(--w-tx2);--lt-vstyle:var(--w-vstyle);--lt-vweight:900;--lt-font:var(--w-sans);
   --g-a:var(--w-camA);--g-b:var(--w-camB);--g-bd:var(--w-camBd);--g-fg:var(--w-camTx);--g-ts:none;--g-sh:var(--w-camSh);--g-sheen:.4;--g-in:rgba(255,255,255,.55);
   --gc-a:var(--w-rbA);--gc-b:var(--w-rbB);--gc-bd:var(--w-rbBd);--gc-fg:var(--w-rbTx);--gc-sh:rgba(0,0,0,.35);
@@ -694,11 +758,12 @@ body.lite.lt-tron{--lt-frame:#00040a;--lt-t1:#03101c;--lt-t2:#03101c;--lt-t3:#03
 body.lite.lt-piano{--lt-frame:#0d0d0e;--lt-t1:#161617;--lt-t2:#121213;--lt-t3:#1a1a1b;--lt-stroke:rgba(230,230,235,.4);--lt-sw:1px}
 body.lite.lt-racing{--lt-frame:#1b1c1f;--lt-t1:#3a0a03;--lt-t2:#2a2c30;--lt-t3:#311007;--lt-stroke:rgba(255,70,30,.75);--lt-sw:1.2px}
 body.lite.lt-appliance{--lt-frame:#2b3038;--lt-t1:#353b45;--lt-t2:#30353e;--lt-t3:#3a414c;--lt-stroke:rgba(255,255,255,.18);--lt-sw:1px}
+body.lite.lt-scope{--lt-frame:#000;--lt-t1:#07141a;--lt-t2:#040e12;--lt-t3:#0a1a20;--lt-stroke:rgba(139,224,226,.5);--lt-sw:1px}
 body.lite.lt-luxury{--lt-frame:#0d1222;--lt-t1:#141a30;--lt-t2:#10152a;--lt-t3:#181f38;--lt-stroke:rgba(217,191,138,.6);--lt-sw:1px}
-body.lite:is(.lt-cyberpunk,.lt-tron,.lt-piano,.lt-racing,.lt-appliance,.lt-luxury) .lp-s{vector-effect:non-scaling-stroke}
-body.lite:is(.lt-cyberpunk,.lt-tron,.lt-piano,.lt-racing,.lt-appliance,.lt-luxury) .lp-v span{font-family:var(--w-num)}
-body.lite:is(.lt-cyberpunk,.lt-tron,.lt-piano,.lt-racing,.lt-appliance,.lt-luxury) header{background:var(--w-bar)}
-body.lite:is(.lt-cyberpunk,.lt-tron,.lt-piano,.lt-racing,.lt-appliance,.lt-luxury) .lite-tg{box-shadow:0 0 0 1.5px var(--w-stageBd),var(--w-stageSh);border-radius:var(--w-r)}
+body.lite:is(.lt-cyberpunk,.lt-tron,.lt-piano,.lt-racing,.lt-appliance,.lt-luxury,.lt-scope) .lp-s{vector-effect:non-scaling-stroke}
+body.lite:is(.lt-cyberpunk,.lt-tron,.lt-piano,.lt-racing,.lt-appliance,.lt-luxury,.lt-scope) .lp-v span{font-family:var(--w-num)}
+body.lite:is(.lt-cyberpunk,.lt-tron,.lt-piano,.lt-racing,.lt-appliance,.lt-luxury,.lt-scope) header{background:var(--w-bar)}
+body.lite:is(.lt-cyberpunk,.lt-tron,.lt-piano,.lt-racing,.lt-appliance,.lt-luxury,.lt-scope) .lite-tg{box-shadow:0 0 0 1.5px var(--w-stageBd),var(--w-stageSh);border-radius:var(--w-r)}
 body.lite.lt-cyberpunk .lp-v span{text-shadow:-1px 0 rgba(255,43,140,.85),1px 0 rgba(0,229,255,.85)}
 body.lite.lt-tron .lp-v span{text-shadow:0 0 10px rgba(70,210,255,.7)}
 body.lite.lt-racing .lp-k{font-style:italic}
@@ -867,6 +932,7 @@ body.lite{--dock-b:calc(var(--step-h,64px) + 10px + env(safe-area-inset-bottom))
 .sw-piano{background:linear-gradient(90deg,#0b0b0b 0 50%,#e9e9ea 50%),#000}
 .sw-racing{background:linear-gradient(90deg,#e10600 0 33%,#ff5a00 33% 66%,#ffd21a 66%) 0 100%/100% 18% no-repeat,repeating-linear-gradient(45deg,#1c1d20 0 3px,#2a2c30 3px 6px)}
 .sw-appliance{background:radial-gradient(circle at 72% 30%,#ffb547 0 9%,transparent 10%),linear-gradient(160deg,#2a3a52,#111a26)}
+.sw-scope{background:radial-gradient(circle at 50% 50%,#d4efe8 0 14%,#0a1c22 15% 30%,rgba(139,224,226,.55) 31% 33%,#000 34%)}
 .sw-luxury{background:linear-gradient(135deg,#0c0a08 55%,#c8a96e 56%,#efdcb0 70%,#0c0a08 71%)}
 
 /* =====================================================================================
@@ -2054,6 +2120,12 @@ html.wr-lang-en #tab-analysis #anaCalPop .pi-row .pi b{font-size:12px}
 #tab-analysis #anaCalPop .ana-sens .wr-seg{display:flex;width:100%;box-sizing:border-box}
 #tab-analysis #anaCalPop .ana-sens .wr-seg button{flex:1;min-height:40px;padding:5px 4px;font-size:13px}
 html.wr-lang-en #tab-analysis #anaCalPop .ana-sens .wr-seg button{font-size:12px}
+/* v3.5.0 純點模式：彈著顯示／點的大小（跟偵測靈敏度同一種分段鈕） */
+#tab-analysis #anaCalPop .ana-dot{margin:0 0 4px}
+#tab-analysis #anaCalPop .ana-dot .wr-seg{display:flex;width:100%;box-sizing:border-box}
+#tab-analysis #anaCalPop .ana-dot .wr-seg button{flex:1;min-height:40px;padding:5px 4px;font-size:13px}
+#tab-analysis #anaCalPop .ana-dot #anaDotSize .ph{margin-top:8px}
+html.wr-lang-en #tab-analysis #anaCalPop .ana-dot .wr-seg button{font-size:12px}
 #tab-analysis .ana-ctrl:has(#anaQueue:empty){display:none}
 /* §7 第 16 項：英文「Saved automatically」在 360 寬被裁 → 字改短（Auto-saved），放不下時整段換到第二行，不再用刪節號 */
 #tab-analysis .ana-meta{flex-wrap:wrap;overflow:visible;white-space:normal;row-gap:0}
@@ -2304,6 +2376,7 @@ body.coach-open{overflow:hidden}
 .sius-xtime b{color:var(--sx-tx);margin-right:4px}
 .sius-xmiss{font-size:13px;line-height:1.4;color:#8a4b00;background:#fff3e0;border-radius:10px;padding:8px 10px;margin:4px 0 6px;display:flex;flex-direction:column;gap:2px}
 .sius-xmiss small{font-size:12px;color:#6a4a1a}
+.sius-shotshort{font-size:14.5px;font-weight:800;line-height:1.4;color:#c62828;background:#fdecea;border-radius:10px;padding:8px 10px;margin:4px 0 6px}
 
 /* ======================================================================
    v3.0 beta 小白單畫面（取代鬼影；White 2026-11-27 指定；設計稿 v296_design/v3 design3.css）
@@ -2427,6 +2500,7 @@ body.coach-open{overflow:hidden}
 #siusRoot .sius-time{font-size:11.5px;line-height:1.45;color:var(--w-tx2);margin:4px 4px 6px;font-variant-numeric:tabular-nums}
 #siusRoot .sius-foot{font-size:11.5px;color:var(--w-tx2);line-height:1.45;margin:4px 4px 10px}
 #siusRoot .sius-xmiss{margin:0 0 8px}
+#siusRoot .sius-shotshort{margin:0 0 8px;color:var(--w-bad,#c62828);background:color-mix(in srgb,var(--w-bad,#c62828) 14%,transparent);border:1px solid color-mix(in srgb,var(--w-bad,#c62828) 45%,transparent)}
 .wrx-dirtag{display:inline-block;margin-left:6px;font-size:11px;font-weight:800;color:var(--w-acc);border:1px solid color-mix(in srgb,var(--w-acc) 45%,transparent);border-radius:999px;padding:1px 7px;vertical-align:middle}
 @media (max-width:360px){#siusRoot .x-th,#siusRoot .x-r{grid-template-columns:16px 1.8em minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 16px;font-size:11.5px}#siusRoot .x-rail{padding:0 14px 6px}#siusRoot .x-rail .x-card{flex-basis:calc(100% - 16px)}}
 /* 存檔列：黏在下方（三隻寶寶在它上面）；編輯面板＝從下方升起（主題的彈出色） */
@@ -2738,3 +2812,85 @@ body.ana-ro #anaAllMenu{display:none!important}
 #anaMods .stat.sx-rings.lay-w-half .sx-rr{flex-wrap:wrap;row-gap:8px}
 #anaMods .stat.sx-rings.lay-w-half .sx-rr>div{flex:0 0 33%;border-left:0;padding-left:0}
 body.lt-cyberpunk #tab-analysis #anaMods .stat.srow.has-ic,body.lt-cyberpunk #tab-analysis #anaMods .stat.ssec.has-ic{clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}
+/* ---------- v3.4.7 第 26 項：紅燈兩顆按鈕、手動修正表單、未確認 ---------- */
+#siusRoot .sius-bar .sius-fixred,#siusRoot .sius-bar .sius-ignred{flex:1 1 0;min-width:0;min-height:48px;padding:0 10px;border-radius:24px;font:900 14px/1.2 var(--w-sans,inherit);cursor:pointer;white-space:normal}
+#siusRoot .sius-bar .sius-fixred{border:0;background:var(--w-camB,#1f6feb);color:#fff;box-shadow:0 4px 12px rgba(0,0,0,.18)}
+#siusRoot .sius-bar .sius-ignred{border:1.5px solid var(--w-bad,#c62828);background:transparent;color:var(--w-bad,#c62828)}
+#siusRoot .sius-bar [hidden]{display:none!important}
+#siusRoot .sius-bar.red{gap:10px}
+#siusRoot .x-sub.warn{box-shadow:0 0 0 2px var(--w-warn,#ffb300)}
+.sius-gh.warn{background:color-mix(in srgb,var(--w-warn,#ffb300) 22%,transparent);box-shadow:inset 4px 0 0 var(--w-warn,#ffb300)}
+#siusRoot .x-r .lt .x-man{font-style:normal;font-size:8px;font-weight:900;line-height:1;vertical-align:super;margin-left:1px;color:var(--w-good,#2e7d32)}
+.modal-bg.sius-redbg{z-index:270;align-items:flex-end}
+.modal.sius-redf{max-width:560px;width:100%;box-sizing:border-box;max-height:88dvh;display:flex;flex-direction:column;padding:12px 12px calc(10px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0}
+.sius-redf .sius-rh b{display:block;font-size:16px;font-weight:900}
+.sius-redf .sius-rh small{display:block;font-size:12px;opacity:.8;margin-top:2px;line-height:1.4}
+.sius-redf .sius-rl{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin:8px -4px;padding:0 4px}
+.sius-redf .sius-ri{border:1px solid var(--w-popBd,rgba(0,0,0,.15));border-left:4px solid #e5192b;border-radius:12px;padding:8px 10px;margin:0 0 8px}
+.sius-redf .sius-ri.err{box-shadow:0 0 0 2px #e5192b}
+.sius-redf .sius-rit{display:flex;align-items:center;gap:6px}
+.sius-redf .sius-rit i.r{width:10px;height:10px;border-radius:50%;background:#e5192b;flex:none}
+.sius-redf .sius-rit b{font-size:14px;font-weight:900}
+.sius-redf .sius-rk{margin-left:auto;font-size:11px;font-weight:800;opacity:.7}
+.sius-redf .sius-rj,.sius-redf .sius-rs{margin:4px 0;font-size:12.5px;line-height:1.4}
+.sius-redf .sius-rj span,.sius-redf .sius-rs span{font-weight:800}
+.sius-redf .sius-rfs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:6px}
+.sius-redf .sius-rfs input{width:100%;box-sizing:border-box;min-height:40px;font-size:16px}
+.sius-redf .sius-rsug{margin:6px 6px 0 0;min-height:36px;padding:4px 12px;border-radius:18px;border:1.5px dashed var(--w-acc,#1f6feb);background:transparent;color:inherit;font-weight:800;cursor:pointer}
+.sius-redf .sius-rerr{margin:4px 0 0;color:#e5192b;font-size:12px;font-weight:800}
+.sius-redf .sius-rft{display:flex;gap:10px;justify-content:stretch;flex:none}
+.sius-redf .sius-rft button{flex:1;min-height:48px}
+.wr-unc{display:inline-block;color:#fff;background:var(--w-bad,#c62828);border-radius:999px;padding:0 7px;font-size:11px;font-weight:900;line-height:1.6;vertical-align:middle}
+.wr-unc-note{margin:6px 0 0;font-size:12px;color:var(--w-bad,#c62828);font-weight:700}
+.wr-unc-note .wr-unc{margin-right:4px}
+/* ---------- v3.5.0 統計卡統一 G 版（White 2026-12-05 核准，設計稿 wr-stats-layout/compare_G）----------
+ * 統計頁下方全部卡片（含每10發小計）跟上方資料列同一套：拿掉 v2.6.0 的 12px 縮排與左上角鈕扣圓章；圖示改到標題左側線形 24px；
+ * 標題 16px／800；內距 12px 14px。熱圖維持 300px 置中（.mod-fig）；卡片內容不改。 */
+#anaMods .ana-card.has-ic,#anaMods .stat.has-ic:not(.srow):not(.ssec){position:relative;overflow:visible;margin:0}
+#anaMods .ana-card{padding:12px 14px}
+#anaMods .ana-card.has-ic>.ana-ct,#anaMods .ana-card.has-ic summary,#anaMods .stat.has-ic:not(.srow):not(.ssec)>.k{
+  display:flex;align-items:center;justify-content:flex-start;gap:12px;min-height:22px;font-size:16px;font-weight:800;line-height:22px;letter-spacing:0;color:var(--w-tx);margin-bottom:8px}
+#anaMods .ana-card.has-ic>.ana-ct>.mod-ic,#anaMods .ana-card.has-ic summary>.mod-ic,#anaMods .stat.has-ic:not(.srow):not(.ssec)>.k>.mod-ic{
+  position:static;display:grid;place-items:center;width:44px;height:44px;min-height:44px;margin:-12px;flex:none;z-index:auto;color:var(--w-accTxt,#e8590c)}
+#anaMods .ana-card.has-ic .mod-ic-b,#anaMods .stat.has-ic:not(.srow):not(.ssec) .mod-ic-b,
+body:is(.lt-light,.lt-piano) #anaMods .ana-card.has-ic .mod-ic-b{position:static;left:auto;top:auto;width:24px;height:24px;border:0;border-radius:0;background:none;background-color:transparent;box-shadow:none}
+#anaMods .ana-card.has-ic .mod-ic-b::before,#anaMods .stat.has-ic:not(.srow):not(.ssec) .mod-ic-b::before{display:none}
+#anaMods .ana-card.has-ic .mod-ic-b .mod-svg,#anaMods .stat.has-ic:not(.srow):not(.ssec) .mod-ic-b .mod-svg{width:24px;height:24px;filter:none}
+#anaMods .stat.ssec>.k{gap:12px;font-size:16px}
+#anaMods .stat.ssec.has-ic .mod-ic-b,#anaMods .stat.ssec.has-ic .mod-ic-b .mod-svg{width:24px;height:24px}
+body.lt-cyberpunk #tab-analysis #anaMods .ana-card.has-ic,body.lt-cyberpunk #tab-analysis #anaMods .stat.has-ic:not(.srow):not(.ssec){clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}
+/* ---------- v3.5.0 正式靶面外圈淡出（瞄準鏡、鋼琴烤漆與霧面、精密精品；規格 wr-theme-fade/spec.md）----------
+ * 紙已在 SVG 裡淡進背景（app-base.js drawTarget），這裡拿掉主題原本的靶紙硬邊框、陰影和框底色，不用 overflow 硬裁出方框邊。 */
+#tab-analysis .ana-box:has(>svg.target.tg-fade),.svgwrap:has(>svg.target.tg-fade){background:transparent;border-color:transparent;box-shadow:none}
+/* v3.5.0 瞄準鏡首頁：裝飾靶冰青發亮（v1）＋靶心後方冰青光暈；上方黑底照舊在 2 環線附近淡出 */
+.wr-home .hm-svig{display:none;pointer-events:none}
+body.lt-scope .wr-home .hm-svig{display:inline;fill:url(#hmScopeV)}
+body.lt-scope .wr-home .hm-card,body.lt-scope .wr-home .hm-rw.hm-r1{fill:url(#hmScopeG)}
+body.lt-scope .wr-home .hm-card{stroke:none;filter:drop-shadow(0 0 22px rgba(139,224,226,.35))}
+body.lt-scope .wr-home .hm-num{font-weight:600}
+body.lt-scope .wr-home .hm-band{background:linear-gradient(180deg,#000 0,#000 calc(100% - 56px),rgba(0,0,0,0) 100%);border-bottom:0;box-shadow:none}
+/* ---------- v3.5.0 十字線配色（White 2026-12-05 14:18 確認「各主題用自己的十字線專屬色」；規格 wr-crosshair-colors/spec.md）----------
+ * 首頁按住瞄準（.hm-xh）、全域按壓十字線（.wr-xh）、分析／預報／對照拖曳預覽（previewMark）三處共用 --xh-*；每套主題一色＋深色細描邊（--xh-halo／--xh-halo-w）。
+ * 主色按鈕上的備用色 .wr-xh.alt 維持現狀；精簡版（Lite）沿用原本的設定（:not(.lite)）。 */
+body:not(.lite).lt-sport{--xh-c:#F5A623;--xh-fill:rgba(245,166,35,.42);--xh-halo:rgba(10,14,24,.85);--xh-halo-w:.7px;--xh-glow:rgba(245,166,35,.70)}
+body:not(.lite).lt-hud{--xh-c:#F4F8FB;--xh-fill:rgba(244,248,251,.42);--xh-halo:rgba(4,18,24,.92);--xh-halo-w:1px;--xh-glow:rgba(25,227,255,.6)}
+body:not(.lite).lt-light{--xh-c:#C9920A;--xh-fill:rgba(201,146,10,.42);--xh-halo:rgba(28,20,6,.88);--xh-halo-w:.8px;--xh-glow:rgba(201,146,10,.70)}
+body:not(.lite).lt-glass{--xh-c:#C9A8FF;--xh-fill:rgba(201,168,255,.42);--xh-halo:rgba(18,10,36,.88);--xh-halo-w:.8px;--xh-glow:rgba(201,168,255,.70)}
+body:not(.lite).lt-cyberpunk{--xh-c:#F2FF3A;--xh-fill:rgba(242,255,58,.42);--xh-halo:rgba(8,4,16,.9);--xh-halo-w:.8px;--xh-glow:rgba(242,255,58,.70)}
+body:not(.lite).lt-tron{--xh-c:#FFD166;--xh-fill:rgba(255,209,102,.42);--xh-halo:rgba(4,10,16,.9);--xh-halo-w:.8px;--xh-glow:rgba(255,209,102,.70)}
+body:not(.lite).lt-piano{--xh-c:#F3F5F7;--xh-fill:rgba(243,245,247,.42);--xh-halo:rgba(0,0,0,.92);--xh-halo-w:1px;--xh-glow:rgba(243,245,247,.70)}
+body:not(.lite).lt-racing{--xh-c:#F5E000;--xh-fill:rgba(245,224,0,.42);--xh-halo:rgba(16,12,0,.95);--xh-halo-w:1.1px;--xh-glow:rgba(245,224,0,.70)}
+body:not(.lite).lt-appliance{--xh-c:#8FD3FF;--xh-fill:rgba(143,211,255,.42);--xh-halo:rgba(8,14,22,.9);--xh-halo-w:.8px;--xh-glow:rgba(143,211,255,.70)}
+body:not(.lite).lt-luxury{--xh-c:#D4AF37;--xh-fill:rgba(212,175,55,.42);--xh-halo:rgba(22,16,4,.9);--xh-halo-w:.8px;--xh-glow:rgba(212,175,55,.70)}
+body:not(.lite).lt-scope{--xh-c:#F5A623;--xh-fill:rgba(245,166,35,.42);--xh-halo:rgba(10,14,24,.85);--xh-halo-w:.7px;--xh-glow:rgba(245,166,35,.70)}
+.wr-xh-h,.wr-xh-v{box-shadow:0 0 0 var(--xh-halo-w,.6px) var(--xh-halo),0 0 4px var(--xh-glow)}
+.wr-xh-o s{box-shadow:0 0 0 var(--xh-halo-w,.6px) var(--xh-halo),0 0 6px var(--xh-glow)}
+.wr-home .hm-xh{filter:drop-shadow(0 0 var(--xh-halo-w,.6px) var(--xh-halo)) drop-shadow(0 0 var(--xh-halo-w,.6px) var(--xh-halo)) drop-shadow(0 0 1.2px var(--xh-glow))}
+.wr-home .hm-xh line{stroke:var(--xh-c)}
+.wr-home .hm-xh circle{fill:var(--xh-fill);stroke:var(--xh-c)}
+svg .xh-pv .xh-pl{stroke:var(--xh-c);stroke-width:1.5px}
+svg .xh-pv .xh-ph{stroke:var(--xh-halo);stroke-width:calc(1.5px + 2 * var(--xh-halo-w,.6px))}
+svg .xh-pv .xh-po{fill:var(--xh-fill);stroke:var(--xh-c);stroke-width:2px}
+svg .xh-pv .xh-poh{fill:none;stroke:var(--xh-halo);stroke-width:calc(2px + 2 * var(--xh-halo-w,.6px))}
+body.lite svg .xh-pv .xh-ph,body.lite svg .xh-pv .xh-poh{display:none}
+.wr-xh.alt{--xh-halo-w:.6px}

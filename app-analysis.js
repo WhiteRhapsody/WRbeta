@@ -330,6 +330,15 @@
   var anaSens0 = $('anaSens').value;
   $('anaSens').onchange = function () { var s0 = selSheet(); if (isLocked() || (s0 && s0.locked)) { // v2.9.3（White「整合」(a)）沒有照片也擋
      lockedBlock(s0); $('anaSens').value = anaSens0; anaSensSync(); return; } anaSens0 = $('anaSens').value; anaSensSync(); var sh = selSheet(), P = sh && anaPhotos[sh.id]; if (P && P.T) anaProcess(sh); };
+  // v3.5.0 純點模式：管理選單「彈著顯示」（數字／只顯示點；點的大小 A／B／C，預設 B）。存在本機設定，所有靶紙一起套用；分析頁 PDF 也跟著變
+  function anaDotSync() {
+    var dp = App.dotPref();
+    $('anaDotSeg').querySelectorAll('button').forEach(function (b) { var on = b.dataset.v === dp.mode; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
+    $('anaDotSizeSeg').querySelectorAll('button').forEach(function (b) { var on = b.dataset.v === dp.size; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
+    $('anaDotSize').hidden = dp.mode !== 'dot';
+  }
+  $('anaDotSeg').querySelectorAll('button').forEach(function (b) { b.onclick = function () { if (App.dotPref().mode === b.dataset.v) return; App.prefs.dotMode = b.dataset.v; App.savePrefs(); renderAnalysis(); }; });
+  $('anaDotSizeSeg').querySelectorAll('button').forEach(function (b) { b.onclick = function () { if (App.dotPref().size === b.dataset.v) return; App.prefs.dotSize = b.dataset.v; App.savePrefs(); renderAnalysis(); }; });
   function anaSensSync() { var v = $('anaSens').value; $('anaSensSeg').querySelectorAll('button').forEach(function (b) { var on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); }); }
   $('anaSensSeg').querySelectorAll('button').forEach(function (b) { b.onclick = function () { if ($('anaSens').value === b.dataset.v) return; $('anaSens').value = b.dataset.v; $('anaSens').onchange(); }; });
   $('anaManual').onclick = function () { if (lockedBlock(selSheet())) return; var sh = selSheet(), P = sh && anaPhotos[sh.id]; anaPop(null, false); if (!P) return; P.mode = 'manual'; P.calPts = []; P.manRot = 0; P.T = null; P.Tinv = null; $('anaCalRingRow').style.display = ''; anaView = 'photo'; renderAnalysis(); anaPZLayout(true); };
@@ -795,7 +804,7 @@
   function anaPdfSync() {
     var b = $('anaPdfBtn'); if (b) b.disabled = !anaShots(acur).length;
     // v3.2.1：小白單紀錄（自己的、不是唯讀對照）才有「匯出 1:1 靶紙 PDF」
-    var on = !ro && !!(acur && acur.sius && (acur.sheets || []).some(function (x) { return x.shots && x.shots.length; })), t = $('anaTgtBtn'), u = $('anaTgtSub');
+    var on = !ro && !!(acur && acur.sius && !acur.sius.fromCode && (acur.sheets || []).some(function (x) { return x.shots && x.shots.length; })), t = $('anaTgtBtn'), u = $('anaTgtSub'); // v3.4.7：紀錄碼還原的紀錄不寫 sius；若仍帶 fromCode 也不當成小白單（不要多出「匯出 1:1 靶紙 PDF」）
     if (t) t.hidden = !on; if (u) u.hidden = !on;
   }
   $('anaShareFriends').onclick = function () {
@@ -875,8 +884,8 @@
   // --- 繪製 ---
   function anaShotSet() { // 目前檢視的彈著與來源（第幾張）
     var sh = selSheet(), out = [];
-    if (sh) sh.shots.forEach(function (q, i) { out.push({ q: q, sheet: sheetNo(sh), i: i + 1, color: SHEET_COLORS[(sheetNo(sh) - 1) % SHEET_COLORS.length] }); });
-    else acur.sheets.forEach(function (s2, k) { if (isSighter(s2) && !incSg()) return; s2.shots.forEach(function (q, i) { out.push({ q: q, sheet: k + 1, i: i + 1, color: SHEET_COLORS[k % SHEET_COLORS.length] }); }); }); // v2.9.2：合併不含試射
+    if (sh) sh.shots.forEach(function (q, i) { if (q && q.unc) return; out.push({ q: q, sheet: sheetNo(sh), i: i + 1, color: SHEET_COLORS[(sheetNo(sh) - 1) % SHEET_COLORS.length] }); });
+    else acur.sheets.forEach(function (s2, k) { if (isSighter(s2) && !incSg()) return; s2.shots.forEach(function (q, i) { if (q && q.unc) return; out.push({ q: q, sheet: k + 1, i: i + 1, color: SHEET_COLORS[k % SHEET_COLORS.length] }); }); }); // v2.9.2：合併不含試射
     return out;
   }
   App.anaExtraHTML = function (t, st, set, single, siusPage) { return anaExtraHTML(t, st, set, single, siusPage); }; // v3.0 beta：小白單畫面也用同一套分析模塊
@@ -1021,14 +1030,20 @@
     } else $('anaCalRingRow').style.display = 'none';
     $('anaHint').hidden = !(P && anaView === 'photo');
     // 向量靶面（雙指縮放的檢視）
-    drawTarget(anaSvg, t, 1); AV.ensure(); AV.clamp(); AV.apply();
+    drawTarget(anaSvg, t, 1, { scan: true }); AV.ensure(); AV.clamp(); AV.apply();
     var set = anaShotSet(), shots = set.map(function (x) { return x.q; });
     var st = C.analyzeShots(t, shots), E = +anaSvg.dataset.extent, g = anaSvg.querySelector('#marks'), lines = anaSvg.querySelector('#lines');
     var showOut = $('anaShowOut').checked, outSet = {}; st.outliers.idx.forEach(function (i) { outSet[i] = 1; });
     if (showOut && st.outliers.threshold != null && st.outliers.idx.length) el('circle', { cx: st.outliers.center.x, cy: -st.outliers.center.y, r: st.outliers.threshold, fill: 'none', stroke: '#ff1744', 'stroke-width': Math.max(0.1, E * 0.003), 'stroke-dasharray': (E * 0.012) + ' ' + (E * 0.008), opacity: 0.8 }, lines);
-    var fs = labelSize(anaSvg);
+    var fs = labelSize(anaSvg), dp = App.dotPref();
     set.forEach(function (x, i) {
       var q = x.q, un = isUnsure(q), gg = el('g', { 'class': 'ana-shot' }, g);
+      if (dp.mode === 'dot') { // v3.5.0 純點模式：只畫點（各單顏色不變），離群紅虛線照舊
+        var dm = C.dotMarks(q.x, q.y, t.pellet, E, x.color, un, dp.size); gg.setAttribute('class', 'ana-shot ana-dot ana-dot-' + dp.size);
+        dm.els.forEach(function (d) { el(d.n, d.a, gg); });
+        if (showOut && outSet[i]) el('circle', { cx: q.x, cy: -q.y, r: dm.r + E * 0.012, fill: 'none', stroke: '#ff1744', 'stroke-width': Math.max(0.15, E * 0.005), 'stroke-dasharray': (E * 0.008) + ' ' + (E * 0.005), 'class': 'ana-out' }, gg);
+        return;
+      }
       el('circle', { cx: q.x, cy: -q.y, r: t.pellet / 2, fill: x.color, 'fill-opacity': 0.55, stroke: un ? '#ffb300' : x.color, 'stroke-width': Math.max(0.12, E * (un ? 0.006 : 0.003)), 'stroke-dasharray': un ? (E * 0.01) + ' ' + (E * 0.006) : '' }, gg);
       if (showOut && outSet[i]) el('circle', { cx: q.x, cy: -q.y, r: t.pellet / 2 + E * 0.012, fill: 'none', stroke: '#ff1744', 'stroke-width': Math.max(0.15, E * 0.005), 'stroke-dasharray': (E * 0.008) + ' ' + (E * 0.005), 'class': 'ana-out' }, gg);
       var tx = el('text', { x: q.x, y: -q.y, 'font-size': fs, 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: '#fff', stroke: '#0b1a2e', 'stroke-width': fs * 0.18, 'paint-order': 'stroke', 'font-weight': 'bold', 'font-family': 'Arial,sans-serif' }, gg);
@@ -1051,11 +1066,15 @@
     if (shMenuId) anaShMenuSync();
     if (allMenuOn) anaAllMenuSync();
     anaLpTipMaybe();
-    anaSensSync();
+    anaSensSync(); anaDotSync();
     $('anaReadout').classList.toggle('sr', !!acur.sheets.length);
     $('anaReadout').innerHTML = !acur.sheets.length ? wrT('app.tap_next_photo_below_to') :
       sh ? wrT('app.target_shots_tap_the_target', [sheetNo(sh), sh.shots.length]) :
       wrT('app.combined_targets_shots_color_number', [acur.sheets.length, st.n]);
+    var uncT = sh ? (sh.shots || []).filter(function (q) { return q && q.unc; }).length : (App.uncCount ? App.uncCount(acur) : 0); // v3.4.7：未確認的發沒有座標、靶面不畫，在靶面旁邊用紅字標出來
+    var ssAna = !sh && App.shotShortOf ? App.shotShortOf(acur) : null;
+    if (uncT && acur.sheets.length) $('anaReadout').insertAdjacentHTML('beforeend', ' <span class="wr-unc">' + esc(wrT('app.unc_n', [uncT])) + '</span><small class="wr-unc-tg">' + esc(wrT('app.unc_tgt')) + '</small>');
+    if (!uncT && ssAna && ssAna.unknown && acur.sheets.length) $('anaReadout').insertAdjacentHTML('beforeend', ' <span class="wr-unc">' + esc(wrT('app.unc_unknown')) + '</span>');
     // v2.9.3【White 指定「整合」(c)】英文「Target 1 stats (sighter)」在 360 寬被截斷 →「（試射）」放在不斷行的小段，放不下就整段換到第二行（字級不變，≥11px）
     var stT = $('anaStatsTitle'); stT.textContent = sh ? wrT('app.target_stats', [sheetNo(sh)]) : (nCounted() > 1 ? wrT('app.combined_stats_targets', [nCounted()]) : wrT('app.stats'));
     stT.classList.toggle('sg', !!(sh && isSighter(sh)));
@@ -1063,6 +1082,9 @@
     if (!sh && incSgOn()) { var isp = document.createElement('span'); isp.className = 'ana-sgp ana-incsgp'; var ipt = wrT('app.inc_sg_paren'); isp.textContent = ipt.trim(); if (/^\s/.test(ipt)) stT.appendChild(document.createTextNode(' ')); stT.appendChild(isp); }
     if (sh && isSighter(sh)) { var sgp = document.createElement('span'); sgp.className = 'ana-sgp'; var pt = wrT('app.sighter_paren'); sgp.textContent = pt.trim(); if (/^\s/.test(pt)) stT.appendChild(document.createTextNode(' ')); stT.appendChild(sgp); }
     renderStats($('anaStats'), t, st, { rows: true, nSub: !sh && nCounted() > 1 ? wrT('app.rows_merged', [nCounted()]) : '' }); // v3.4.2：整行資料列版型
+    var nUnc = sh ? (sh.shots || []).filter(function (q) { return q && q.unc; }).length : (App.uncCount ? App.uncCount(acur) : 0); // v3.4.7：未確認的發不算統計，這裡用紅字標出來
+    var ssSt = !sh && App.shotShortOf ? App.shotShortOf(acur) : null, unkSt = !!(ssSt && ssSt.unknown);
+    if (nUnc || unkSt) $('anaStats').insertAdjacentHTML('beforeend', '<p class="wr-unc-note" role="note">' + (nUnc ? '<span class="wr-unc">' + esc(wrT('app.unc_n', [nUnc])) + '</span>' + esc(wrT('app.unc_note')) : '') + (unkSt ? (nUnc ? ' ' : '') + '<span class="wr-unc">' + esc(wrT('app.unc_unknown')) + '</span>' : '') + '</p>');
     $('anaExtra').innerHTML = anaExtraHTML(t, st, set, !!sh);
     // 每張小計
     var tb = '';

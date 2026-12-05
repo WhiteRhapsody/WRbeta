@@ -85,6 +85,7 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
   }
 
   function computeStats(t, shots) {
+    shots = (shots || []).filter(function (p) { return !(p && p.unc); }); // v3.4.7：小白單「無視錯誤存檔」的未確認發（unc）不算進統計；舊資料沒有這個欄位＝照算
     var s = shots.map(function (p) { return scoreShot(t, p.x, p.y); });
     var n = s.length;
     var res = {
@@ -401,12 +402,32 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
     return { pred: P, act: A, dx: A.x - P.x, dy: A.y - P.y, dist: Math.hypot(A.x - P.x, A.y - P.y) };
   }
 
+  /* v3.5.0 純點模式（White 2026-12-05 核准，設計稿 wr-dot-mode）：彈著只畫點、不畫數字。只改顯示，不影響分數。
+   * size：A＝實際彈徑 4.5mm 純色點、B＝一半約 2.25mm 加白框（預設）、C＝空心環＋中心點。E＝目前畫面邊長（mm），用來設最小尺寸，避免小到看不見。
+   * 回傳 { els:[{ n:'circle', a:{…} }], r:外緣半徑 }（座標 y 已翻成 SVG 方向）。un＝不確定的發（黃虛線框，跟數字模式一樣）。 */
+  function dotMarks(x, y, pellet, E, color, un, size) {
+    var R = pellet / 2, els = [], dash = un ? (E * 0.01) + ' ' + (E * 0.006) : '';
+    if (size === 'A') {
+      els.push({ n: 'circle', a: { cx: x, cy: -y, r: R, fill: color, 'fill-opacity': 0.85, stroke: un ? '#ffb300' : '#fff', 'stroke-opacity': un ? 1 : 0.8, 'stroke-width': Math.max(0.12, E * (un ? 0.006 : 0.003)), 'stroke-dasharray': dash } });
+      return { els: els, r: R };
+    }
+    if (size === 'C') {
+      var w = Math.max(0.25, E * 0.005);
+      els.push({ n: 'circle', a: { cx: x, cy: -y, r: R - w / 2, fill: 'none', stroke: un ? '#ffb300' : color, 'stroke-width': w, 'stroke-dasharray': dash } });
+      els.push({ n: 'circle', a: { cx: x, cy: -y, r: Math.max(0.3, E * 0.0028), fill: color } });
+      return { els: els, r: R };
+    }
+    var r = Math.max(pellet / 4, E * 0.0075); // B：一半大小；整張紙視圖時下限約 1.3mm，不會小到看不見
+    els.push({ n: 'circle', a: { cx: x, cy: -y, r: r, fill: color, stroke: un ? '#ffb300' : '#fff', 'stroke-width': Math.max(0.1, E * (un ? 0.005 : 0.0025)), 'stroke-dasharray': dash } });
+    return { els: els, r: r };
+  }
+
   var api = {
     TARGETS: TARGETS, ringWidth: ringWidth, scoreShot: scoreShot, computeStats: computeStats,
     comparePredictions: comparePredictions, matchOptimal: matchOptimal, hungarian: hungarian, directionText: directionText,
     fitAffine: fitAffine, applyAffine: applyAffine, invertAffine: invertAffine, scaleT: scaleT, mapT: mapT, calibTargets: calibTargets, round: round,
     median: median, stdev: stdev, findOutliers: findOutliers, OUTLIER_RULE: OUTLIER_RULE, decimalHistogram: decimalHistogram, adjustAdvice: adjustAdvice, adjustClicks: adjustClicks, CLICK_PROFILES: CLICK_PROFILES, trend: trend, analyzeShots: analyzeShots,
-    teiler: teiler, shotDir: shotDir, minEnclosingCircle: minEnclosingCircle, spread: spread, potentialScore: potentialScore, potentialGrid: potentialGrid, potentialRange: potentialRange, totalDecAt: totalDecAt, callCenters: callCenters
+    teiler: teiler, shotDir: shotDir, minEnclosingCircle: minEnclosingCircle, spread: spread, potentialScore: potentialScore, potentialGrid: potentialGrid, potentialRange: potentialRange, totalDecAt: totalDecAt, callCenters: callCenters, dotMarks: dotMarks
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.BMCore = api;
 })(typeof window !== 'undefined' ? window : this);

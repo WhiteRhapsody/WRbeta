@@ -657,7 +657,7 @@ body.lite.lt-glass .lite-panel{--ib-s:.97;--ib-y:.5px;--ib-out:.38s;--ib-out-eas
  * 和預報靶面同款：橘線 #f5a623＋半透明橘色孔；細細一圈深色外框，在橘色按鈕上也看得清楚。
  * 圖層 pointer-events:none、固定在最上層；只用 transform／opacity 動。
  * ===================================================================================== */
-:root{--xh-c:#f5a623;--xh-fill:rgba(245,166,35,.42);--xh-halo:rgba(10,14,24,.55);--xh-glow:rgba(245,166,35,.75)}
+:root{--xh-c:#f5a623;--xh-fill:rgba(245,166,35,.42);--xh-halo:rgba(10,14,24,.55);--xh-glow:rgba(245,166,35,.75);--xh-halo-w:.6px}
 body.lite.lt-hud{--xh-c:#ff9500;--xh-fill:rgba(255,149,0,.40);--xh-halo:rgba(0,0,0,.7);--xh-glow:rgba(255,149,0,.8)}
 body.lite.lt-light{--xh-c:#f2642a;--xh-fill:rgba(242,100,42,.36);--xh-halo:rgba(255,255,255,.75);--xh-glow:rgba(242,100,42,.45)}
 body.lite.lt-glass{--xh-c:#ffd23f;--xh-fill:rgba(255,210,63,.38);--xh-halo:rgba(11,2,33,.6);--xh-glow:rgba(255,210,63,.8)}

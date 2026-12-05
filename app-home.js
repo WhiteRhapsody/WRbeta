@@ -86,6 +86,9 @@
     sel('rect', { x: 0, y: 0, width: g.W, height: g.H, fill: '#fff' }, mask);
     sel('radialGradient', { id: 'hmDepth' }, defs).innerHTML = '<stop offset="70%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity=".22"/>';
     sel('clipPath', { id: 'hmPaper' }, defs).appendChild(sel('rect', { x: CX - C2, y: CY - C2, width: g.Cpx, height: g.Cpx, rx: 28 * g.k }));
+    // v3.5.0 瞄準鏡主題：首頁裝飾靶冰青發亮（White 定案用 v1；不是正式靶面，不受掃描色限制）。漸層一直建好，只有 body.lt-scope 的 CSS 會用到
+    sel('radialGradient', { id: 'hmScopeG', gradientUnits: 'userSpaceOnUse', cx: CX, cy: CY, r: C2 }, defs).innerHTML = '<stop offset="0%" stop-color="#e8f2ea"/><stop offset="55%" stop-color="#c5d8c8"/><stop offset="100%" stop-color="#8fb8b0"/>';
+    sel('radialGradient', { id: 'hmScopeV', gradientUnits: 'userSpaceOnUse', cx: CX, cy: CY, r: C2 }, defs).innerHTML = '<stop offset="62%" stop-color="#000" stop-opacity="0"/><stop offset="82%" stop-color="#022136" stop-opacity=".35"/><stop offset="100%" stop-color="#000" stop-opacity=".72"/>';
     var paper = sel('g', { mask: 'url(#hmHoles)', class: 'hm-paper' }, svg);
     sel('rect', { x: CX - C2, y: CY - C2, width: g.Cpx, height: g.Cpx, rx: 28 * g.k, class: 'hm-card' }, paper);
     var lw = Math.max(TG.ringLine * S, 0.9), n;
@@ -103,6 +106,7 @@
         t.textContent = n;
       });
     });
+    sel('rect', { x: CX - C2, y: CY - C2, width: g.Cpx, height: g.Cpx, rx: 28 * g.k, class: 'hm-svig' }, paper); // v3.5.0 瞄準鏡：冰青靶外緣暗角（其他主題不顯示）
     els.mask = mask; els.fringe = sel('g', { mask: 'url(#hmHoles)' }, svg); els.fx = sel('g', {}, svg);
     // 準心（同 app-base.js previewMark：整條橫豎線＋4.5mm 半透明橘色孔；裁在靶紙內）
     var xh = els.xh = sel('g', { class: 'hm-xh', 'clip-path': 'url(#hmPaper)' }, svg);

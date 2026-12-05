@@ -125,7 +125,7 @@
   }
   /* 產生：src＝App.pdfSource()；opt＝{ theme, lang, pages:{list,one} }；onStep(i, n) 回報進度 */
   function generate(src, opt, onStep) {
-    var rep = RP().build(src.rec, src.fc, { lang: opt.lang, theme: opt.theme, pages: opt.pages, label: App.APP_LABEL, gen: fmtGen(new Date()) });
+    var rep = RP().build(src.rec, src.fc, { lang: opt.lang, theme: opt.theme, pages: opt.pages, label: App.APP_LABEL, gen: fmtGen(new Date()), dot: opt.dot || (App.dotPref ? App.dotPref() : null) }); // v3.5.0：純點模式跟著分析頁設定
     var L, out = [];
     return layout(rep).then(function (l) {
       L = l; var i = 0;

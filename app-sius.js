@@ -23,8 +23,54 @@
   function V3() { return window.WRSiusV3 || null; }
   function XC() { return window.WRSiusXCore || null; }
   function OCR() { return window.WRSiusOCR || null; }
-  function CHK(m) { return V3() && XC() ? V3().check(m) : S.check(m); }
-  function PROB(m, ck) { return V3() && XC() ? V3().problems(m, ck) : S.problems(m, ck); }
+  function CHK0(m) { return V3() && XC() ? V3().check(m) : S.check(m); }
+  function CHK(m) { return uiLights(m, CHK0(m)); }
+  function PROB(m, ck) { var p = V3() && XC() ? V3().problems(m, ck) : S.problems(m, ck); return (p || []).map(function (x) { return x.type === 'row' ? x : { type: x.type, k: x.k, lv: x.lv === 'bad' && !softS(x, ck) ? 'bad' : 'near' }; }); }
+  function softS(x, ck) { var s = x.type === 'sub' ? ck.series[x.k] : ck.total; return !s || !!s.soft; }
+  /* v3.4.7 第 26 項（White 2026-11-27 規則；2026-12-05 組長 15:19 定）：畫面與存檔看到的燈號。
+   *   紅燈只留給「沒有分數的發」（整行／單行沒讀到）和「缺發」（那組有印小計、但讀到不足 10 發）。
+   *   tgMis、單一讀法偏弱、小計或總分對不上 → 一律降成黃燈（座標算的分數差 ≥0.2 時橘燈），不擋存檔。
+   *   引擎內部（V3.check：決定補讀、備援）完全不動，只在這一層轉換。
+   *   小計反推的建議值（ocr.subSuggest）只顯示、不當讀到的分數；White 原封照收建議值（q.subAcc）時，
+   *   不拿那組小計回頭把同組其他發升綠：其他發照「那發還沒填」時的燈號。 */
+  function uiLights(m, ck) {
+    if (!ck || !ck.rows || !m) return ck;
+    var acc = m.shots.some(function (q) { return q && q.subAcc; });
+    if (acc) {
+      try {
+        var m2 = {}, k; for (k in m) m2[k] = m[k];
+        m2.shots = m.shots.map(function (q) { var o = {}, f; for (f in q) o[f] = q[f]; if (q.subAcc) { o.dec = null; o.inner = false; o.okd = 0; o.ed = 0; } return o; });
+        var ck2 = CHK0(m2);
+        ck.rows.forEach(function (r, ix) { var q = m.shots[r.i], r2 = ck2.rows[ix]; if (!q || q.subAcc || !r2 || r2.i !== r.i) return; ['status', 'why', 'orange', 'soft', 'cons', 'conflict', 'miss', 'diff', 'innerOk', 'tMark', 'ppMark'].forEach(function (f) { r[f] = r2[f]; }); r.subAccHold = 1; });
+        (ck.series || []).forEach(function (sr, j) { var s2 = ck2.series && ck2.series[j]; if (!s2 || !sr.rows.some(function (i) { return m.shots[i] && m.shots[i].subAcc; })) return; if (s2.status !== 'ok') { sr.status = s2.status === 'nosub' ? 'nosub' : 'bad'; sr.subAccHold = 1; } });
+      } catch (e) {}
+    }
+    var red = 0;
+    ck.rows.forEach(function (r) {
+      var q = m.shots[r.i]; r.wasRed = 0;
+      // v3.4.7（White 2026-11-27 14:25；組長 2026-12-05 15:29）：沒有橘燈。分數跟座標對不上（差 ≥0.2）＝黃燈、以分數為準、不擋存檔（引擎已能修的 xyFix 沿用原本的說明）
+      if (r.orange) { r.orange = false; r.scoreFix = 1; if (r.status === 'near' && (r.why || []).indexOf('tgMis') < 0 && (r.why || []).indexOf('scoreWins') < 0) { r.why = (r.why || []).slice(); r.why.push('scoreWins'); } }
+      // 這發已經有分數 ＝ 不再是「整行沒讀到」的缺發（只填分數、時間空著也一樣）：不再多亮一次缺發
+      if (r.missing && q && q.dec != null && isFinite(q.dec)) r.missing = false;
+      if (r.status !== 'bad') return;
+      if (!q || q.dec == null || !isFinite(q.dec)) { red++; return; }
+      r.status = 'near'; r.soft = 1; r.wasRed = 1; r.why = (r.why || []).slice();
+      var add = function (c) { if (r.why.indexOf(c) < 0) r.why.push(c); };
+      if (!hasXY(q)) add('noxy');
+      else if (r.diff != null && r.diff >= 0.2) { if (r.why.indexOf('tgMis') < 0) add('scoreWins'); }
+      else add('weakRead');
+    });
+    var shortS = 0;
+    (ck.series || []).forEach(function (sr) {
+      if (sr.status !== 'bad') return;
+      if (sr.printed && !m.practice && sr.n < 10) { sr.short = 10 - sr.n; shortS++; return; } // 缺發：維持紅燈
+      sr.soft = 1;
+    });
+    if (ck.total && ck.total.status === 'bad') ck.total.soft = 1;
+    ck.engBad = ck.bad; ck.bad = red + shortS; ck.redRows = red; ck.shortSeries = shortS;
+    ck.near = ck.rows.filter(function (r) { return r.status === 'near'; }).length;
+    return ck;
+  }
   function stopAll() { if (V3()) try { V3().stop(); } catch (e) {} else if (OCR()) try { OCR().stop(); } catch (e) {} }
   var NA = function () { return '<span class="na">' + esc(wrT('sius.not_shot')) + '</span>'; };
   var PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14 6l4 4"/></svg>';
@@ -87,7 +133,8 @@
       '</div>' +
       '<div id="siusBody"></div>' +
       '<div class="sius-scrim" id="siusScrim" hidden></div><div class="sius-edit" id="siusEdit" hidden></div>' +
-      '<div class="sius-bar" hidden><button type="button" class="sius-nav" id="siusPrev" aria-label="' + esc(wrT('sius.prev_problem')) + '">‹</button><span class="sius-cnt" id="siusCnt" aria-live="polite"></span><button type="button" class="sius-nav" id="siusNext" aria-label="' + esc(wrT('sius.next_problem')) + '">›</button><button type="button" class="sius-save" id="siusSave">' + esc(wrT('sius.save')) + '</button></div>';
+      '<div class="sius-bar" hidden><button type="button" class="sius-nav" id="siusPrev" aria-label="' + esc(wrT('sius.prev_problem')) + '">‹</button><span class="sius-cnt" id="siusCnt" aria-live="polite"></span><button type="button" class="sius-nav" id="siusNext" aria-label="' + esc(wrT('sius.next_problem')) + '">›</button><button type="button" class="sius-save" id="siusSave">' + esc(wrT('sius.save')) + '</button>' +
+        '<button type="button" class="sius-fixred" id="siusFixRed" hidden>' + esc(wrT('sius.fix_red')) + '</button><button type="button" class="sius-ignred" id="siusIgnRed" hidden>' + esc(wrT('sius.ignore_save')) + '</button></div>';
     ['siusCam', 'siusPick', 'siusFile'].forEach(function (id) { var i = $(id); if (i) i.onchange = onFiles; });
     $('siusStop').onclick = function () { if (!st || !st.busy) return; st.cancel = true; if (st.abort) st.abort(); stopAll(); };
     $('siusClear').onclick = function () { if (!st || st.busy) return; ask(wrT('sius.clear_q'), function () { fresh(); render(); }); }; // v3.0.2：垃圾桶＝清除這次資料（先確認）
@@ -95,7 +142,9 @@
     $('siusNew').onclick = function () { if (st && st.model && !st.recId && !st.saved) ask(wrT('sius.new_q'), function () { fresh(); render(); }); else { fresh(); render(); } };
     $('siusTg').querySelectorAll('button').forEach(function (b) { b.onclick = function () { if (st.busy) return; st.tgUser = b.dataset.v; if (st.model) { st.model.targetId = b.dataset.v; st.model.gun.unverified = b.dataset.v === 'ap10'; } recheck(); }; });
     $('siusPrev').onclick = function () { step(-1); }; $('siusNext').onclick = function () { step(1); };
-    $('siusSave').onclick = save;
+    $('siusSave').onclick = function () { save(); };
+    $('siusFixRed').onclick = function () { openRed(); };
+    $('siusIgnRed').onclick = function () { ignoreSave(); };
   }
   function defTg() { var a = App.acur; return a && (a.targetId === 'ap10' || a.targetId === 'ar10') ? a.targetId : 'ar10'; }
   function freeUrls() { if (st && st.urls) st.urls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) {} }); }
@@ -110,7 +159,7 @@
     window.scrollTo(0, 0);
   }
   function close() { if (st && st.busy) { st.cancel = true; stopAll(); } if (App.curTab === 'sius') App.showTab('analysis'); }
-  function recheck() { if (!st) fresh(); st.ck = st.model ? CHK(st.model) : null; render(); }
+  function recheck() { if (!st) fresh(); var rdR0 = (window.performance && performance.now) ? performance.now() : Date.now(); st.ck = st.model ? CHK(st.model) : null; try { if (window.__rdLog && window.__rdLog.cur) { var rdC = window.__rdLog.cur; (rdC.spans = rdC.spans || []).push({ name: 'appRecheck', t0: Math.round(rdR0), t1: Math.round(performance.now()), ms: Math.round(performance.now() - rdR0) }); rdC.recheckEnd = Math.round(performance.now()); } } catch (e) {} render(); }
   App.renderSius = function () { build(); if (window.WRSiusX && WRSiusX.warm) try { WRSiusX.warm(); } catch (e) {} if (!st) fresh(); recheck(); };
 
   /* ---------- 照片 → v3.0 beta 引擎（M6b＋補漏）→ 合併 ---------- */
@@ -135,9 +184,11 @@
       var nP0 = my.passes.length, nF0 = my.fbPasses.length, nQ0 = (my.ppPasses || []).length;
       my.passes = my.passes.concat(res.passes || []); my.fbPasses = my.fbPasses.concat(res.fbPasses || []); my.ppPasses = (my.ppPasses || []).concat(res.ppPasses || []); // v3.1.4 混合引擎
       my.busy = false; my.nDone = my.files.length; my.skipped = res.timing && res.timing.skipped || 0; // 完成後保留熱啟動 worker 池，僅取消／錯誤時才 stopAll()
-      var tb = Date.now(), m = buildModel(my.passes, my.fbPasses, my.ppPasses);
+      var tb = Date.now(), rdP0 = (window.performance && performance.now) ? performance.now() : Date.now(); try { if (window.__rdLog && window.__rdLog.cur) window.__rdLog.cur.syncTag = 'engineCheck'; } catch (e) {}
+      var m = buildModel(my.passes, my.fbPasses, my.ppPasses);
       my.timing = res.timing ? JSON.parse(JSON.stringify(res.timing)) : null; if (my.timing) my.timing.build = Date.now() - tb; else my.timing = { total: Date.now() - my.t0 };
       my.timing.n = my.files.length;
+      try { if (window.__rdLog && window.__rdLog.cur) { var rdC = window.__rdLog.cur; (rdC.spans = rdC.spans || []).push({ name: 'appBuild', t0: Math.round(rdP0), t1: Math.round(performance.now()), ms: Math.round(performance.now() - rdP0) }); rdC.runEnd = Math.round(performance.now()); if (res.timing) rdC.engineTiming = JSON.parse(JSON.stringify(res.timing)); } } catch (e) {}
       if (!m.shots.length) { my.passes.splice(nP0); my.fbPasses.splice(nF0); if (my.ppPasses) my.ppPasses.splice(nQ0); my.files.splice(base); my.urls.splice(base).forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) {} }); my.nDone = base; my.model = my.model && my.model.shots.length ? my.model : null; recheck(); toast(wrT('sius.ocr_none'), 4200); return; }
       my.model = m; my.sel = null; my.cur = 0; recheck();
       toast(my.ck.bad || my.ck.near ? wrT('sius.read_ok', [my.ck.nSighter, my.ck.nMatch, PROB(m, my.ck).length]) : wrT('sius.read_ok_all', [my.ck.nSighter, my.ck.nMatch]), 3600);
@@ -176,7 +227,7 @@
   function edit(q, f, v) {
     logEd((q.n != null ? keyOf(q) : '?') + '.' + f, q[f], v);
     q[f] = v; q.fb = false; q.ed = 1; q.okd = 0; // v3.0.2：改了值就要再按一次「保存」才算綠燈
-    if (f === 'dec' || f === 'inner') { q.decCalc = 0; q.decSub = 0; if (q.n != null) { var kd = keyOf(q); (st.edits[kd] = st.edits[kd] || {}).decCalc = 0; st.edits[kd].decSub = 0; } } // v3.1.0：自己填的分數不再加底線
+    if (f === 'dec' || f === 'inner') { q.decCalc = 0; q.decSub = 0; q.subAcc = 0; if (q.n != null) { var kd = keyOf(q); (st.edits[kd] = st.edits[kd] || {}).decCalc = 0; st.edits[kd].decSub = 0; st.edits[kd].subAcc = 0; } } // v3.4.7：自己改了分數＝不再是「照收建議值」 // v3.1.0：自己填的分數不再加底線
     if (q.ocr) { q.ocr.conflict = (q.ocr.conflict || []).filter(function (c) { return c !== f && !(f === 'inner' && c === 'dec'); }); q.ocr.missing = false; }
     if (q.n != null) { var k = keyOf(q); (st.edits[k] = st.edits[k] || {})[f] = v; st.edits[k].ed = 1; st.edits[k].okd = 0; }
   }
@@ -275,7 +326,7 @@
       var s = c.s, pr = s.printed, same = pr && Math.abs(pr.dec - wr) < 0.05;
       // v3.2.0（White 2026-11-28）：每張靶紙都要有小計 → 單子沒印（或沒拍到）這組小計時，WR 依 X/Y 自己算（跟試射一樣標「by WR」），不顯示「未拍到」
       if (!pr) h += '<button type="button" class="sius-gh sub x-sub' + (st.sel && st.sel.type === 'sub' && st.sel.k === s.k ? ' sel' : '') + '" data-sub="' + s.k + '"><small>' + esc(wrT('sius.sub_wr')) + '</small><b class="wr">' + fS(wr, pis) + '</b><i>' + wrIn + '*</i><span class="chk">' + esc(wrT('sius.sub_wr_n', [ok.length])) + '</span></button>'; // 還是可以點開手動補上印出來的小計（Carbon 審查）
-      else h += '<button type="button" class="sius-gh sub x-sub' + (s.status === 'bad' ? ' bad' : s.status === 'ok' && same ? ' ok' : '') + (st.sel && st.sel.type === 'sub' && st.sel.k === s.k ? ' sel' : '') + '" data-sub="' + s.k + '"><small>' + esc(wrT('sius.sub_printed')) + '</small><b>' + fS(pr.dec, pis) + '</b><i>' + pr.inner + '*</i>' +
+      else h += '<button type="button" class="sius-gh sub x-sub' + (s.status === 'bad' ? (s.soft ? ' warn' : ' bad') : s.status === 'ok' && same ? ' ok' : '') + (st.sel && st.sel.type === 'sub' && st.sel.k === s.k ? ' sel' : '') + '" data-sub="' + s.k + '"><small>' + esc(wrT('sius.sub_printed')) + '</small><b>' + fS(pr.dec, pis) + '</b><i>' + pr.inner + '*</i>' +
         '<span class="chk' + (same && s.status !== 'bad' ? '' : ' w') + '">' + esc(s.status === 'bad' ? wrT('sius.sub_bad', [fS(s.sumPrinted.dec, pis), fS(pr.dec, pis)]) : same ? wrT('sius.sub_match') : wrT('sius.sub_diff', [ok.length, fS(wr, pis), fS(pr.dec - wr, pis)])) + '</span>' + (s.innerWarn ? '<span class="x-iw">' + esc(wrT('sius.inner_warn', [s.sumPrinted.inner, pr.inner])) + '</span>' : '') + '</button>';
     }
     if (miss > 0) h += '<div class="x-miss">' + esc(wrT('sius.miss_n', [miss])) + '</div>';
@@ -295,12 +346,13 @@
   // v3.2.0：另一套辨識（Paddle）補上／決定的值 → 綠燈旁的小記號（不影響燈號）
   function ppMarkTx(r) { return (r.ppMark || []).map(function (c) { return wrT({ ppFill: 'sius.ppm_fill', ppDec: 'sius.ppm_dec', ppD: 'sius.ppm_d' }[c] || 'sius.ppm_fill'); }).join(LSEP()); }
   function ppMarkHTML(r) { var tx = wrT('sius.ppm', [ppMarkTx(r)]); return '<i class="x-ppm" role="img" title="' + esc(tx) + '" aria-label="' + esc(tx) + '">◆</i>'; }
+  function manHTML() { var tx = wrT('sius.man_tag'); return '<i class="x-man" role="img" title="' + esc(tx) + '" aria-label="' + esc(tx) + '">' + esc(wrT('sius.man_short')) + '</i>'; } // v3.4.7：手動修正過的紅燈
   function tMarkHTML(r) { var tx = wrT('sius.tmk', [tMarkTx(r)]); return '<i class="x-tmk" role="img" title="' + esc(tx) + '" aria-label="' + esc(tx) + '">' + TMK + '</i>'; }
   function rowHTML(r, t) {
     var q = st.model.shots[r.i], sel = st.sel && st.sel.type === 'row' && st.sel.i === r.i ? ' sel' : '';
     var cf = function (f) { return r.conflict && r.conflict.indexOf(f) >= 0 ? ' cf' : ''; };
     var v = function (f, txt) { return q[f] == null || q[f] === '' ? NA() : '<span class="e">' + txt + '</span>'; };
-    var lt = r.status === 'ok' ? '<i class="g"></i>' + (r.ppMark && r.ppMark.length ? ppMarkHTML(r) : '') : r.status === 'near' ? '<button type="button" class="x-ym' + (r.orange ? ' o' : '') + '" data-why="' + r.i + '" aria-label="' + esc(wrT('sius.yellow_aria')) + '">!</button>' : '<i class="r"></i>';
+    var lt = r.status === 'ok' ? '<i class="g"></i>' + (q.man ? manHTML() : r.ppMark && r.ppMark.length ? ppMarkHTML(r) : '') : r.status === 'near' ? '<button type="button" class="x-ym' + (r.orange ? ' o' : '') + '" data-why="' + r.i + '" aria-label="' + esc(wrT('sius.yellow_aria')) + '">!</button>' : '<i class="r"></i>';
     var lbl = wrT('sius.row_aria', [pnOf(q) == null ? '—' : pnOf(q), q.dec == null ? '—' : f1(q.dec), (r.status === 'ok' ? wrT('sius.st_ok') : r.status === 'near' ? wrT('sius.st_near') : wrT('sius.st_bad'))]);
     return '<div class="sius-row x-r ' + r.status + sel + (r.sighter ? ' sg' : '') + (r.missing ? ' miss' : '') + (q.fb ? ' fb' : '') + '" data-row="' + r.i + '" data-why="' + esc(whyCodes(r, q)) + '" role="listitem" tabindex="0" aria-label="' + esc(lbl) + '">' +
       '<span class="lt">' + lt + '</span><span class="n" data-f="n">' + (pnOf(q) == null ? '–' : pnOf(q)) + '</span>' +
@@ -528,7 +580,7 @@
     var fld = function (f, lab, val, wide) { return '<button type="button" class="x-f' + (wide ? ' wide' : '') + '" data-meta="' + f + '"><small>' + esc(lab) + '</small><b>' + (val ? esc(val) : NA()) + '</b><span class="pen">' + PEN + '</span></button>'; };
     var h = '<div class="x-meta">' + fld('athlete', wrT('sius.f_athlete'), metaVal('athlete')) + fld('event', wrT('sius.f_event'), metaVal('event')) + fld('date', wrT('sius.f_date'), metaVal('date')) + fld('lane', wrT('sius.f_lane'), metaVal('lane'));
     var same = tt.printed && Math.abs(tt.printed.dec - wr) < 0.05;
-    h += '<button type="button" class="x-f wide sius-gh tot' + (tt.status === 'bad' ? ' bad' : tt.status === 'ok' ? ' ok' : '') + (st.sel && st.sel.type === 'total' ? ' sel' : '') + '" data-total="1"><small>' + esc(wrT('sius.f_total')) + '</small><b>' + (tt.printed ? esc(subTx(tt.printed)) : NA()) + '　<span class="' + (same ? 'ok' : 'w') + '">' + esc(wrT('sius.f_total_wr', [nOk, fS(wr, pis)])) + (miss ? esc(wrT('sius.f_total_miss', [miss])) : '') + '</span></b><span class="pen">' + PEN + '</span></button></div>';
+    h += '<button type="button" class="x-f wide sius-gh tot' + (tt.status === 'bad' ? (tt.soft ? ' warn' : ' bad') : tt.status === 'ok' ? ' ok' : '') + (st.sel && st.sel.type === 'total' ? ' sel' : '') + '" data-total="1"><small>' + esc(wrT('sius.f_total')) + '</small><b>' + (tt.printed ? esc(subTx(tt.printed)) : NA()) + '　<span class="' + (same ? 'ok' : 'w') + '">' + esc(wrT('sius.f_total_wr', [nOk, fS(wr, pis)])) + (miss ? esc(wrT('sius.f_total_miss', [miss])) : '') + '</span></b><span class="pen">' + PEN + '</span></button></div>';
     return h;
   }
   function render() {
@@ -558,9 +610,12 @@
     else if (!m) h = st.busy ? '' : '<div class="x-empty"><span class="wrx-hat lg" aria-hidden="true">' + HAT + '</span><b>' + esc(wrT('sius.empty_h')) + '</b><p>' + esc(wrT('sius.empty_p')) + '</p><p class="s">' + esc(wrT('sius.tips')) + '</p></div>' + ownHTML(); // v3.1.2：空白時站長也能打開原樣檔
     else {
       if (st.cur >= N) st.cur = Math.max(0, N - 1);
+      var ss = S.shotShortOf ? S.shotShortOf(m) : (m.shotShort || null);
+      if (ss && S.shotShortHTML) h += S.shotShortHTML(ss, esc); // v3.4.7：頂端紅字「少讀 n 發，請核對」或「無法確認發數，請核對」
       h += metaHTML(t);
       var nS = cards.filter(function (c) { return c.sighter; }).length;
-      h += '<div class="sius-sum' + (ck.bad ? ' bad' : '') + '">' + wrT('sius.summary', [ck.nSighter, ck.nMatch, ck.bad ? '<b class="sius-bad">' + esc(wrT('sius.n_bad', [ck.bad])) + '</b>' : '<b class="sius-ok">' + esc(wrT('sius.all_ok')) + '</b>', ck.near ? '<b class="sius-near">' + esc(wrT('sius.n_near_v3', [ck.near])) + '</b>' : '']) + '</div>';
+      var sumOk = !ck.bad && !ss;
+      h += '<div class="sius-sum' + (ck.bad || ss ? ' bad' : '') + '">' + wrT('sius.summary', [ck.nSighter, ck.nMatch, ck.bad ? '<b class="sius-bad">' + esc(wrT('sius.n_red', [ck.bad])) + '</b>' : (sumOk ? '<b class="sius-ok">' + esc(wrT('sius.all_ok')) + '</b>' : ''), ck.near ? '<b class="sius-near">' + esc(wrT('sius.n_near_v3', [ck.near])) + '</b>' : '']) + '</div>';
       h += ownHTML();
       if (m.practice) h += '<div class="sius-xmiss sius-prac" role="note"><b>' + esc(wrT('sius.practice_h')) + '</b><small>' + esc(wrT('sius.practice_p')) + (m.notShot && m.notShot.length ? ' ' + m.notShot.map(function (o) { return wrT(cards.some(function (c) { return c.blk; }) ? 'sius.not_shot_blk' : 'sius.not_shot_lead', [o.blk + 1, o.to]); }).join(' ') : '') + '</small></div>';
       if (m.countHint && !m.practice) h += '<div class="sius-xmiss" role="note"><small>' + esc(wrT('sius.count_hint', [m.countHint.header, m.countHint.got])) + '</small></div>';
@@ -586,10 +641,15 @@
       renderAna(cards, t);
     }
     var pr = m ? PROB(m, ck) : [];
-    $('siusCnt').textContent = !m ? '' : ck.bad ? wrT('sius.red_n', [ck.bad]) : pr.length ? wrT('sius.problems_n', [pr.length]) : wrT('sius.problems_0');
+    var ssBar = m && S.shotShortOf ? S.shotShortOf(m) : null;
+    $('siusCnt').textContent = !m ? '' : ck.bad ? wrT('sius.red_n', [ck.bad]) : ssBar && S.shotShortText ? S.shotShortText(ssBar) : pr.length ? wrT('sius.problems_n', [pr.length]) : wrT('sius.problems_0');
     $('siusPrev').disabled = $('siusNext').disabled = !pr.length || st.busy;
     var sv = $('siusSave'); sv.disabled = !m || st.busy || !ck.nMatch && !ck.nSighter; sv.classList.toggle('blocked', !!(m && ck.bad)); sv.setAttribute('aria-disabled', m && ck.bad ? 'true' : 'false');
     root.querySelector('.sius-bar').hidden = !m;
+    // v3.4.7 第 26 項：有紅燈 → 這排換成「手動修正紅燈」＋「無視錯誤存檔」；沒紅燈 → 照舊
+    var isRed = !!(m && ck.bad), bar = root.querySelector('.sius-bar'); bar.classList.toggle('red', isRed);
+    ['siusPrev', 'siusCnt', 'siusNext', 'siusSave'].forEach(function (id) { $(id).hidden = isRed; });
+    $('siusFixRed').hidden = $('siusIgnRed').hidden = !isRed; $('siusFixRed').disabled = $('siusIgnRed').disabled = !m || st.busy;
     renderEdit();
   }
   function timingTx(tm) {
@@ -674,7 +734,7 @@
   function num(v) { v = String(v).replace(/,/g, '.').replace(/[−–—]/g, '-').replace(/\s+/g, '').trim(); return v === '' || isNaN(+v) ? null : +v; }
   // 時間輸入：「1234.56」「12:34.56」「12.34.56」都接受 → mm:ss.ss；看不懂就照原樣（會標黃）
   function normT(v) { v = String(v).trim(); var m = v.replace(/[^\d]/g, ''); if (/^\d{6}$/.test(m)) return m.slice(0, 2) + ':' + m.slice(2, 4) + '.' + m.slice(4); if (/^\d{5}$/.test(m)) return '0' + m.slice(0, 1) + ':' + m.slice(1, 3) + '.' + m.slice(3); return v; }
-  var WHY3 = { tgMis: 'sius.why3_tgmis', dupT: 'sius.why3_dupt', sReads: 'sius.why3_sreads', fieldW: 'sius.why3_fieldw', sub: 'sius.why3_sub', xyAlt: 'sius.why3_xyalt', inner: 'sius.why3_inner', 'sign:x': 'sius.why3_sign', 'sign:y': 'sius.why3_sign', fb: 'sius.why3_fb', arrow: 'sius.why3_arrow', arrowFix: 'sius.why3_arrowfix', demo: 'sius.why3_demo', miss: 'sius.why3_miss', practiceGap: 'sius.why3_pgap', tFix: 'sius.why3_tfix', xyFix: 'sius.why3_xyfix', decSub: 'sius.why3_decsub', decCalc: 'sius.why3_deccalc', noxy: 'sius.why_noxy', subBad: 'sius.why3_subbad', dupRow: 'sius.why3_duprow', decXY: 'sius.why3_decxy', ppConf: 'sius.why3_ppconf', scoreWins: 'sius.why3_scorewins', tailKeep: 'sius.why3_tailkeep', notime: 'sius.why3_notime', soft: 'sius.why3_soft' };
+  var WHY3 = { tgMis: 'sius.why3_tgmis', dupT: 'sius.why3_dupt', sReads: 'sius.why3_sreads', fieldW: 'sius.why3_fieldw', sub: 'sius.why3_sub', xyAlt: 'sius.why3_xyalt', inner: 'sius.why3_inner', 'sign:x': 'sius.why3_sign', 'sign:y': 'sius.why3_sign', fb: 'sius.why3_fb', arrow: 'sius.why3_arrow', arrowFix: 'sius.why3_arrowfix', demo: 'sius.why3_demo', miss: 'sius.why3_miss', practiceGap: 'sius.why3_pgap', tFix: 'sius.why3_tfix', xyFix: 'sius.why3_xyfix', decSub: 'sius.why3_decsub', decCalc: 'sius.why3_deccalc', noxy: 'sius.why_noxy', subBad: 'sius.why3_subbad', dupRow: 'sius.why3_duprow', decXY: 'sius.why3_decxy', ppConf: 'sius.why3_ppconf', scoreWins: 'sius.why3_scorewins', weakRead: 'sius.why3_weakread', tailKeep: 'sius.why3_tailkeep', notime: 'sius.why3_notime', soft: 'sius.why3_soft' };
   function whyArg(w, q) { // v3.0.3：箭頭改值要列出原本讀到的
     if (w === 'arrowFix') { var o = q && q.ocr && q.ocr.arrowFix, f = o && o.from || {}; return [f.x == null ? '–' : f2(f.x), f.y == null ? '–' : f2(f.y), q.x == null ? '–' : f2(q.x), q.y == null ? '–' : f2(q.y)]; }
     if (w === 'xyFix') { var xf = q && q.ocr && q.ocr.xyFix, fr = xf && xf.from || {}; return [fr.x == null ? '–' : f2(fr.x), fr.y == null ? '–' : f2(fr.y), q.x == null ? '–' : f2(q.x), q.y == null ? '–' : f2(q.y)]; }
@@ -700,11 +760,11 @@
     return why0(r, q);
   }
   function why0(r, q) {
+    if (r.status === 'ok' && q && q.man) return wrT('sius.why_man');
     if (r.status === 'ok') return r.ppMark && r.ppMark.length ? wrT('sius.why_ppmark', [ppMarkTx(r)]) : r.cons && r.cons.length ? wrT('sius.why_cons') : wrT('sius.why_ok');
-    if (r.missing) return wrT('sius.why_missing');
+    if (r.missing && r.status === 'bad') return wrT('sius.why_missing');
     if (r.miss && r.miss.indexOf('xy') >= 0) return wrT('sius.why_noxy');
     if (r.miss && r.miss.indexOf('dec') >= 0) return wrT('sius.why_nodec');
-    if (r.orange && r.calc) return wrT('sius.why_orange', [q.decInt ? String(q.dec) : f1(q.dec), calcTx(q, r.calc)]); // v3.0.2 橘燈：兩個分數都列出
     if ((r.why || []).indexOf('tgMis') >= 0) return wrT('sius.why3_tgmis') + ' ' + wrT('sius.why_diff', [q.decInt ? String(q.dec) : f1(q.dec), calcTx(q, r.calc), q.decInt ? String(Math.round(r.diff)) : f1(r.diff)]); // v3.2.0 靶種可能選錯（審查建議：不要被下一行截走）
     if (r.diff >= 0.2) return wrT('sius.why_diff', [q.decInt ? String(q.dec) : f1(q.dec), calcTx(q, r.calc), q.decInt ? String(Math.round(r.diff)) : f1(r.diff)]);
     if (r.diff === 0.1) return wrT('sius.why_near', [f1(q.dec), calcTx(q, r.calc)]);
@@ -738,7 +798,7 @@
     } else {
       var s = sel.type === 'sub' ? st.ck.series[sel.k] : st.ck.total; if (!s) { st.sel = null; box.hidden = true; return; }
       var pr = s.printed || { dec: null, inner: null };
-      h += '<div class="sius-eh"><b>' + esc(sel.type === 'sub' ? wrT('sius.series_head', [s.k + 1, s.from, s.to]) : wrT('sius.total_head')) + '</b><small class="' + (s.status === 'ok' ? 'ok' : 'bad') + '">' + esc(s.status === 'ok' ? wrT('sius.why_sub_ok') : wrT('sius.why_sub', [subTx(s.printed), subTx(s.sumPrinted), subTx(s.calc)])) + '</small></div>';
+      h += '<div class="sius-eh"><b>' + esc(sel.type === 'sub' ? wrT('sius.series_head', [s.k + 1, s.from, s.to]) : wrT('sius.total_head')) + '</b><small class="' + (s.status === 'ok' ? 'ok' : s.soft ? 'or' : 'bad') + '">' + esc(s.status === 'ok' ? wrT('sius.why_sub_ok') : wrT('sius.why_sub', [subTx(s.printed), subTx(s.sumPrinted), subTx(s.calc)])) + '</small></div>';
       h += '<div class="sius-fs two">' + fld('siusFSD', wrT('sius.sub_score'), pr.dec == null ? '' : f1(pr.dec)) + fld('siusFSI', wrT('sius.sub_inner'), pr.inner == null ? '' : pr.inner, 'numeric') + '</div>';
       h += '<div class="sius-ea"><button type="button" class="sius-use" id="siusUseSum">' + esc(wrT('sius.use_sum', [subTx(s.sumPrinted)])) + '</button>' + SAVEB() + '</div>';
     }
@@ -765,7 +825,7 @@
     var saved = false, doSave = function (e) {
       if (saved) return; saved = true; if (e && e.preventDefault) e.preventDefault();
       box.querySelectorAll('input').forEach(function (inp) { if (inp.value !== inp.defaultValue && inp.onchange) { var f0 = inp.onchange; inp.onchange = null; try { f0.call(inp, { noRender: 1 }); } catch (er) {} } });
-      if (sel.type === 'row') { var q3 = m.shots[sel.i]; if (q3) { logEd((q3.n != null ? keyOf(q3) : '?') + '.ok', st.ck.rows[sel.i] ? st.ck.rows[sel.i].status : '', 'ok'); q3.ed = 1; q3.okd = 1; if (q3.n != null) { var k3 = keyOf(q3); (st.edits[k3] = st.edits[k3] || {}).ed = 1; st.edits[k3].okd = 1; } } }
+      if (sel.type === 'row') { var q3 = m.shots[sel.i]; if (q3) { logEd((q3.n != null ? keyOf(q3) : '?') + '.ok', st.ck.rows[sel.i] ? st.ck.rows[sel.i].status : '', 'ok'); var wasR = st.ck.rows[sel.i] && st.ck.rows[sel.i].status === 'bad'; if (wasR && (q3.dec == null || !isFinite(q3.dec))) { toast(wrT('sius.red_need_score'), 2600); saved = false; return; } q3.ed = 1; q3.okd = 1; if (wasR) q3.man = 1; if (q3.n != null) { var k3 = keyOf(q3); (st.edits[k3] = st.edits[k3] || {}).ed = 1; st.edits[k3].okd = 1; if (wasR) st.edits[k3].man = 1; } } } // v3.4.7：紅燈要有分數才能存成綠燈，存了標「手動」
       st.sel = null; st.ck = CHK(m); render();
     };
     $('siusEDone').onpointerdown = doSave; $('siusEDone').onclick = doSave;
@@ -780,7 +840,7 @@
     (r.tMark || []).forEach(function (c) { w.push(c); }); // v3.1.3：時間記號的原因
     (r.ppMark || []).forEach(function (c) { w.push(c); }); // v3.2.0：Paddle 補上／決定的記號
     if (r.tWarn) w.push('tWarn'); if (r.missing) w.push('missing'); if (r.innerOk === false) w.push('inner'); if (r.diff != null && r.diff > 0) w.push('diff:' + r.diff);
-    if (r.orange) w.push('orange'); if (q && q.okd) w.push('userOk');
+    if (r.orange) w.push('orange'); if (q && q.okd) w.push('userOk'); if (q && q.man) w.push('man'); if (q && q.subAcc) w.push('subAcc'); if (r.wasRed) w.push('redSoft'); if (r.subAccHold) w.push('subAccHold');
     if (r.cons && r.cons.length) w.push('cons:' + r.cons.join('+'));
     var seen = {}; return w.filter(function (c) { if (seen[c]) return false; seen[c] = 1; return true; }).join('|');
   }
@@ -792,13 +852,87 @@
   function ltOf(r) { return r && r.status === 'ok' ? 'g' : r && r.status === 'near' ? 'y' : 'r'; }
   function lights(ck) { var g = 0, y = 0, r = 0; ck.rows.forEach(function (x) { if (x.status === 'ok') g++; else if (x.status === 'near') y++; else r++; }); return { g: g, y: y, r: r }; }
   function snapShots(m, ck) { return m.shots.map(function (q, i) { var r = ck.rows[i] || {}; return { n: q.n == null ? null : q.n, s: q.sighter ? 1 : 0, d: q.dec == null ? null : q.dec, in: q.inner ? 1 : 0, t: q.t || '', x: q.x == null ? null : q.x, y: q.y == null ? null : q.y, st: r.status || '', w: whyCodes(r, q), fb: q.fb ? 1 : 0, ed: q.ed ? 1 : 0 }; }); }
-  function save() {
+  /* ---------- v3.4.7 第 26 項（White 2026-12-05 11:59 提出、12:04 回答）：紅燈兩顆按鈕 ----------
+   * 「手動修正紅燈」：所有紅燈一次列在表單裡（可捲動），每發寫第幾發、助手判斷、建議修法，可改分數、時間、X、Y；存回＝綠燈＋「手動」。
+   * 「無視錯誤存檔」：先確認「還有 N 發紅燈」，存檔後那些發標「未確認」，歷史／統計／匯出都看得到、不算進統計。 */
+  function sugOf(q) { var g = q && q.ocr && q.ocr.subSuggest; return g && g.dec != null && isFinite(g.dec) ? { dec: +g.dec, inner: !!g.inner } : null; }
+  function sugTx(g) { return String(Math.round(g.dec)) + (g.inner ? '*' : ''); }
+  function redJudge(r, q) {
+    var a = r.missing ? wrT('sius.rj_missing') : !hasXY(q) ? wrT('sius.rj_nodecxy') : wrT('sius.rj_nodec');
+    var rd = wrT('sius.rj_read', [q.t || '—', q.x == null || !isFinite(q.x) ? '—' : f2(q.x), q.y == null || !isFinite(q.y) ? '—' : f2(q.y)]);
+    return a + SSEP() + rd;
+  }
+  function redFix(r, q) {
+    var g = sugOf(q);
+    if (r.calc && hasXY(q)) return wrT('sius.rs_calc', [calcTx(q, r.calc) + (r.calc.inner ? '*' : '')]);
+    if (g) return wrT('sius.rs_sub');
+    return wrT('sius.rs_photo');
+  }
+  function redItems() {
+    var ck = st.ck, m = st.model, out = [];
+    ck.rows.forEach(function (r) { if (r.status === 'bad') out.push({ type: 'row', r: r, q: m.shots[r.i] }); });
+    (ck.series || []).forEach(function (sr) { if (sr.short && sr.status === 'bad') out.push({ type: 'short', s: sr }); });
+    return out;
+  }
+  function closeRed() { var b = $('siusRedBg'); if (b) b.remove(); }
+  function openRed(errs) {
+    if (!st || !st.model || st.busy) return; closeRed(); st.sel = null; renderEdit();
+    var it = redItems(); if (!it.length) return;
+    var nR = it.filter(function (x) { return x.type === 'row'; }).length;
+    var h = '<div class="modal sius-redf" role="dialog" aria-modal="true" aria-labelledby="siusRedH"><div class="sius-rh"><b id="siusRedH">' + esc(wrT('sius.red_form_h', [st.ck.bad])) + '</b><small>' + esc(wrT('sius.red_form_p')) + '</small></div><div class="sius-rl" id="siusRedList">';
+    it.forEach(function (x, j) {
+      if (x.type === 'short') {
+        var s0 = x.s; h += '<div class="sius-ri short"><div class="sius-rit"><i class="r"></i><b>' + esc(wrT('sius.red_short_h', [s0.k + 1, s0.from, s0.from + 9])) + '</b></div><p class="sius-rj">' + esc(wrT('sius.red_short_p', [s0.n, s0.short])) + '</p><p class="sius-rs">' + esc(wrT('sius.red_short_fix')) + '</p></div>';
+        return;
+      }
+      var r = x.r, q = x.q, g = sugOf(q), er = errs && errs[r.i];
+      var head = r.sighter ? wrT('sius.red_sg', [pnOf(q) == null ? '—' : pnOf(q)]) : wrT('sius.red_mt', [r.no == null ? (pnOf(q) == null ? '—' : pnOf(q)) : r.no]);
+      h += '<div class="sius-ri' + (er ? ' err' : '') + '" data-ri="' + r.i + '"><div class="sius-rit"><i class="r"></i><b>' + esc(head) + '</b><span class="sius-rk">' + esc(r.sighter ? wrT('sius.red_kind_sg') : wrT('sius.red_kind_mt')) + '</span></div>' +
+        '<p class="sius-rj"><span>' + esc(wrT('sius.red_judge')) + '</span>' + esc(redJudge(r, q)) + '</p><p class="sius-rs"><span>' + esc(wrT('sius.red_fix_lbl')) + '</span>' + esc(redFix(r, q)) + '</p>' +
+        '<div class="sius-fs sius-rfs">' + fld('siusRD' + j, wrT('sius.col_score'), q.dec == null ? '' : f1(q.dec) + (q.inner ? '*' : ''), 'text', true) + fld('siusRT' + j, wrT('sius.col_time'), q.t, 'decimal') + fld('siusRX' + j, 'X (mm)', q.x == null ? '' : f2(q.x), 'text') + fld('siusRY' + j, 'Y (mm)', q.y == null ? '' : f2(q.y), 'text') + '</div>' +
+        (g ? '<button type="button" class="sius-rsug" data-sug="' + j + '" data-v="' + esc(sugTx(g)) + '">' + esc(wrT(g.inner ? 'sius.sug_inner' : 'sius.sug_ring', [String(Math.round(g.dec))])) + '</button>' : '') +
+        (r.calc && hasXY(q) ? '<button type="button" class="sius-rsug calc" data-sug="' + j + '" data-v="' + esc(calcTx(q, r.calc) + (r.calc.inner ? '*' : '')) + '">' + esc(wrT('sius.use_calc', [calcTx(q, r.calc) + (r.calc.inner ? '*' : '')])) + '</button>' : '') +
+        (er ? '<p class="sius-rerr" role="alert">' + esc(wrT('sius.red_need_score')) + '</p>' : '') + '</div>';
+    });
+    h += '</div><div class="row sius-rft"><button type="button" class="no">' + esc(wrT('sius.red_cancel')) + '</button><button type="button" class="primary yes"' + (nR ? '' : ' disabled') + '>' + esc(wrT('sius.red_apply')) + '</button></div></div>';
+    var bg = D.createElement('div'); bg.className = 'modal-bg sius-redbg'; bg.id = 'siusRedBg'; bg.innerHTML = h; D.body.appendChild(bg);
+    bg.querySelector('.no').onclick = closeRed;
+    bg.querySelectorAll('[data-sug]').forEach(function (b) { b.onclick = function () { var inp = $('siusRD' + b.dataset.sug); if (inp) inp.value = b.dataset.v; }; });
+    bg.querySelector('.yes').onclick = function () { applyRed(it); };
+  }
+  // 分數輸入：「10.4」「10*」「9」；* ＝內十
+  function parseScore(v) { v = String(v == null ? '' : v).trim(); var star = /\*\s*$/.test(v); var n = num(v.replace(/\*/g, '')); return n == null ? null : { dec: n, inner: star }; }
+  function applyRed(it) {
+    var m = st.model, errs = {}, nOk = 0;
+    it.forEach(function (x, j) {
+      if (x.type !== 'row') return;
+      var q = x.q, r = x.r, sc = parseScore(($('siusRD' + j) || {}).value);
+      if (!sc) { errs[r.i] = 1; return; } // 沒填分數＝還是紅燈（建議值不會自己填進去）
+      var tv = normT(($('siusRT' + j) || {}).value || ''), xv = num(($('siusRX' + j) || {}).value || ''), yv = num(($('siusRY' + j) || {}).value || '');
+      if (q.dec !== sc.dec) edit(q, 'dec', sc.dec);
+      if (!!q.inner !== sc.inner) edit(q, 'inner', sc.inner);
+      if ((q.t || '') !== tv) edit(q, 't', tv);
+      if (q.x !== xv) edit(q, 'x', xv);
+      if (q.y !== yv) edit(q, 'y', yv);
+      var g = sugOf(q), acc = !!(g && sc.dec === g.dec && sc.inner === g.inner) ? 1 : 0; // 原封照收小計反推的建議值 → 不回頭用小計核對同組
+      q.ed = 1; q.okd = 1; q.man = 1; q.subAcc = acc;
+      logEd((q.n != null ? keyOf(q) : '?') + '.man', 'bad', acc ? 'subAcc' : 'ok');
+      if (q.n != null) { var k = keyOf(q), e = st.edits[k] = st.edits[k] || {}; e.ed = 1; e.okd = 1; e.man = 1; e.subAcc = acc; }
+      nOk++;
+    });
+    st.ck = CHK(m); render();
+    if (Object.keys(errs).length || st.ck.bad) { openRed(errs); if (nOk) toast(wrT('sius.red_fixed_part', [nOk, st.ck.bad]), 3000); return; }
+    closeRed(); toast(wrT('sius.red_fixed', [nOk]), 2600);
+  }
+  function ignoreSave() {
+    if (!st || !st.model || st.busy) return; var n = st.ck.bad;
+    if (!n) { save(); return; }
+    ask(wrT('sius.ignore_q', [n]), function () { closeRed(); save({ ignoreRed: true }); }, null, { yes: wrT('sius.ignore_yes'), danger: true });
+  }
+  function save(opt) {
     var m = st && st.model; if (!m || st.busy) return;
-    if (st.ck.bad) {
-      toast(wrT('sius.red_block', [st.ck.bad]), 3600);
-      var fr = st.ck.rows.filter(function (r) { return r.status === 'bad'; })[0]; if (fr) pick({ type: 'row', i: fr.i });
-      return;
-    }
+    var ign = !!(opt && opt.ignoreRed);
+    if (st.ck.bad && !ign) { toast(wrT('sius.red_block', [st.ck.bad]), 3600); openRed(); return; }
     var go = function () {
       var rec, a = App.acur;
       if (st.recId) {
@@ -809,8 +943,11 @@
       else rec = App.newAnalysis(m.targetId);
       if (!m.name && !rec.name) m.name = S.recName(m, wrT('sius.name_prefix'));
       var ck = st.ck, prevRep = rec.sius && rec.sius.rep;
-      m.shots.forEach(function (q, i) { var r = ck.rows[i]; q.lt = r ? ltOf(r) : null; q.why = r ? whyCodes(r, q) : ''; }); // v3.1.2：每發燈號＋原因寫進存檔
+      m.shots.forEach(function (q, i) { var r = ck.rows[i]; q.lt = r ? ltOf(r) : null; q.why = r ? whyCodes(r, q) : ''; q.unc = ign && r && r.status === 'bad' ? 1 : 0; }); // v3.1.2：每發燈號＋原因寫進存檔；v3.4.7：無視錯誤存檔的紅燈＝未確認（unc，不算統計；建議值不存）
       S.toRecord(m, rec); rec.updated = new Date().toISOString();
+      var nMiss = +((rec.sius && rec.sius.uncMiss) || 0); // toRecord 已把 shotShort.short 算進 uncMiss
+      (ck.series || []).forEach(function (sr) { if (ign && sr.short) nMiss += sr.short; }); // v3.4.7：缺發（那組不足 10 發）也記成未確認
+      if (nMiss) rec.sius.uncMiss = nMiss; else delete rec.sius.uncMiss;
       // 試射超過 10 發：每 10 發一張（11 發＝10＋1，White 指定）
       var out = [];
       rec.sheets.forEach(function (sh) {
@@ -833,16 +970,18 @@
       st.saved = true; st.log = [];
       if (st.scanId && OWN()) try { OWN().scanMark(st.scanId, { sent: Date.now() }).catch(function () {}); } catch (e) {} // v3.1.2：原樣檔標「已送分析」
       App.showTab('analysis'); if (App.fillAnaCalRing) App.fillAnaCalRing(); App.renderAnalysis(); if (App.syncTargetSel) App.syncTargetSel(); window.scrollTo(0, 0);
-      toast(wrT('sius.saved', [ck.nSighter, ck.nMatch]), 3600);
+      var nU = (ign ? lights(ck).r : 0) + nMiss;
+      var unk = !!(rec.sius && rec.sius.shotShort && rec.sius.shotShort.unknown);
+      toast(nU ? wrT('sius.saved_unc', [ck.nSighter, ck.nMatch, nU]) : unk ? wrT('sius.saved_unc_unknown', [ck.nSighter, ck.nMatch]) : wrT('sius.saved', [ck.nSighter, ck.nMatch]), 3600);
       freeUrls(); st.urls = []; fresh();
     };
     var noxy = m.shots.filter(function (q) { return !hasXY(q); }).length;
     if (noxy) ask(wrT('sius.save_noxy_q', [noxy]), go); else go();
   }
   // 測試用：addPasses 直接餵 OCR 文字（e2e 也會走真的照片 OCR）；addPasses(ps, fb) 第二個＝補漏引擎的讀法
-  App.sius = { open: open, close: close, get state() { return st; }, addFiles: function (fs) { addFiles(fs); },
+  App.sius = { why0: why0, open: open, close: close, get state() { return st; }, addFiles: function (fs) { addFiles(fs); },
     addPasses: function (ps, fb, pp) { build(); if (!st) fresh(); st.passes = st.passes.concat(ps); st.fbPasses = st.fbPasses.concat(fb || []); st.ppPasses = (st.ppPasses || []).concat(pp || []); st.model = buildModel(st.passes, st.fbPasses); st.sel = null; recheck(); if (!st.tgUser && !st.gunAsked && !(st.model.gun && st.model.gun.sure)) askGun(); else gunFlow(); },
-    pickGun: function (g) { var b = $('siusAsk'); if (b) b.remove(); pickGun(g); }, save: save, recheck: recheck, pick: pick, step: step, render: render,
+    pickGun: function (g) { var b = $('siusAsk'); if (b) b.remove(); pickGun(g); }, save: save, recheck: recheck, pick: pick, openRed: openRed, applyRedForm: function () { var b = $('siusRedBg'); if (b) b.querySelector('.yes').click(); }, ignoreSave: ignoreSave, uiLights: uiLights, step: step, render: render,
     get view() { return view; }, get dir8() { return dir8; }, cards: function () { return st && st.model ? cardList() : []; },
     keepScan: ownKeep, openScan: openScan, scanList: ownList, reviewPack: function (base) { var O = window.WRSiusOwner; return O && st && st.model ? reviewPack(O, base || 'rvtest') : null; } };
 
