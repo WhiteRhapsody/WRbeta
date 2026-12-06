@@ -1846,6 +1846,8 @@
   "home.v350_6": "Analysis, forecast and compare targets now use the official target scan colors.",
   "home.v350_7": "New theme \"Scope\"; on Scope, Piano Gloss and Precision Luxe the outer target rings fade out.",
   "home.v350_8": "The press-and-aim crosshair now uses each theme's own color.",
+  "home.v361_1": "Score slips: faster reading (photo decoding moved to the background, each photo read only once, both readers share results already computed, duplicate checks removed); traffic-light rules unchanged.",
+  "home.v361_2": "Score slips: fixed a sighter shot whose X was misread (6.90 read as 6.3) yet showed green; it is now read correctly.",
   "home.v360_1": "Score slips: removed the old backup reading engine (its code is kept in archive/old-engine/); only the new engine and Paddle read now, side by side.",
   "home.v360_2": "Score slips: new traffic lights. Green only when both engines read every field the same; a time-only difference gets a clock mark and is still green; a shot read by only one engine is green if its score matches its coordinates; decimal-only differences use the Paddle value. On integer-score pistol slips a decimal score read by Paddle is not green.",
   "home.v360_3": "Score slips: red now means only \"not read\" (the whole shot is missing, or the score, X or Y is blank); every other problem is at most yellow; a subtotal or total mismatch turns that series yellow and no longer blocks saving; if Paddle fails to load, nothing on the slip turns green. Paddle reads each slip once (that one read is reused by the later re-reads).",

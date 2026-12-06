@@ -1104,16 +1104,8 @@
     var mopt = { targetId: opt.targetId }, base = opt.imgBase || 0, sumT = null;
     var addT = function (t) { if (!t) return; if (!sumT) { sumT = JSON.parse(JSON.stringify(t)); return; } for (var k in t) if (typeof t[k] === 'number') sumT[k] = (sumT[k] || 0) + t[k]; };
 
-    // 混合引擎：改用 PP-OCRv6_rec_tiny 針對可疑單行直接覆核（不載入 det_tiny、不做整張 DB 偵測，省下 95% ONNX 時間；若 vendor/ppocr 失敗仍記錄 ppErr）
     var PPm = root.WRSiusPP, ppLoadP = null, ppCropsP = null, tp = now();
     try { var Lc = rdL(); if (Lc.cur && (Lc.cur.spans.length || Lc.cur.snaps.length || (Lc.cur.xyRing && Lc.cur.xyRing.length))) Lc.runs.push(Lc.cur); Lc.cur = { snaps: [], spans: [], info: {}, t0: Math.round(t0) }; } catch (e) {}
-    if (PPm && RULES.pp && opt.pp !== 0 && nf) {
-      ppLoadP = rdTrack('ppLoad', (PPm.loadRec ? PPm.loadRec() : PPm.load()).then(function (s) { return s; }, function (e) {
-        if (e && e.cancel) return { cancel: true };
-        lg('ppErr', String(e && e.message || e).slice(0, 80));
-        return { err: 1 };
-      }));
-    }
     // rd/sius-race-wr R3：第二套辨識（Paddle 整張）跟快路線同時開跑（8 核以上），快路線全綠就丟掉不用；有非綠燈時不必再從頭等 Paddle。RULES.ppSpec=0 關閉。
     var hc = (root.navigator && navigator.hardwareConcurrency) || 4;
     var specP = RULES.ppSpec === 1 && RULES.ppVerify !== 0 && PPm && PPm.run && RULES.pp && opt.pp !== 0 && nf && !prior.length && hc >= (RULES.ppSpecCores || 8) ? PPm.run(files, { imgBase: base, cancelled: opt.cancelled }).then(null, function (e) { return { err: String(e && e.message || e).slice(0, 60), cancel: e && e.cancel }; }) : null;
@@ -1121,9 +1113,24 @@
     // v3.6.0 節點 3：槳每張整張都讀一次（亮燈用；跟鷹眼同時開跑）。載入或讀取失敗＝槳沒載入 → 整張不給綠
     var ppAllP = null;
     var startAll = function () { if (ppAllP || !(RULES.lt2 && PPm && PPm.run && RULES.pp && opt.pp !== 0 && nf)) return ppAllP; /* 偵測圖縮小（跟第二雙眼睛一樣）；x0／整張重讀直接沿用這一次，不再讀第二趟 */
-      ppAllP = rdTrack('ppAll', PPm.run(files, { imgBase: base, cancelled: opt.cancelled, det: RULES.ppVerifyDet === 0 ? null : { detMax: 1920, detPx: 1100000, detMin: 512 } }).then(function (r) { return r; }, function (e) { return { err: String(e && e.message || e).slice(0, 80), cancel: e && e.cancel }; })); return ppAllP; };
+      ppAllP = rdTrack('ppAll', PPm.run(files, { imgBase: base, cancelled: opt.cancelled, det: RULES.ppVerifyDet === 0 ? null : { detMax: 1920, detPx: 1100000, detMin: 512 } }).then(function (r) {
+        if (r && r.timing && !T.pp) lg('pp', r.timing);
+        return r;
+      }, function (e) {
+        var msg = String(e && e.message || e).slice(0, 80);
+        if (!(e && e.cancel)) lg('ppErr', msg);
+        return { err: msg, cancel: e && e.cancel };
+      })); return ppAllP; };
     startAll(); // 規則：槳每張都要讀（綠燈要兩套都對；槳沒讀＝整張黃），不因鷹眼全綠而跳過
-    var onSuspectCrops = function (crops) {
+    // 僅在未啟用 ppAll 全頁並發時才走單獨 ppLoad／單行覆核，省去無謂的重複載入與空批次開銷
+    if (!ppAllP && PPm && RULES.pp && opt.pp !== 0 && nf) {
+      ppLoadP = rdTrack('ppLoad', (PPm.loadRec ? PPm.loadRec() : PPm.load()).then(function (s) { return s; }, function (e) {
+        if (e && e.cancel) return { cancel: true };
+        lg('ppErr', String(e && e.message || e).slice(0, 80));
+        return { err: 1 };
+      }));
+    }
+    var onSuspectCrops = ppAllP ? null : function (crops) {
       if (!ppLoadP || !PPm.runCrops) return null;
       ppCropsP = ppLoadP.then(function (st) {
         if (!st || st.err || st.cancel) return st;
@@ -1193,7 +1200,12 @@
         var bad = function (e) { if (e && e.cancel) throw e; T.ppVerifyErr = String(e && e.message || e).slice(0, 60); return res; };
         var fullPath = function () {
         var spX = specP || ppAllP; // 槳整張已經在讀（亮燈用）→ 沿用同一次結果
-        if (spX) return spX.then(function (pr) { if (pr && pr.cancel) throw pr; if (pr && pr.passes && !pr.err) return pr; return PPm.run(files, { imgBase: base, cancelled: opt.cancelled, rot: Object.keys(rot).length === nf ? rot : null, det: DL }); }).then(function (pr) { T.ppVerifyImgs = nf; return pr; }).then(fin, bad);
+        if (spX) return spX.then(function (pr) {
+          if (pr && pr.cancel) throw pr;
+          if (pr && pr.passes && !pr.err) return pr;
+          if (spX === ppAllP && pr && pr.err) throw new Error(pr.err);
+          return PPm.run(files, { imgBase: base, cancelled: opt.cancelled, rot: Object.keys(rot).length === nf ? rot : null, det: DL });
+        }).then(function (pr) { T.ppVerifyImgs = nf; return pr; }).then(fin, bad);
         // rd/sius-race-wr R3：照片都轉正過、每發可疑的都找得到在哪張照片哪一行 → 只讀那幾行附近的橫條（一行一行裁切＋第二套辨識確認）；
         //   橫條讀回來沒看到那一發（或前後發）的時間＝位置估錯 → 那張改讀整張（安全網）。RULES.ppBand=0 關閉。
         var bands = null, chkT = {};
@@ -1222,7 +1234,7 @@
         // rd/sius-row-wr：先試「只讀切準的那一行」——每個非綠燈發，在快路線長條圖上照 Tesseract 行框裁出那一行，交給 Paddle 辨識（不做整張偵測）；
         //   讀回來那一行要有時間和 X/Y，才算數；任何一發裁不到或讀不出 → 整張重讀（安全網照舊）。RULES.ppRow=0 關閉。
         var XEm = root.WRSiusX;
-        if (RULES.ppRow !== 0 && !noRow && XEm && XEm.rowCrop && PPm.runCrops) {
+        if (!specP && !ppAllP && RULES.ppRow !== 0 && !noRow && XEm && XEm.rowCrop && PPm.runCrops) {
           var sus = ck0.rows.filter(function (r) { return r.status !== 'ok'; }).map(function (r) { return mm && mm.shots[r.i]; }), crops = [], okRow = sus.length > 0, need = {};
           sus.forEach(function (q, qi) { if (!okRow) return; if (!q || !q.t) { okRow = false; return; } var got = 0;
             all.forEach(function (p) { if (p.kind !== 'strips' || !p.lines) return; p.lines.forEach(function (l, li) { if (String(l).indexOf(q.t) < 0) return; var G = XEm.rowCrop(p.img, li, RULES.ppRowPad != null ? RULES.ppRowPad : 0.12); if (!G) return; crops.push({ img: p.img, li: li, G: G, k: crops.length, qi: qi }); got = 1; }); });
@@ -1289,7 +1301,15 @@ x0RowsInfo.replaced = nRep; x0RowsInfo.mode = 'rows';
             } else x0RowsInfo.mode = 'full';
           } catch (e) { x0RowsInfo = { err: String(e && e.message || e).slice(0, 80), mode: 'full' }; }
         }
-        if (!x0Call) x0Call = X0.run(files, { imgBase: base, targetId: opt.targetId, cancelled: opt.cancelled, onProgress: function (p) { prog(0.5 + p * 0.4, 'x0'); } });
+        if (!x0Call) {
+          var rot0 = {};
+          ((info && info.images) || []).forEach(function (im) {
+            if (!im || im.rot == null) return;
+            var tx0 = (all || []).filter(function (p) { return p && p.img === im.img; }).map(function (p) { return (p.lines || []).join('\n'); }).join('\n');
+            if (XE && XE.oScore ? XE.oScore(tx0) >= 4 : /\d{2}:\d{2}\.\d{2}/.test(tx0)) rot0[im.img] = im.rot;
+          });
+          x0Call = X0.run(files, { imgBase: base, targetId: opt.targetId, rot: Object.keys(rot0).length ? rot0 : null, cancelled: opt.cancelled, onProgress: function (p) { prog(0.5 + p * 0.4, 'x0'); } });
+        }
         try { rdInfo('x0Rows', x0RowsInfo); } catch (e) {}
         return rdTrack('x0', x0Call).then(function (r0) {
           T.x0Ms = Math.round(now() - tx0); try { T.x0T = r0 && r0.timing ? JSON.parse(JSON.stringify(r0.timing)) : null; rdInfo('x0T', T.x0T); } catch (e) {}
@@ -1304,20 +1324,21 @@ x0RowsInfo.replaced = nRep; x0RowsInfo.mode = 'rows';
       }
       return endGo(ck);
     });
+    var clearTmp = function () { try { if (XE && XE.clearGrayCache) XE.clearGrayCache(); } catch (e) {} };
     return outP.then(function (res) {
-      if (!ppAllP) return res;
+      if (!ppAllP) { clearTmp(); return res; }
       var tw = now(); return ppAllP.then(function (pr) {
       T.ppAllWait = Math.round(now() - tw);
       if (pr && pr.passes && pr.passes.length && !pr.err) { res.ppPasses = (res.ppPasses || []).concat(pr.passes.map(function (p) { var c = {}, kk; for (kk in p) c[kk] = p[kk]; c.ppAll = 1; return c; })); T.ppAll = pr.passes.length; }
       else { T.ppAllErr = pr && pr.err ? pr.err : 'none'; if (pr && pr.cancel && opt.cancelled && opt.cancelled()) throw pr; }
-      lg('total', Math.round(now() - t0)); return res; }); });
+      clearTmp(); lg('total', Math.round(now() - t0)); return res; }, function (e) { clearTmp(); throw e; }); }, function (e) { clearTmp(); throw e; });
     function endGo(ck0) { // v3.6.0：取代 fbGo（老眼備援）。跟原本「老眼沒讀到東西」時相同：用目前全部讀法重新核對，再交給 Paddle 確認
       lg('total', Math.round(now() - t0)); rdInfo('route', 'noFb');
       var ck2 = null; try { ck2 = check(X().merge(prior.concat(all), mopt)); } catch (e) { ck2 = ck0; }
       return verifyPP(withPP({ passes: all, fbPasses: [], timing: T, info: info }), ck2);
     }
   }
-  function stop() { try { if (root.WRSiusX) root.WRSiusX.stop(); } catch (e) {} try { if (root.WRSiusPP) root.WRSiusPP.stop(); } catch (e) {} }
+  function stop() { try { if (root.WRSiusX) root.WRSiusX.stop(); } catch (e) {} try { if (root.WRSiusX0) root.WRSiusX0.stop(); } catch (e) {} try { if (root.WRSiusPP) root.WRSiusPP.stop(); } catch (e) {} }
   var api = { rdFlags: function () { var o = {}, k; for (k in RD_FLAGS) o[k] = RD_FLAGS[k]; return o; }, RULES: RULES, hybrid: hybrid, tFix: tFix, decFill: decFill, xyRepair: xyRepair, guessXY: guessXY, digitEdits: digitEdits, intSheet: intSheet, rules: rules, check: check, arrowFix: arrowFix, hours: hours, swap17: swap17, blocking: blocking, needReread: needReread, build: build, run: run, stop: stop, key: key,
     problems: function (m, ck) { return X().problems(m, ck || check(m)); } };
   if (isNode) module.exports = api; else root.WRSiusV3 = api;

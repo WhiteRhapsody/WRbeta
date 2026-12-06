@@ -54,10 +54,55 @@
     p.then(done, done); return p;
   }
   function kill(w) { if (!w || w._kill) return; w._kill = 1; if (!w._n) { w._kill = 2; try { quiet(w.terminate()); } catch (e) {} } }
+  function sharedX() { return !CFG.workers && root.WRSiusX && root.WRSiusX.getPool && root.WRSiusX.track && root.WRSiusX.nWorkers ? root.WRSiusX : null; }
+  function getSharedPool() { var sx = sharedX(); return sx ? sx.getPool(sx.nWorkers()) : getPool(nWorkers()); }
   function stop() { gen++; var ws = pool; pool = []; pending = []; ws.forEach(kill); }
+  /* ---------- plan2 背景平行 Worker 池（避免 X0 全頁切段阻塞主執行緒） ---------- */
+  var XW = null, xwSeq = 0;
+  function ensureX0PrepPool() {
+    if (XW || typeof Worker === 'undefined' || typeof Blob === 'undefined' || !I() || !I()._init) return XW;
+    XW = [];
+    var hc = (root.navigator && navigator.hardwareConcurrency) || 4, n = Math.min(3, Math.max(1, hc >> 1)), url;
+    var src = '(' + I()._init.toString() + ')(self);' +
+      'function rotG(G,k){k=((k%4)+4)%4;if(!k)return G;var w=G.w,h=G.h,W=k%2?h:w,H=k%2?w:h,o=new Uint8ClampedArray(w*h),g=G.g,x,y;for(y=0;y<h;y++){var r=y*w;for(x=0;x<w;x++){var nx,ny;if(k===1){nx=h-1-y;ny=x;}else if(k===2){nx=w-1-x;ny=h-1-y;}else{nx=y;ny=w-1-x;}o[ny*W+nx]=g[r+x];}}return{g:o,w:W,h:H};}' +
+      'onmessage=function(e){var d=e.data;try{var t0=Date.now(),G=d.rotK?rotG(d.G,d.rotK):d.G,pl=self.WRSiusXImg0.plan2(G,{v:d.v,mult:d.mult}),tr=[],seen=typeof Set!=="undefined"?new Set():null;' +
+      'pl.passes.forEach(function(p){p.parts.forEach(function(pt){pt.bmp=self.WRSiusXImg0.grayToBMP(pt);if(seen){if(!seen.has(pt.g.buffer)){seen.add(pt.g.buffer);tr.push(pt.g.buffer);}if(!seen.has(pt.bmp.buffer)){seen.add(pt.bmp.buffer);tr.push(pt.bmp.buffer);}}});});' +
+      'var outG=d.keepG?G:null;if(outG&&seen&&!seen.has(outG.g.buffer)){seen.add(outG.g.buffer);tr.push(outG.g.buffer);}' +
+      'postMessage({id:d.id,G:outG,pl:pl,ms:Date.now()-t0},seen?tr:[]);}catch(err){postMessage({id:d.id,err:String(err&&err.message||err)});}};';
+    try { url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })); } catch (e) { XW = null; return null; }
+    for (var i = 0; i < n; i++) {
+      try {
+        var w = new Worker(url), P0 = { w: w, cb: {}, dead: 0 };
+        (function (P) {
+          w.onmessage = function (e) { var m = e.data, c = P.cb[m.id]; delete P.cb[m.id]; if (c) { if (m.err) c[1](new Error(m.err)); else c[0](m); } };
+          w.onerror = function () { P.dead = 1; for (var k in P.cb) P.cb[k][1](new Error('x0prep-err')); P.cb = {}; };
+        })(P0);
+        XW.push(P0);
+      } catch (e) {}
+    }
+    try { URL.revokeObjectURL(url); } catch (e) {}
+    if (!XW.length) XW = null;
+    return XW;
+  }
+  function runPlan2Async(G, rotK, v, mult, keepG, slotIdx) {
+    var xws = ensureX0PrepPool();
+    if (xws && xws.length) {
+      var P = xws[(slotIdx || 0) % xws.length];
+      if (!P.dead) {
+        var id = ++xwSeq;
+        // 傳複本進 worker 以免破壞 grayCache 共享的原圖緩衝區
+        var copyG = { g: new Uint8ClampedArray(G.g), w: G.w, h: G.h };
+        return new Promise(function (res, rej) { P.cb[id] = [res, rej]; P.w.postMessage({ id: id, G: copyG, rotK: rotK || 0, v: v, mult: mult, keepG: !!keepG }, [copyG.g.buffer]); })
+          .catch(function () { var t1 = now(), R = rotK ? rotG(G, rotK) : G; return { G: keepG ? R : null, pl: I().plan2(R, { v: v, mult: mult }), ms: now() - t1 }; });
+      }
+    }
+    var t0 = now(), R0 = rotK ? rotG(G, rotK) : G;
+    return Promise.resolve({ G: keepG ? R0 : null, pl: I().plan2(R0, { v: v, mult: mult }), ms: now() - t0 });
+  }
   /* ---------- 照片 → 灰階 ---------- */
   function fileToGray(file) {
-    var MAXPX = 24e6;
+    if (root.WRSiusX && root.WRSiusX.fileToGray) return root.WRSiusX.fileToGray(file);
+    var MAXPX = 14e6;
     var draw = function (src, w, h) {
       var k = Math.min(1, Math.sqrt(MAXPX / (w * h))), W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k));
       var c = document.createElement('canvas'); c.width = W; c.height = H; var x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(src, 0, 0, W, H);
@@ -68,7 +113,11 @@
     return viaImg();
   }
   function grayCanvas(G) { var c = document.createElement('canvas'); c.width = G.w; c.height = G.h; var x = c.getContext('2d'), id = x.createImageData(G.w, G.h); I().toRGBA(G, id.data); x.putImageData(id, 0, 0); return c; }
-  function rec(w, G, my, blocks) { var c = grayCanvas(G); return track(w, c, blocks).then(function (r) { c.width = c.height = 1; if (my !== gen) throw CANCEL; return r; }, function (e) { c.width = c.height = 1; if (my !== gen) throw CANCEL; throw e; }); }
+  function grayImg(G) { return G && G.bmp ? G.bmp : (G instanceof Uint8Array) ? G : (I().grayToBMP ? I().grayToBMP(G) : grayCanvas(G)); }
+  function rec(w, G, my, blocks) {
+    var im = grayImg(G), sx = sharedX(), fn = sx ? sx.track : track;
+    return fn(w, im, blocks).then(function (r) { if (im.width) im.width = im.height = 1; if (my !== gen) throw CANCEL; return r; }, function (e) { if (im.width) im.width = im.height = 1; if (my !== gen) throw CANCEL; throw e; });
+  }
   /* ---------- 自動轉正（原型 (e)）：0/90/180/270 度各取中間一塊給 Tesseract 讀，依「時間、座標、Subtotal 等字」計分 ---------- */
   function rotG(G, k) { k = ((k % 4) + 4) % 4; if (!k) return G; var w = G.w, h = G.h, W = k % 2 ? h : w, H = k % 2 ? w : h, o = new Uint8ClampedArray(w * h), g = G.g, x, y;
     for (y = 0; y < h; y++) { var r = y * w; for (x = 0; x < w; x++) { var nx, ny; if (k === 1) { nx = h - 1 - y; ny = x; } else if (k === 2) { nx = w - 1 - x; ny = h - 1 - y; } else { nx = y; ny = w - 1 - x; } o[ny * W + nx] = g[r + x]; } }
@@ -116,22 +165,35 @@
   // 一張照片：解碼 → 轉正 → 切段（plan2）；回傳 { G, o, pl, T }。ws 可以是 worker 陣列或 Promise（解碼不用等 worker 載好）
   // rd/sius-100：轉正的試讀（Tesseract，在 worker 裡）送出去之後，主執行緒先照「最可能的方向」（直的照片＝不轉、橫的＝轉 270 度，也就是試讀的第一個方向）切段；
   //   試讀結果真的是那個方向（幾乎都是）→ 直接用，省下等試讀的 1 秒多；不是 → 照以前用試讀的方向重切（結果跟以前完全一樣）
-  function prepOne(file, ws, my) {
+  function prepOne(file, ws, my, knownRot, slotIdx) {
     var Tp = { decode: 0, orient: 0, segment: 0 }, ta = now(), G;
     return fileToGray(file).then(function (g) { if (my !== gen) throw CANCEL; G = g; Tp.decode = now() - ta;
-      var k0 = G.w > G.h ? 3 : 0, spec = null, specP = null;
-      if (CFG.specPlan !== 0 && !orientImpl) specP = new Promise(function (res) { setTimeout(function () { if (my !== gen) return res(null); try { var t1 = now(), R = rotG(G, k0); spec = { k: k0, G: R, pl: I().plan2(R, { v: CFG }), t0: t1, ms: now() - t1 }; } catch (e) { spec = null; } res(spec); }, CFG.specDelay == null ? 60 : CFG.specDelay); });
+      if (knownRot != null && !orientImpl) {
+        var kr = (((Math.round(knownRot / 90)) % 4) + 4) % 4;
+        return runPlan2Async(G, kr, CFG, 1, true, slotIdx).then(function (pr) {
+          if (my !== gen) throw CANCEL;
+          Tp.segment = pr.ms;
+          return { G: pr.G || (kr ? rotG(G, kr) : G), o: { k: kr, tried: [[kr * 90, 99]] }, pl: pr.pl, T: Tp };
+        });
+      }
+      var k0 = G.w > G.h ? 3 : 0, specP = null;
+      if (CFG.specPlan !== 0 && !orientImpl) specP = runPlan2Async(G, k0, CFG, 1, true, slotIdx).then(function (pr) { return { k: k0, G: pr.G, pl: pr.pl, t0: now() - pr.ms, ms: pr.ms }; }, function () { return null; });
       return Promise.resolve(ws).then(function (ws2) { if (my !== gen) throw CANCEL; var tb = now();
-        return autoOrient(G, ws2, my).then(function (o) { if (my !== gen) throw CANCEL; Tp.orient = now() - tb; return Promise.resolve(specP).then(function (sp) { if (my !== gen) throw CANCEL; var k = ((o.k || 0) % 4 + 4) % 4, pl, tc = now();
-          if (sp && sp.k === k) { G = sp.G; pl = sp.pl; Tp.segment = sp.ms; tc = sp.t0; Tp.spec = 1; } else { if (o.k) G = rotG(G, o.k); pl = I().plan2(G, { v: CFG }); Tp.segment = now() - tc; if (sp) Tp.spec = 0; }
-          if (root.__wrTL) root.__wrTL.push({ e: 'main', k: 'xDecode', t0: Math.round(ta), t1: Math.round(ta + Tp.decode) }, { e: 'main', k: 'xPlan2', t0: Math.round(tc), t1: Math.round(tc + Tp.segment) }); return { G: G, o: o, pl: pl, T: Tp };
+        return autoOrient(G, ws2, my).then(function (o) { if (my !== gen) throw CANCEL; Tp.orient = now() - tb; return Promise.resolve(specP).then(function (sp) { if (my !== gen) throw CANCEL; var k = ((o.k || 0) % 4 + 4) % 4, tc = now();
+          if (sp && sp.k === k && sp.pl) { Tp.segment = sp.ms; tc = sp.t0; Tp.spec = 1; return { G: sp.G || (k ? rotG(G, k) : G), o: o, pl: sp.pl, T: Tp }; }
+          return runPlan2Async(G, k, CFG, 1, true, slotIdx).then(function (pr2) {
+            if (my !== gen) throw CANCEL;
+            Tp.segment = pr2.ms; if (sp) Tp.spec = 0;
+            if (root.__wrTL) root.__wrTL.push({ e: 'main', k: 'xDecode', t0: Math.round(ta), t1: Math.round(ta + Tp.decode) }, { e: 'main', k: 'xPlan2', t0: Math.round(tc), t1: Math.round(tc + Tp.segment) });
+            return { G: pr2.G || (k ? rotG(G, k) : G), o: o, pl: pr2.pl, T: Tp };
+          });
         }); });
       });
     });
   }
   // rd/sius-100：先準備下一張（Promise；失敗由 run() 那邊接）
-  function prep(file) { var my = gen, p = prepOne(file, getPool(nWorkers()), my); quiet(p); return p; }
-  /* files：File[]；opt：{ onProgress(p, phase), cancelled(), imgBase, targetId, pre（第 1 張已經準備好的 Promise）, onPlanned() } */
+  function prep(file) { var my = gen, p = prepOne(file, getSharedPool(), my); quiet(p); return p; }
+  /* files：File[]；opt：{ onProgress(p, phase), cancelled(), imgBase, targetId, rot, pre（第 1 張已經準備好的 Promise）, onPlanned() } */
   function run(files, opt) {
     opt = opt || {};
     var prog = opt.onProgress || function () {}, nf = files.length, base0 = opt.imgBase || 0, my = gen, t0 = now();
@@ -139,23 +201,41 @@
     var done = 0, total = 1; function tick() { done++; prog(Math.min(0.99, 0.1 + 0.88 * done / Math.max(1, total)), 'read'); }
     var chk = function () { if (my !== gen || (opt.cancelled && opt.cancelled())) throw CANCEL; };
     prog(0.02, 'load');
-    var nW = nWorkers(); info.workers = nW;
-    var poolP = getPool(nW); quiet(poolP); // worker 載入跟照片解碼同時進行
-    var jobs = [], k = 0, p0 = nf ? (opt.pre || prepOne(files[0], poolP, my)) : null; if (p0) quiet(p0); // rd/sius-100：第 1 張的解碼不等 worker 載好
-    function prep(ws) {
+    var sx = sharedX(), nW = sx ? sx.nWorkers() : nWorkers(); info.workers = nW;
+    var poolP = getSharedPool(); quiet(poolP); // 共用 WRSiusX 已熱啟動的 worker 池
+    var rotAt = function (idx) { return opt.rot && opt.rot[base0 + idx] != null ? opt.rot[base0 + idx] : null; };
+    var jobs = [];
+    // 若呼叫端已提供轉正角度（或無自訂 orientImpl），所有照片平行切段，不再逐張序列等待
+    var prepsAll = (!orientImpl && opt.rot) ? files.map(function (f, idx) {
+      var pr = idx === 0 && opt.pre ? opt.pre : prepOne(f, poolP, my, rotAt(idx), idx);
+      quiet(pr); return pr;
+    }) : null;
+    var k = 0, p0 = !prepsAll && nf ? (opt.pre || prepOne(files[0], poolP, my, rotAt(0), 0)) : null; if (p0) quiet(p0);
+    function prepLoop(ws) {
+      if (prepsAll) {
+        return Promise.all(prepsAll).then(function (Ps) {
+          chk();
+          Ps.forEach(function (P, idx) {
+            var G = P.G, pl = P.pl; T.decode += P.T.decode; T.orient += P.T.orient; T.segment += P.T.segment; grays[idx] = G;
+            info.images.push({ img: base0 + idx, w: G.w, h: G.h, rot: P.o.k * 90, tried: P.o.tried, parts: pl.passes.map(function (p) { return p.kind + ':' + p.parts.length; }).join(' ') });
+            pl.passes.forEach(function (p, pk) { if (opt.light && pk > 0) return; jobs.push({ img: base0 + idx, kind: p.kind, parts: p.parts }); });
+          });
+          if (opt.onPlanned) try { opt.onPlanned(); } catch (e) {}
+        });
+      }
       if (k >= nf) { if (opt.onPlanned) try { opt.onPlanned(); } catch (e) {} return Promise.resolve(); }
       chk(); var idx = k++;
-      // rd/sius-100：呼叫端可以先把下一張照片的解碼／轉正／切段做好（opt.pre：Promise<prepOne 的結果>），跟這張的 OCR 同時進行
-      var pp = idx === 0 ? p0 : prepOne(files[idx], ws, my);
+      var pp = idx === 0 ? p0 : prepOne(files[idx], ws, my, rotAt(idx), idx);
       return pp.then(function (P) {
         chk(); var G = P.G, pl = P.pl; T.decode += P.T.decode; T.orient += P.T.orient; T.segment += P.T.segment; grays[idx] = G;
         info.images.push({ img: base0 + idx, w: G.w, h: G.h, rot: P.o.k * 90, tried: P.o.tried, parts: pl.passes.map(function (p) { return p.kind + ':' + p.parts.length; }).join(' ') });
-        pl.passes.forEach(function (p, pk) { if (opt.light && pk > 0) return; jobs.push({ img: base0 + idx, kind: p.kind, parts: p.parts }); }); // v3.1.0：多張照片的第 2 張起只用第一種讀法（快），再針對還沒綠的行補讀
-      }).then(function () { return prep(ws); });
+        pl.passes.forEach(function (p, pk) { if (opt.light && pk > 0) return; jobs.push({ img: base0 + idx, kind: p.kind, parts: p.parts }); });
+      }).then(function () { return prepLoop(ws); });
     }
     var RR = root.WRSiusReread0, ropt = { cancelled: opt.cancelled, keepGeo: !!(RR && RR.CFG.on), geo: [] };
     var mk = function (k) { T[k] = now() - t0; }; // rd/sius-v346：x0 拆時（從 x0 開始算的毫秒數）
     return poolP.then(function (ws) {
+      info.workers = ws.length;
       mk('wPool'); chk(); prog(0.08, 'read');
       // v3.1.0：還有讀不到／對不上的 → 行距缺口、兩行黏一起、讀不完整的行：箭頭塗白、發號範圍外塗白、放大 2 倍再讀（WRSiusReread）
       var reread = function () {
@@ -167,7 +247,7 @@
         total += jobs2.length; info.reread = jobs2.length; T.nRr = jobs2.length; var trr = now();
         return readAll(ws, jobs2, tick, { cancelled: opt.cancelled }, my).then(function (ts3) { ts3.forEach(function (t, ji) { passes.push({ img: jobs2[ji].img, kind: 'rr2x', lines: t.text.split('\n') }); }); T.ocr += now() - tm; T.ocrRr = now() - trr; mk('wRrEnd'); });
       };
-      return prep(ws).then(function () {
+      return prepLoop(ws).then(function () {
         chk(); total = 0; jobs.forEach(function (j) { total += j.parts.length; });
         mk('wPrepEnd'); T.n1 = total; var td = now();
         return readAll(ws, jobs, tick, ropt, my).then(function (ts) {
@@ -179,10 +259,15 @@
           if (opt.light) { T.ocr += now() - td; ropt.keepGeo = false; return (need || (opt.focus && Object.keys(opt.focus).length)) ? reread() : (ropt.geo = [], undefined); }
           if (!need) { T.ocr += now() - td; ropt.geo = []; return; }
           ropt.keepGeo = false;
-          var tm = now(), more = grays.map(function (G, idx) { var p = I().plan2(G, { v: CFG, mult: 0.8 }).passes[0]; return { img: base0 + idx, kind: 'strips08', parts: p.parts }; });
-          T.segment += now() - tm; T.seg08 = now() - tm; T.ocr += tm - td; var te = now();
-          total += more.reduce(function (a, j) { return a + j.parts.length; }, 0); T.n08 = more.reduce(function (a, j) { return a + j.parts.length; }, 0);
-          return readAll(ws, more, tick, ropt, my).then(function (ts2) { ts2.forEach(function (t, ji) { var ps = { img: more[ji].img, kind: more[ji].kind, lines: t.text.split('\n') }; if (t.arrows) ps.lineArrows = t.arrows; if (t.minus) ps.lineMinus = t.minus; passes.push(ps); }); T.ocr += now() - te; T.ocr08 = now() - te; mk('wOcr08End'); info.more = true; }).then(reread);
+          var tm = now(), v08 = {}; for (var vk in CFG) v08[vk] = CFG[vk]; v08.pass2 = null; v08.keepCol = 0; // strips08 只要第一組切段，省去白算一次丟掉的 pass2
+          return Promise.all(grays.map(function (G, idx) {
+            return runPlan2Async(G, 0, v08, 0.8, false, idx).then(function (pr) { return { img: base0 + idx, kind: 'strips08', parts: pr.pl.passes[0].parts }; });
+          })).then(function (more) {
+            chk();
+            T.segment += now() - tm; T.seg08 = now() - tm; T.ocr += tm - td; var te = now();
+            total += more.reduce(function (a, j) { return a + j.parts.length; }, 0); T.n08 = more.reduce(function (a, j) { return a + j.parts.length; }, 0);
+            return readAll(ws, more, tick, ropt, my).then(function (ts2) { ts2.forEach(function (t, ji) { var ps = { img: more[ji].img, kind: more[ji].kind, lines: t.text.split('\n') }; if (t.arrows) ps.lineArrows = t.arrows; if (t.minus) ps.lineMinus = t.minus; passes.push(ps); }); T.ocr += now() - te; T.ocr08 = now() - te; mk('wOcr08End'); info.more = true; }).then(reread);
+          });
         });
       });
     }).then(function () {
@@ -196,8 +281,7 @@
     opt = opt || {}; var my = gen, t0 = now(), T = {};
     crops = (crops || []).filter(function (c) { return c && c.G && c.G.g; });
     if (!crops.length) return Promise.resolve({ crops: [], timing: { total: 0 } });
-    var nW = nWorkers();
-    return getPool(nW).then(function (ws) {
+    return getSharedPool().then(function (ws) {
       T.wPool = Math.round(now() - t0); var to = now(), out = new Array(crops.length), qi = 0;
       function lane(w) {
         if (my !== gen || (opt.cancelled && opt.cancelled())) return Promise.reject(CANCEL);

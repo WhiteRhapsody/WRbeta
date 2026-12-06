@@ -59,7 +59,7 @@
     }), CFG.loadTimeout).catch(function (e) { ld = null; dead = 1; if (detRef) try { detRef.release(); } catch (er) {} throw e; });
     return ld;
   }
-  function warm() { try { loadRec().catch(function () {}); } catch (e) {} }
+  function warm() { try { load().then(function () { try { detWorkers(); } catch (e) {} }).catch(function () {}); } catch (e) {} }
   function stop() { gen++; }
   /* ---------- 影像小工具（灰階 G＝{ g:Uint8ClampedArray, w, h }） ---------- */
   function shrink(G, k) { // 盒狀縮小 k 倍（整數）
@@ -95,7 +95,7 @@
     for (y = b.y0; y <= b.y1; y += 2) for (x = xa; x <= xb; x += 2) v.push(g[y * w + x]);
     var pm = med(v), gap = Math.max(6, Math.round(h * 0.06));
     for (y = b.y1 + 1; y < h; y++) {
-      var a = []; for (x = xa; x <= xb; x++) a.push(g[y * w + x]); var m = med(a.slice()); if (m < 0.7 * pm) break;
+      var a = []; for (x = xa; x <= xb; x++) a.push(g[y * w + x]); var m = med(a); if (m < 0.7 * pm) break;
       var ink = 0; for (x = 0; x < a.length; x++) if (a[x] < m - 40) ink++;
       if (ink >= 2) last = y; else if (y - (last >= 0 ? last : b.y1) > gap) break;
     }
@@ -252,40 +252,69 @@
     })();
     return RW;
   }
-  function recognize(S, G, boxes, my, tick) {
-    var ort = root.ort, H = CFG.recH, order = boxes.map(function (b, i) { return i; }).sort(function (a, b) { return boxes[a].w / boxes[a].h - boxes[b].w / boxes[b].h; }), out = new Array(boxes.length), i = 0, done = 0;
-    function batch() { // 下一批的輸入（右邊補 0＝灰）
-      var ids = order.slice(i, i + CFG.batch); i += ids.length;
-      var mr = CFG.recMinW / H; ids.forEach(function (j) { mr = Math.max(mr, boxes[j].w / boxes[j].h); });
-      var Wb = Math.min(CFG.recMaxW, Math.ceil(H * mr)), data = new Float32Array(ids.length * 3 * H * Wb);
-      ids.forEach(function (j, bi) {
-        var b = boxes[j], w = Math.max(8, Math.min(Wb, Math.ceil(H * b.w / b.h))), one = sample(G, b, w), plane = H * Wb;
-        for (var c = 0; c < 3; c++) for (var y = 0; y < H; y++) data.set(one.subarray(c * H * w + y * w, c * H * w + y * w + w), bi * 3 * plane + c * plane + y * Wb);
-      });
-      return { ids: ids, Wb: Wb, data: data };
+  function makeOrder(boxes) {
+    return boxes.map(function (b, i) { return i; }).sort(function (a, b) { return boxes[a].w / boxes[a].h - boxes[b].w / boxes[b].h; });
+  }
+  function makeBatch(G, boxes, ids) { // 一批的輸入（右邊補 0＝灰）
+    var H = CFG.recH, mr = CFG.recMinW / H;
+    ids.forEach(function (j) { mr = Math.max(mr, boxes[j].w / boxes[j].h); });
+    var Wb = Math.min(CFG.recMaxW, Math.ceil(H * mr)), data = new Float32Array(ids.length * 3 * H * Wb);
+    ids.forEach(function (j, bi) {
+      var b = boxes[j], w = Math.max(8, Math.min(Wb, Math.ceil(H * b.w / b.h))), one = sample(G, b, w), plane = H * Wb;
+      for (var c = 0; c < 3; c++) for (var y = 0; y < H; y++) data.set(one.subarray(c * H * w + y * w, c * H * w + y * w + w), bi * 3 * plane + c * plane + y * Wb);
+    });
+    return { ids: ids, Wb: Wb, data: data };
+  }
+  function runRecMain(S, B) {
+    var ort = root.ort, H = CFG.recH, feeds = {};
+    feeds[S.rec.inputNames[0]] = new ort.Tensor('float32', B.data, [B.ids.length, 3, H, B.Wb]);
+    return S.rec.run(feeds).then(function (r) { try { feeds[S.rec.inputNames[0]].dispose(); } catch (e) {} B.data = null; var t = r[S.rec.outputNames[0]]; return { dims: t.dims, data: t.data }; });
+  }
+  function decodeRecBatch(S, B, dims, P, out) {
+    var T = dims[1], C = dims[2];
+    B.ids.forEach(function (j, bi) {
+      var s = '', last = 0, sc = 0, nc = 0;
+      for (var k = 0; k < T; k++) { var off = (bi * T + k) * C, bj = 0, bv = -Infinity; for (var c = 0; c < C; c++) { var v = P[off + c]; if (v > bv) { bv = v; bj = c; } }
+        if (bj && bj !== last) { s += S.keys[bj] || ''; sc += bv; nc++; } last = bj; }
+      out[j] = { text: s, score: nc ? sc / nc : 0 };
+    });
+  }
+  function runProbeBatch(S, G, boxes, ids, slotIdx, my) {
+    if (my !== gen) return Promise.reject(CANCEL);
+    var B = makeBatch(G, boxes, ids), H = CFG.recH, rws = recWorkers().filter(function (R) { return !R.dead; });
+    var t0r = now(), pick = rws.length && slotIdx > 0 ? rws[(slotIdx - 1) % rws.length] : null;
+    var p = pick ? pick.ready.then(function () { return pick.run(B.data, [B.ids.length, 3, H, B.Wb]); }).then(function (r) { B.data = null; return r; }, function () { pick.dead = 1; return runRecMain(S, B); }) : runRecMain(S, B);
+    return p.then(function (r) {
+      if (my !== gen) throw CANCEL;
+      if (root.__wrTL) root.__wrTL.push({ e: 'pprec', n: B.ids.length, W: B.Wb, t0: Math.round(t0r), t1: Math.round(now()) });
+      var out = new Array(boxes.length); decodeRecBatch(S, B, r.dims, r.data, out); return out;
+    });
+  }
+  function recognize(S, G, boxes, my, tick, preOut) {
+    if (!boxes.length) return Promise.resolve([]);
+    var H = CFG.recH, order = makeOrder(boxes), batches = [], out = preOut ? preOut.slice() : new Array(boxes.length), bi = 0, done = 0;
+    for (var k = 0; k < order.length; k += CFG.batch) {
+      var ids = order.slice(k, k + CFG.batch);
+      if (preOut && ids.every(function (j) { return out[j] != null; })) done += ids.length;
+      else batches.push(ids);
     }
-    function decode(B, dims, P) {
-      var T = dims[1], C = dims[2];
-      B.ids.forEach(function (j, bi) {
-        var s = '', last = 0, sc = 0, nc = 0;
-        for (var k = 0; k < T; k++) { var off = (bi * T + k) * C, bj = 0, bv = -Infinity; for (var c = 0; c < C; c++) { var v = P[off + c]; if (v > bv) { bv = v; bj = c; } }
-          if (bj && bj !== last) { s += S.keys[bj] || ''; sc += bv; nc++; } last = bj; }
-        out[j] = { text: s, score: nc ? sc / nc : 0 };
-      });
-      done += B.ids.length; if (tick) tick(done / order.length);
-    }
+    if (!batches.length) { if (tick) tick(1); return Promise.resolve(out); }
     function lane(runB) { // 一路：一直拿下一批來跑，拿完為止
       if (my !== gen) return Promise.reject(CANCEL);
-      if (i >= order.length) return Promise.resolve();
-      var B = batch(), t0r = now();
-      return runB(B).then(function (r) { if (root.__wrTL) root.__wrTL.push({ e: 'pprec', n: B.ids.length, W: B.Wb, t0: Math.round(t0r), t1: Math.round(now()) }); decode(B, r.dims, r.data); return lane(runB); });
+      if (bi >= batches.length) return Promise.resolve();
+      var B = makeBatch(G, boxes, batches[bi++]), t0r = now();
+      return runB(B).then(function (r) {
+        if (root.__wrTL) root.__wrTL.push({ e: 'pprec', n: B.ids.length, W: B.Wb, t0: Math.round(t0r), t1: Math.round(now()) });
+        decodeRecBatch(S, B, r.dims, r.data, out);
+        done += B.ids.length; if (tick) tick(done / order.length);
+        return lane(runB);
+      });
     }
-    var main = function (B) { var feeds = {}; feeds[S.rec.inputNames[0]] = new ort.Tensor('float32', B.data, [B.ids.length, 3, H, B.Wb]);
-      return S.rec.run(feeds).then(function (r) { try { feeds[S.rec.inputNames[0]].dispose(); } catch (e) {} B.data = null; var t = r[S.rec.outputNames[0]]; return { dims: t.dims, data: t.data }; }); };
+    var main = function (B) { return runRecMain(S, B); };
     var lanes = [lane(main)];
     // 另外的 rec worker：已經載好的才加入（還沒好就不等）；某一批失敗 → 那一批改由主 session 重跑，這一路停掉
-    if (order.length > CFG.batch * 2) recWorkers().forEach(function (R) { if (R.dead) return;
-      var runW = function (B) { return R.run(B.data, [B.ids.length, 3, H, B.Wb]).then(function (r) { B.data = null; return r; }, function (e) { R.dead = 1; return main(B); }); };
+    if (batches.length > 2) recWorkers().forEach(function (R) { if (R.dead) return;
+      var runW = function (B) { return R.run(B.data, [B.ids.length, 3, H, B.Wb]).then(function (r) { B.data = null; return r; }, function () { R.dead = 1; return main(B); }); };
       lanes.push(R.ready.then(function () { return lane(runW); }, function () {})); });
     return Promise.all(lanes).then(function () { return out; });
   }
@@ -332,7 +361,7 @@
           g = null;
           if (rk != null) G = rotG(G0, Math.round(rk / 90));
           else { var best = null, sk = Math.max(1, Math.ceil(Math.max(G0.w, G0.h) / 900)), Sm = CFG.fastUp !== 0 && sk > 1 ? shrink(G0, sk) : G0; // rd/sius-race-wr：先縮小再轉 4 個方向計分，只把選中的方向轉成大圖
-            [0, 1, 2, 3].forEach(function (q) { var R = rotG(Sm, q), sc = uprightScore(R); if (!best || sc > best.s) best = { s: sc, k: q }; }); G = rotG(G0, best.k); rk = best.k * 90; }
+            [0, 3, 1, 2].forEach(function (q) { var R = rotG(Sm, q), sc = uprightScore(R); if (!best || sc > best.s) best = { s: sc, k: q }; }); G = rotG(G0, best.k); rk = best.k * 90; }
           G0 = null; T.orient += now() - tb; var tc = now(), given = opt.rot && opt.rot[base0 + idx] != null;
           if (root.__wrTL) root.__wrTL.push({ e: 'main', k: 'ppDecode' + idx, t0: Math.round(ta), t1: Math.round(tb) }, { e: 'main', k: 'ppOrient' + idx, t0: Math.round(tb), t1: Math.round(tc) });
           var bands = opt.bands && opt.bands[base0 + idx];
@@ -352,21 +381,31 @@
           }
           return detect(S, G, my, opt.det).then(function (boxes) {
             T.det += now() - tc; chk(); if (root.__wrTL) root.__wrTL.push({ e: 'ppdet', k: 'det' + idx, t0: Math.round(tc), t1: Math.round(now()) });
-            if (given || boxes.length < 4) return boxes;
-            // 投影只分得出橫／直，分不出正／倒：拿最寬的 8 個框，正著讀跟轉 180 度讀比把握，倒的比較好 → 整張轉 180 度重新偵測
-            var te = now(), top = boxes.slice().sort(function (a, b) { return b.w - a.w; }).slice(0, 16), flip = top.map(function (b) { return { cx: b.cx, cy: b.cy, ux: -b.ux, uy: -b.uy, vx: -b.vx, vy: -b.vy, w: b.w, h: b.h }; });
-            // 比的是「讀起來像小白單」的程度（時間 mm:ss.ss、座標 x.xx/、Subtotal 等字；跟原引擎轉正同一套 oScore），同分再比把握
-            var mean = function (rs) { return rs.reduce(function (a, r) { return a + (r ? r.score : 0); }, 0) / Math.max(1, rs.length); };
-            var osc = function (rs) { var t = rs.map(function (r) { return norm(r ? r.text : ''); }).join('\n'); return root.WRSiusX && root.WRSiusX.oScore ? root.WRSiusX.oScore(t) : (t.match(/\d{2}:\d{2}\.\d{2}/g) || []).length; };
-            return recognize(S, G, top, my).then(function (r1) { return recognize(S, G, flip, my).then(function (r2) {
-              T.orient += now() - te; var s1 = osc(r1), s2 = osc(r2); info.flip = (info.flip || []).concat([[s1, s2]]);
-              if (s2 < s1 || (s2 === s1 && mean(r2) <= mean(r1) + 0.1)) return boxes;
-              G = rotG(G, 2); rk = (rk + 180) % 360; var tf = now();
-              return detect(S, G, my, opt.det).then(function (b2) { T.det += now() - tf; return b2; });
-            }); });
-          }).then(function (boxes) {
-            chk(); var td = now();
-            return recognize(S, G, boxes, my, function (p) { prog((idx + 0.3 + 0.7 * p) / nf); }).then(function (recs) {
+            if (given || boxes.length < 4) return { boxes: boxes, preOut: null };
+            // 投影只分得出橫／直，分不出正／倒：先拿最寬的一整批（跟正式辨識完全同分批）試讀一次；
+            //   若已讀出足夠的小白單時間／座標／小計特徵（osc ≥ 6）＝確定正向，這批辨識結果直接留給後面沿用（零額外推論開銷）！
+            //   只有正向特徵不足（例如倒拍 180°）才跑正／倒 16 框對決。
+            var te = now(), osc = function (rs) { var t = rs.map(function (r) { return norm(r ? r.text : ''); }).join('\n'); return root.WRSiusX && root.WRSiusX.oScore ? root.WRSiusX.oScore(t) : (t.match(/\d{2}:\d{2}\.\d{2}/g) || []).length; };
+            var ord0 = makeOrder(boxes), bIds = []; for (var bk = 0; bk < ord0.length; bk += CFG.batch) bIds.push(ord0.slice(bk, bk + CFG.batch));
+            var pIdx = bIds.length >= 2 && bIds[bIds.length - 1].length < CFG.batch ? bIds.length - 2 : bIds.length - 1, pIds = bIds[pIdx];
+            return runProbeBatch(S, G, boxes, pIds, idx, my).then(function (preOut) {
+              var sp = osc(pIds.map(function (j) { return preOut[j]; }));
+              if (sp >= 6) {
+                T.orient += now() - te; info.flip = (info.flip || []).concat([[sp, -1]]);
+                return { boxes: boxes, preOut: preOut };
+              }
+              var top = boxes.slice().sort(function (a, b) { return b.w - a.w; }).slice(0, 16), flip = top.map(function (b) { return { cx: b.cx, cy: b.cy, ux: -b.ux, uy: -b.uy, vx: -b.vx, vy: -b.vy, w: b.w, h: b.h }; });
+              var mean = function (rs) { return rs.reduce(function (a, r) { return a + (r ? r.score : 0); }, 0) / Math.max(1, rs.length); };
+              return recognize(S, G, top, my).then(function (r1) { return recognize(S, G, flip, my).then(function (r2) {
+                T.orient += now() - te; var s1 = osc(r1), s2 = osc(r2); info.flip = (info.flip || []).concat([[s1, s2]]);
+                if (s2 < s1 || (s2 === s1 && mean(r2) <= mean(r1) + 0.1)) return { boxes: boxes, preOut: preOut };
+                G = rotG(G, 2); rk = (rk + 180) % 360; var tf = now();
+                return detect(S, G, my, opt.det).then(function (b2) { T.det += now() - tf; return { boxes: b2, preOut: null }; });
+              }); });
+            });
+          }).then(function (st) {
+            var boxes = st.boxes; chk(); var td = now();
+            return recognize(S, G, boxes, my, function (p) { prog((idx + 0.3 + 0.7 * p) / nf); }, st.preOut).then(function (recs) {
               T.rec += now() - td;
               var L = lines(boxes, recs);
               if (Gt && rk % 360 !== 0) Gt = null;

@@ -55,11 +55,12 @@
     p.then(done, done); return p;
   }
   function kill(w) { if (!w || w._kill) return; w._kill = 1; if (!w._n) { w._kill = 2; try { quiet(w.terminate()); } catch (e) {} } }
-  function stop() { gen++; var ws = pool; pool = []; pending = []; ws.forEach(kill); prepCache = typeof WeakMap !== 'undefined' ? new WeakMap() : null; }
+  function stop() { gen++; var ws = pool; pool = []; pending = []; ws.forEach(kill); prepCache = typeof WeakMap !== 'undefined' ? new WeakMap() : null; clearGrayCache(); }
   function warm() { try { quiet(getPool(nWorkers())); ensurePrepPool(); } catch (e) {} }
 
   /* ---------- 前置處理 Worker 池（平行解碼、裁紙、拉直、切段與 8-bit BMP 封裝） ---------- */
-  var PW = null, prepSeq = 0, prepCache = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+  var PW = null, prepSeq = 0, graySeq = 0, prepCache = typeof WeakMap !== 'undefined' ? new WeakMap() : null, grayCache = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+  function clearGrayCache() { grayCache = typeof WeakMap !== 'undefined' ? new WeakMap() : null; }
   var PREP_SRC = [
     "var COLS={};",
     "function clamp8(v){return v<0?0:v>255?255:v;}",
@@ -86,6 +87,7 @@
     "else if(d.cmd==='orient'){var st=COLS[d.key],G2=rotG(st.rawG,d.rotK),col2=buildCol(G2,st.pitch,st.maxW);st.col=col2;st.rot=d.rotK*90;postMessage({id:d.id,rot:st.rot,w:col2.F.w,h:col2.F.h,pitch:col2.pitch});}",
     "else if(d.cmd==='flip180'){var st2=COLS[d.key],Gf=rotG(st2.rawG,((Math.round((st2.rot||0)/90)+2)%4)),colf=buildCol(Gf,st2.pitch,st2.maxW);st2.col=colf;st2.rot=((st2.rot||0)+180)%360;var stsF=cutStrips(colf.F,colf.m,colf.pitch,d.nSt||2),trF=[];stsF.forEach(function(s){trF.push(s.g.buffer,s.bmp.buffer);});delete COLS[d.key];stsF.forEach(function(s){s.rdC=colf.rdT;s.rdRot=st2.rot;s.rdD=st2.rdD;});postMessage({id:d.id,rot:st2.rot,strips:stsF},trF);}",
     "else if(d.cmd==='cut'){var st3=COLS[d.key];if(!st3||!st3.col){postMessage({id:d.id,strips:[]});return;}var sts=cutStrips(st3.col.F,st3.col.m,st3.col.pitch,d.nSt||2),tr=[];sts.forEach(function(s){tr.push(s.g.buffer,s.bmp.buffer);});sts.forEach(function(s){s.rdC=st3.col.rdT;s.rdRot=st3.rot||0;s.rdD=st3.rdD;});if(!d.keep)delete COLS[d.key];postMessage({id:d.id,strips:sts},tr);}",
+    "else if(d.cmd==='gray'){var bm2=d.bm;if(bm2.width<2||bm2.height<2){bm2.close();postMessage({id:d.id,g:new Uint8ClampedArray(1),w:1,h:1});return;}var mxP=d.maxPx||14000000,k2=Math.min(1,Math.sqrt(mxP/(bm2.width*bm2.height))),W2=Math.max(1,Math.round(bm2.width*k2)),H2=Math.max(1,Math.round(bm2.height*k2)),cv2=new OffscreenCanvas(W2,H2),cx2=cv2.getContext('2d',{willReadFrequently:true});cx2.drawImage(bm2,0,0,W2,H2);bm2.close();var G3=toGray(cx2.getImageData(0,0,W2,H2));postMessage({id:d.id,g:G3.g,w:G3.w,h:G3.h},[G3.g.buffer]);}",
     "else if(d.cmd==='drop'){delete COLS[d.key];postMessage({id:d.id,ok:1});}",
     "}catch(err){postMessage({id:d.id,err:String(err&&err.message||err)});}}"
   ].join('\n');
@@ -135,12 +137,12 @@
     return pr;
   }
   function prewarmFiles(files) {
-    try { warm(); (files || []).forEach(function (f, i) { startPrepFile(f, i); }); } catch (e) {}
+    try { warm(); (files || []).forEach(function (f, i) { startPrepFile(f, i); }); (files || []).forEach(function (f) { quiet(fileToGray(f)); }); } catch (e) {}
   }
 
-  /* ---------- 相容性工具：fileToGray / rotG / oScore ---------- */
-  function fileToGray(file) {
-    var MAXPX = 24e6;
+  /* ---------- 相容性工具：fileToGray（支援背景 Worker 平行解碼＋WeakMap 快取，消除重複主執行緒解碼） / rotG / oScore ---------- */
+  function fileToGrayMain(file, maxPx) {
+    var MAXPX = maxPx || 14e6;
     var draw = function (src, w, h) {
       var k = Math.min(1, Math.sqrt(MAXPX / (w * h))), W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k));
       var c = document.createElement('canvas'); c.width = W; c.height = H; var x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(src, 0, 0, W, H);
@@ -149,6 +151,27 @@
     function viaImg() { return new Promise(function (res, rej) { var u = URL.createObjectURL(file), im = new Image(); im.onload = function () { try { res(draw(im, im.naturalWidth, im.naturalHeight)); } catch (e) { rej(e); } URL.revokeObjectURL(u); }; im.onerror = function () { URL.revokeObjectURL(u); rej(new Error('image')); }; im.src = u; }); }
     if (root.createImageBitmap) return root.createImageBitmap(file, { imageOrientation: 'from-image' }).then(function (bm) { var G = draw(bm, bm.width, bm.height); if (bm.close) bm.close(); return G; }).catch(function () { return viaImg(); });
     return viaImg();
+  }
+  function fileToGray(file) {
+    if (file && typeof file === 'object' && grayCache && grayCache.has(file)) return grayCache.get(file);
+    var MAXPX = 14e6, p = null;
+    if (canFastPrep() && file) {
+      var pws = ensurePrepPool();
+      if (pws && pws.length) {
+        var P = pws[(graySeq++) % pws.length];
+        if (!P.dead) {
+          p = root.createImageBitmap(file, { imageOrientation: 'from-image' }).then(function (bm) {
+            return callPW(P, { cmd: 'gray', bm: bm, maxPx: MAXPX }, [bm]);
+          }).catch(function () { return fileToGrayMain(file, MAXPX); });
+        }
+      }
+    }
+    if (!p) p = fileToGrayMain(file, MAXPX);
+    if (file && typeof file === 'object' && grayCache) {
+      p = p.catch(function (e) { if (grayCache) try { grayCache.delete(file); } catch (er) {} throw e; });
+      grayCache.set(file, p);
+    }
+    return p;
   }
   function grayImg(G) {
     if (I().grayToBMP) return I().grayToBMP(G);
@@ -340,7 +363,7 @@
               });
 
               var confThr = isPistol ? 93.5 : 89.5;
-              var rrJobs = [], ppCrops = [];
+              var rrJobs = [];
               resByImg.forEach(function (O, i) {
                 for (var gi = 0; gi < O.n; gi++) {
                   var tx = O.txt[gi], geo = O.geo[gi], G0 = O.G[gi];
@@ -357,7 +380,6 @@
                   try { cs = RR.plan(G0, tx, geo, I(), { lineSet: lineSet, confThr: confThr, zoom: 1.8 }); } catch (e) { cs = []; }
                   cs.forEach(function (c) {
                     rrJobs.push({ img: base0 + i, G: c.G, bmp: I().grayToBMP(c.G), preArrows: c.preArrows });
-                    if (c.rawG) ppCrops.push({ img: base0 + i, G: c.rawG, hdr: [] });
                   });
                 }
               });
@@ -517,7 +539,7 @@
   }
 
   root.WRSiusX = {
-    run: run, prep: prep, warm: warm, prewarmFiles: prewarmFiles, stop: stop, nWorkers: nWorkers, fileToGray: fileToGray, rowCrop: rowCrop, rowsClear: rowsClear, rowLines: rowLines, rotG: rotG, oScore: oScore,
+    run: run, prep: prep, warm: warm, prewarmFiles: prewarmFiles, stop: stop, nWorkers: nWorkers, getPool: getPool, track: track, grayImg: grayImg, clearGrayCache: clearGrayCache, fileToGray: fileToGray, rowCrop: rowCrop, rowsClear: rowsClear, rowLines: rowLines, rotG: rotG, oScore: oScore,
     merge: function (p, o) { return X().merge(p, o); }, check: function (m) { return X().check(m); },
     setOrient: function (f) { orientImpl = f; }, CFG: CFG
   };

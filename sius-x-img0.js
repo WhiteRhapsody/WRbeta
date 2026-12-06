@@ -9,6 +9,9 @@
  * 不做任何「猜數字」：這裡只把照片整理成比較好讀的樣子，讀字交給 OCR，對不對交給 sius.js 用小計／總分／X·Y 重算去核對。 */
 (function (root) {
   'use strict';
+  function initXImg0(root) {
+  (function (root) {
+  'use strict';
   function clamp8(v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
   function toGray(img) { // img：{ data: RGBA, width, height }
     var d = img.data, w = img.width, h = img.height, g = new Uint8ClampedArray(w * h);
@@ -69,12 +72,12 @@
     var px = new Float64Array(np), py = new Float64Array(np), q0 = 0;
     if (mg) { for (y = 0; y < h; y++) { row = y * w; for (x = 0; x < w; x += 2) if (mg[row + x]) { px[q0] = x - cx; py[q0] = y; q0++; } } }
     else { for (y = 0; y < h; y++) { row = y * w; for (x = 0; x < w; x += 2) if (g[row + x] < 150) { px[q0] = x - cx; py[q0] = y; q0++; } } }
-    var best = 0, bs = -1, H = new Float64Array(h * 2 + 10), off = h / 2;
+    var best = 0, bs = -1, H = new Int32Array(h * 2 + 10), off = h / 2;
     for (var a = -maxDeg; a <= maxDeg + 1e-9; a += stepDeg) {
       var t = Math.tan(a * Math.PI / 180); H.fill(0);
       for (var i = 0; i < px.length; i++) { var yy = Math.round(py[i] - px[i] * t + off); if (yy >= 0 && yy < H.length) H[yy]++; }
       var sc = 0; for (i = 0; i < H.length; i++) sc += H[i] * H[i];
-      if (sc > bs + 1e-6) { bs = sc; best = t; }
+      if (sc > bs) { bs = sc; best = t; }
     }
     return Math.abs(best) < 1e-9 ? 0 : best;
   }
@@ -274,6 +277,21 @@
     for (i = 0; i < 255; i++) { acc += hist[i]; if (!a && acc >= tot * 0.02) { lo = i; a = 1; } if (acc >= tot * 0.6) { hi = i; break; } }
     if (hi - lo < 20) return G; var o = new Uint8ClampedArray(n), sc = 255 / (hi - lo); for (i = 0; i < n; i++) o[i] = (G.g[i] - lo) * sc; return { g: o, w: G.w, h: G.h }; }
   function cropMask(m, w, x0, y0, x1, y1) { var W = x1 - x0, o = new Uint8Array(W * (y1 - y0)); for (var y = y0; y < y1; y++) o.set(m.subarray(y * w + x0, y * w + x1), (y - y0) * W); return o; }
-  var api = { norm: norm, plan2: plan2, paperSpans: paperSpans, pitchOf: pitchOf, estWarp: estWarp, warp: warp };
+  function grayToBMP(G) {
+    var w = G.w, h = G.h, stride = (w + 3) & ~3, off = 1078, size = off + stride * h;
+    var buf = new ArrayBuffer(size), dv = new DataView(buf), u8 = new Uint8Array(buf);
+    dv.setUint8(0, 0x42); dv.setUint8(1, 0x4D); dv.setUint32(2, size, true); dv.setUint32(10, off, true);
+    dv.setUint32(14, 40, true); dv.setInt32(18, w, true); dv.setInt32(22, -h, true);
+    dv.setUint16(26, 1, true); dv.setUint16(28, 8, true); dv.setUint32(34, stride * h, true);
+    dv.setUint32(38, 2835, true); dv.setUint32(42, 2835, true); dv.setUint32(46, 256, true);
+    for (var i = 0; i < 256; i++) { var p = 54 + i * 4; u8[p] = i; u8[p + 1] = i; u8[p + 2] = i; }
+    if (stride === w) u8.set(G.g, off);
+    else for (var y = 0; y < h; y++) u8.set(G.g.subarray(y * w, (y + 1) * w), off + y * stride);
+    return u8;
+  }
+  var api = { norm: norm, plan2: plan2, paperSpans: paperSpans, pitchOf: pitchOf, estWarp: estWarp, warp: warp, grayToBMP: grayToBMP, _init: initXImg0 };
   for (var kk in api) I[kk] = api[kk];
+})(root);
+  }
+  initXImg0(root);
 })(typeof window !== 'undefined' ? window : this);
