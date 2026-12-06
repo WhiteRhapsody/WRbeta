@@ -16,14 +16,13 @@
   function S0() { return root.WRSius || (isNode ? require('./sius.js') : null); }
   function AR() { return root.WRSiusArrow || (isNode ? (function () { try { return require('./sius-arrow.js'); } catch (e) { return null; } })() : null); }
   function now() { return (root.performance && performance.now) ? performance.now() : Date.now(); }
-  var RULES = { consist: 1, lenient: 1, dupTime: 1, sighterReads: 2, subGuard: 'two', fieldW: 2, fields: ['x', 'y'], xyUnanimous: 1, innerGuard: 0, signFlip: 1, fbCap: 0, arrow: 1, pp: 1, fbSpec: 0, fbMore: 0, prefetch: 1, arrowWeak: 'diag', dupAbs: 1, ppShift: 1, ringFix: 1, fbLate: 1 };
-  /* ===== rd/sius-v346 準度旗標（v3.4.7 起 X0_PERROW、SUB_PICK、FILL_MISSING、X0_ROWS_ONLY 預設開；BACKUP_FILL_OFF 預設關。網址 ?rd=none 全關做對照，?rd=BACKUP_FILL_OFF 另開；window.WR_RD_FLAGS={X0_PERROW:0} 可個別關） =====
+  var RULES = { consist: 1, lenient: 1, dupTime: 1, sighterReads: 2, subGuard: 'two', fieldW: 2, fields: ['x', 'y'], xyUnanimous: 1, innerGuard: 0, signFlip: 1, arrow: 1, pp: 1, arrowWeak: 'diag', dupAbs: 1, ppShift: 1, ringFix: 1, lt2: 1 }; // v3.6.0（節點 3）：lt2＝新紅綠燈（鷹眼＝原引擎、槳＝Paddle 整張；White 2026-12-06 定案）。v3.6.0：老眼（WRSiusOCR）拿掉，fbCap／fbSpec／fbMore／prefetch／fbLate 一起拿掉
+  /* ===== rd/sius-v346 準度旗標（v3.4.7 起 X0_PERROW、SUB_PICK、FILL_MISSING、X0_ROWS_ONLY 預設開。網址 ?rd=none 全關做對照；window.WR_RD_FLAGS={X0_PERROW:0} 可個別關） =====
    *   X0_PERROW：x0 不再整批覆蓋快路線，逐列挑（時間段順序 → 缺欄補）
-   *   BACKUP_FILL_OFF：關掉備援補列（fill），備援讀到的小計／總分照補（fbSub 不動）
    *   SUB_PICK：兩套讀法（原引擎／Paddle）分數不一致、組內只有這一發分數不一致時，用單上讀到的小計二選一，選中且原本只因 ocrDiff 黃 → 綠
-   *   FILL_MISSING：備援、Paddle、ringFix 都做完後，x0 本來就空著的欄位才從快路線補（須同時開 X0_PERROW）
+   *   FILL_MISSING：Paddle、ringFix 都做完後，x0 本來就空著的欄位才從快路線補（須同時開 X0_PERROW）
    *   X0_ROWS_ONLY：x0 不再全頁重讀，只重讀快路線有疑問的列（＋上下各一列緩衝）；掉發保護與小計建議值也只在此旗標開時才跑 */
-  var RD_FLAGS = { X0_PERROW: 1, BACKUP_FILL_OFF: 0, SUB_PICK: 1, FILL_MISSING: 1, X0_ROWS_ONLY: 1 };
+  var RD_FLAGS = { X0_PERROW: 1, SUB_PICK: 1, FILL_MISSING: 1, X0_ROWS_ONLY: 1 };
   (function () {
     try {
       var qs = (root.location && root.location.search) || '', m = /[?&]rd=([^&]*)/.exec(qs);
@@ -45,7 +44,7 @@
     var o = q.ocr || {};
     return { k: rdKey(q), n: q.n, pn: q.pn != null ? q.pn : q.n, s: q.sighter ? 1 : 0, d: q.dec == null ? null : q.dec, in: q.inner ? 1 : 0, t: q.t || '',
       x: q.x == null ? null : q.x, y: q.y == null ? null : q.y,
-      fb: q.fb ? 1 : 0, decSub: q.decSub ? 1 : 0, decCalc: q.decCalc ? 1 : 0, xyFix: o.xyFix ? 1 : 0, tFix: o.tFix ? 1 : 0, decXY: o.decXY ? 1 : 0,
+      decSub: q.decSub ? 1 : 0, decCalc: q.decCalc ? 1 : 0, xyFix: o.xyFix ? 1 : 0, tFix: o.tFix ? 1 : 0, decXY: o.decXY ? 1 : 0,
       ppDiff: o.ppDiff ? o.ppDiff.slice() : null, ppT: o.ppT ? 1 : 0, ringFix: o.ringFix ? 1 : 0,
       pp: o.pp ? { d: o.pp.d, in: o.pp.inner ? 1 : 0, x: o.pp.x, y: o.pp.y, t: o.pp.t || '' } : null };
   }
@@ -57,10 +56,9 @@
       rdL().cur.snaps.push(sn);
     } catch (e) {}
   }
-  function rdSnapPasses(stage, passes, fbPasses, mopt, ppPasses) { // 另外合併一份（只讀 passes），不碰正式模型
+  function rdSnapPasses(stage, passes, mopt, ppPasses) { // 另外合併一份（只讀 passes），不碰正式模型
     try {
       if (passes && passes.length) rdSnap(stage, X().merge(passes, { targetId: mopt && mopt.targetId }));
-      if (fbPasses && fbPasses.length && stage === 'x0') { try { rdSnap('fbEngine', S0().merge(fbPasses, { targetId: mopt && mopt.targetId })); } catch (e) {} }
     } catch (e) {}
   }
   function rdLights(model, ck) {
@@ -70,7 +68,7 @@
       ck.rows.forEach(function (r) { var q = model.shots[r.i]; if (!q) return; var o = q.ocr || {};
         // rd/sius-v346：逐發紀錄用——這一發的每一種讀法來自哪張照片、哪一種長條（img／pi／kind）與原始文字，用來對回長條圖上的行框
         var srcs = (o.rd || []).map(function (d) { return { img: d.img, pi: d.pi, kind: d.kind, raw: d.raw != null ? String(d.raw) : '' }; });
-        rows.push({ k: rdKey(q), st: r.status || '', orange: r.orange ? 1 : 0, why: (r.why || []).slice(), cons: (r.cons || []).slice ? (r.cons || []).slice() : null, src: srcs, fb: q.fb ? 1 : 0, decSub: q.decSub ? 1 : 0, subPick: o.subPick ? o.subPick : null, x0Pick: o.x0Pick || null, fillMissing: o.fillMissing || null }); });
+        rows.push({ k: rdKey(q), st: r.status || '', orange: r.orange ? 1 : 0, why: (r.why || []).slice(), cons: (r.cons || []).slice ? (r.cons || []).slice() : null, src: srcs, decSub: q.decSub ? 1 : 0, subPick: o.subPick ? o.subPick : null, x0Pick: o.x0Pick || null, fillMissing: o.fillMissing || null }); });
       try { var XE = root.WRSiusX; c.rowLines = XE && XE.rowLines ? XE.rowLines() : null; } catch (e) { c.rowLines = null; }
       c.lights = { t: rdNow(), rows: rows,
         series: (ck.series || []).map(function (sr) { return { k: sr.k, status: sr.status, n: sr.n, printed: rdSub(sr.printed), sum: sr.sumPrinted ? { dec: sr.sumPrinted.dec, inner: sr.sumPrinted.inner } : null, inferred: rdSub(sr.inferred), inferredUsed: sr.inferredUsed ? 1 : 0, infBad: sr.infBad ? 1 : 0, rows: sr.rows.slice(), keys: sr.rows.map(function (ix) { var q = model.shots[ix]; return q ? rdKey(q) : null; }) }; }),
@@ -121,7 +119,6 @@
     rows.forEach(function (r) { var o = shots[r.i].ocr; if (o && (o.demo || o.miss)) { if (r.status === 'bad' && shots[r.i].x == null && o.miss) r.status = 'near'; down(r, o.demo ? 'demo' : 'miss'); } });
     // v3.0.3：練習單（全試射）中間沒讀到的列 → 黃燈「沒讀到」，不擋存檔（存檔時空列略過）
     if (model.practice) rows.forEach(function (r) { var q = shots[r.i]; if (r.status === 'bad' && r.missing && q.x == null && q.dec == null) { r.status = 'near'; (r.why = r.why || []).push('practiceGap'); } });
-    if (opt.fbCap) rows.forEach(function (r) { if (shots[r.i].fb) down(r, 'fb'); }); // v3.0.2（White 2026-11-27 11:07）：拿掉 v3.0.1 的「備援自己也核對綠」護欄，備援列只要座標跟單上分數對得上就綠
     rows.forEach(function (r) { var o = shots[r.i].ocr; if (o && o.tailKeep) down(r, 'tailKeep'); }); // v3.2.2：最底只有 col＋Paddle 確認而保留的發 → 黃燈請核對
     // v3.1.0 紅黃燈新規則（White 2026-11-27）：紅燈＝這發沒有分數（整行沒讀到、分數讀不到也算不出來）；有分數的發最多黃燈、不擋存檔
     // v3.2.0：很多發「分數跟座標差 ≥0.2」＝多半是靶種選錯（例：步槍單用手槍靶面算）→ 這些發維持紅燈（tgMis），不放寬成黃燈
@@ -296,7 +293,8 @@
     // rd/sius-v346b：掉發保護補回來的發（ocr.rowsBack）＝補讀後仍找不到、從快路線抄回來的 → 紅燈（White 11/27 14:25）
     rows.forEach(function (r) { var q = shots[r.i]; if (q && q.ocr && q.ocr.rowsBack && !r._ed) { r.status = 'bad'; r.orange = false; r.why = (r.why || []).concat(['rowsBack']); } });
     if (RD_FLAGS.X0_ROWS_ONLY) try { subSuggest(model, ck); } catch (e) { model.subSuggestErr = String(e && e.message || e).slice(0, 80); }
-    ck.bad = rows.filter(function (r) { return r.status === 'bad'; }).length + ck.series.filter(function (x) { return x.status === 'bad'; }).length + (ck.total && ck.total.status === 'bad' ? 1 : 0);
+    if (RULES.lt2 && model.lt2) try { lights2(model, ck); } catch (e) { model.lt2Err = String(e && e.message || e).slice(0, 80); }
+    ck.bad = rows.filter(function (r) { return r.status === 'bad'; }).length + ck.series.filter(function (x) { return x.status === 'bad' && !x.ltBad; }).length + (ck.total && ck.total.status === 'bad' && !ck.total.ltBad ? 1 : 0);
     ck.near = rows.filter(function (r) { return r.status === 'near'; }).length;
     rdLights(model, ck);
     return ck;
@@ -559,6 +557,64 @@
     else rec.short = 0;
     try { rdInfo('shotCount', rec); } catch (e) {}
   }
+
+  /* ===== v3.6.0 節點 3：新紅綠燈（White 2026-12-06 04:52–04:55 定案；規格＝研發草稿 light_logic_v1 v1＋第八節 V-all＋整數單例外）=====
+   * 鷹眼＝原引擎（快路線＋x0，不含 Paddle）自己核對後的值；槳＝Paddle 整張讀（每張都跑）合併後的值；最終值＝目前模型（鷹眼＋槳選值）。
+   *   紅：最終值整發沒讀到／缺號，或分數、X、Y 任一欄空白（只有「沒讀到」才紅）。
+   *   槳沒載入（沒有整張讀法）→ 整張不給綠，至少黃（Y0）。
+   *   綠：兩個都讀到、分數／內十／時間／X／Y 全一樣、最終值也一樣（G）。
+   *     V-a 只差時間 → 打時鐘記號照樣綠；V-b 只有一個讀到、分數和座標用 ISSF 公式對得上 → 綠（用那個引擎的值）；
+   *     V-c 只差小數 → 用槳的值綠。例外：整數手槍單（intSheet）槳讀出小數分數 → 黃（不給 V-c）。
+   *   其他都黃：兩個不一樣（Y2）、只有一個讀到但對不上（Y1）、兩個一樣但最終值不同（Y3）。
+   *   整張核對只會多黃：某組小計對不上 → 那組綠改黃（S1）；總分對不上 → 整張綠改黃（S2）。小計／總分不再當擋存檔的紅燈。
+   *   使用者改過（ed）或按過保存（okd）的發照舊（不由這裡決定）。 */
+  function ltKey(q) { return (q.sighter ? 1 : 0) + ':' + (q.pn != null ? q.pn : q.n); }
+  function ltSnap(q) { return q ? { d: q.dec == null ? null : q.dec, in: !!q.inner, t: q.t || '', x: q.x == null ? null : q.x, y: q.y == null ? null : q.y } : null; }
+  function ltMap(shots) { var o = {}; (shots || []).forEach(function (q) { var k = ltKey(q), a = ltSnap(q); a.s = q.sighter ? 1 : 0; if (!o[k]) o[k] = a; else (o[k].dup = o[k].dup || []).push(a); }); return o; }
+  // 找同一發：先用時間（每發時間不同，三份模型的發序可能錯位），時間對不到才用發序，而且那一列時間要是空的或相同
+  function ltFind(M, k, f, sg) { if (!M) return null; var hit = null, kk; if (f.t) { for (kk in M) { [M[kk]].concat(M[kk].dup || []).forEach(function (a) { if (!hit && a.t === f.t && a.s === sg) hit = a; }); if (hit) return hit; } } var a0 = M[k]; if (a0 && (!a0.t || !f.t || a0.t === f.t)) return a0; return null; }
+  function ltBlank(a) { return !a || (a.d == null && a.x == null && a.y == null); }
+  function ltInc(a) { return !a || a.d == null || a.x == null || a.y == null; }
+  function ltSame(a, b) { return a.d === b.d && a.in === b.in && a.t === b.t && a.x === b.x && a.y === b.y; }
+  function ltFit(a, tid) { // 印出的整數環＝座標用 ISSF 公式算的環；10 環時內十也要一致（觸及即算，沒有另外的門檻）
+    if (ltInc(a)) return false; var C = C0(), T = C && C.TARGETS[tid || 'ap10']; if (!T) return false;
+    var s = C.scoreShot(T, a.x, a.y); return s.ring === Math.floor(a.d) && (a.d < 10 || !!a.in === !!s.inner); }
+  function ltIS(a, b) { if (a == null || b == null) return a === b; return (a < 0) === (b < 0) && Math.floor(Math.abs(a)) === Math.floor(Math.abs(b)); }
+  function ltOnlyDec(h, p) { // 只差小數（時間差另外打記號，不算）：內十同、分數整數同、X／Y 正負號和整數同
+    if (h.in !== p.in || (h.d == null) !== (p.d == null) || (h.x == null) !== (p.x == null) || (h.y == null) !== (p.y == null)) return false;
+    if (h.d != null && Math.floor(h.d) !== Math.floor(p.d)) return false;
+    if (h.x !== p.x && !ltIS(h.x, p.x)) return false; if (h.y !== p.y && !ltIS(h.y, p.y)) return false;
+    return (h.d != null && Math.abs(h.d - p.d) > 1e-9) || h.x !== p.x || h.y !== p.y; }
+  function ltSet(q, a) { q.dec = a.d; q.inner = !!a.in; q.x = a.x; q.y = a.y; if (a.t) q.t = a.t; }
+  function lights2(model, ck) {
+    var L = model.lt2, shots = model.shots, rows = ck.rows; if (!L) return;
+    var cnt = { g: 0, y: 0, r: 0 };
+    rows.forEach(function (r) {
+      var q = shots[r.i]; if (!q || q.ed || q.okd || r._ed) return;
+      var f = ltSnap(q), k = ltKey(q), sg = q.sighter ? 1 : 0, h = ltFind(L.H, k, f, sg), p = L.P ? ltFind(L.P, k, f, sg) : null, st, why, use = null;
+      if (ltBlank(f) || r.missing && ltInc(f)) { st = 'bad'; why = 'lt:R1'; }
+      else if (ltInc(f) || q.decCalc) { st = 'bad'; why = 'lt:R2'; } // 分數是座標推的（decCalc）＝單上分數沒讀到 → 算沒讀到
+      else if (!L.pp) { st = 'near'; why = 'lt:Y0'; }
+      else if (ltBlank(h) || ltBlank(p)) { var src = !ltBlank(h) ? h : p; if (ltFit(src, model.targetId) && ltSame({ d: f.d, in: f.in, t: '', x: f.x, y: f.y }, { d: src.d, in: src.in, t: '', x: src.x, y: src.y })) { st = 'ok'; why = 'lt:Gb'; } else { st = 'near'; why = 'lt:Y1'; } } // V-b：最終值要等於那個引擎讀到的值（不拿它去改值，避免錯位蓋到別發）
+      else if (!ltSame(h, p)) {
+        var tOnly = h.t !== p.t, h2 = { d: h.d, in: h.in, t: '', x: h.x, y: h.y }, p2 = { d: p.d, in: p.in, t: '', x: p.x, y: p.y };
+        if (ltSame(h2, p2)) { st = ltSame(f, { d: h.d, in: h.in, t: f.t, x: h.x, y: h.y }) ? 'ok' : 'near'; why = st === 'ok' ? 'lt:Ga' : 'lt:Y3'; }
+        else if (ltOnlyDec(h2, p2)) {
+          if (model.intSheet && p.d != null && Math.abs(p.d - Math.round(p.d)) > 1e-9) { st = 'near'; why = 'lt:Yint'; }
+          else if (ltInc(p)) { st = 'near'; why = 'lt:Y2'; }
+          else { st = 'ok'; why = 'lt:Gc'; use = { d: p.d, in: p.in, t: f.t || p.t, x: p.x, y: p.y }; }
+        } else { st = 'near'; why = 'lt:Y2'; }
+        if (tOnly && st === 'ok') { r.tMark = (Array.isArray(r.tMark) ? r.tMark : []).filter(function (c) { return c !== 'ppT'; }).concat(['ppT']); } // V-a：時間不同只打時鐘記號
+      } else if (!ltSame(f, h)) { st = 'near'; why = 'lt:Y3'; }
+      else { st = 'ok'; why = 'lt:G'; }
+      if (use && !ltInc(use)) ltSet(q, use);
+      r.status = st; r.orange = false; r.lt = why; r.why = st === 'ok' ? [] : (r.why || []).filter(function (w) { return w !== why; }).concat([why]); if (st === 'ok') { r.cons = null; r.soft = 0; }
+    });
+    // S1／S2：只會把綠改黃；小計／總分不再算擋存檔
+    (ck.series || []).forEach(function (s) { if (s.status === 'bad') { if (s.printed) (s.rows || []).forEach(function (i) { var r = rows.filter(function (x) { return x.i === i; })[0]; if (r && r.status === 'ok' && !r._ed && !(shots[r.i] || {}).okd) { r.status = 'near'; r.why = ['lt:S1']; } }); s.soft = 1; s.ltBad = 1; } }); // 狀態留 bad＋soft＝畫面顯示黃色警告（跟 v3.4.7 一樣），不擋存檔
+    if (ck.total && ck.total.status === 'bad') { rows.forEach(function (r) { if (r.status === 'ok' && !r._ed && !(shots[r.i] || {}).okd) { r.status = 'near'; r.why = ['lt:S2']; } }); ck.total.soft = 1; ck.total.ltBad = 1; }
+    rows.forEach(function (r) { cnt[r.status === 'ok' ? 'g' : r.status === 'near' ? 'y' : 'r']++; }); model.lt2.cnt = cnt;
+  }
   function check(model, opt) {
     var rdT = now(); rdSnap('preCheck', model);
     var rdR = checkBody(model, opt);
@@ -569,41 +625,8 @@
   function checkBody(model, opt) { stampInt(model); arrowFix(model); xyPick(model); tFix(model); decFill(model); xyRepair(model); decFill(model); hours(model); var ck = X().check(model); return rules(model, ck, opt); }
   // 紅燈（要改完才能存）：紅燈的列、對不上的小計／總分
   function blocking(ck) { return ck ? ck.bad : 0; }
-  function needFallback(model, ck) { return ck.rows.some(function (r) { return r.status === 'bad' || r.missing || (r.soft && ((r.miss || []).indexOf('xy') >= 0 || (r.miss || []).indexOf('dec') >= 0)); }); }
-  /* 備援補列：主模型裡紅燈／沒讀到的列，現有引擎有讀到而且自己核對不是紅燈 → 用它的值（標 fb；v3.0.1 起對得上就可以綠燈）。
-   * 對應方式：試射／比賽＋發序相同；同一發序有好幾發時挑時間最接近的。回傳補了幾列。 */
-  function fill(model, fbModel, opt) {
-    if (!fbModel || !fbModel.shots || !fbModel.shots.length) return 0;
-    var ck = check(model, opt), fck = S0().check(fbModel), fst = {}, n = 0, used = {};
-    fck.rows.forEach(function (r) { fst[r.i] = r.status; });
-    var sec = X().secOf, multi = model.shots.some(function (q) { return q.blk; }) || fbModel.shots.some(function (f) { return f.blk; }); // 序號有重編（好幾組）才要求時間接近
-    ck.rows.forEach(function (r) {
-      if (!(r.status === 'bad' || r.orange || r.missing || r.soft || model.shots[r.i].decSub || model.shots[r.i].decCalc || (r.why || []).indexOf('xyFix') >= 0 || (model.shots[r.i].ocr || {}).scoreWins)) return; // v3.1.0：推出來的值（小計反推／依分數修座標）備援讀到真的就換掉
-      var q = model.shots[r.i], best = -1, bd = 1e9;
-      if (q.ocr && q.ocr.rowsBack) return; // rd/sius-v346d：掉發保護補回的發（抄回或空位）不讓備援整列蓋掉（備援序號可能錯位，實測蓋成別發的內容／試射的內容）；燈號本來就紅
-      fbModel.shots.forEach(function (f, j) {
-        // v3.0.3：比對印的序號（pn）；序號會重編（一組一組）所以時間要接近（有時間時 ≤ 90 秒）；練習單不比試射／正式
-        if (used[j] || (!model.practice && !!f.sighter !== !!q.sighter) || (f.pn != null ? f.pn : f.n) !== (q.pn != null ? q.pn : q.n) || fst[j] === 'bad') return;
-        if (f.dec == null || f.x == null || f.y == null || !f.t) return;
-        var a = sec(q.t), b = sec(f.t), d = a == null || b == null ? 0 : Math.min(Math.abs(a - b), 3600 - Math.abs(a - b));
-        if (multi && a != null && b != null && d > 90) return;
-        if (multi && (a == null || b == null) && (f.blk || 0) !== (q.blk || 0)) return; // Gemini 審查：沒有時間時不能補別組同號的發
-        if (d < bd) { bd = d; best = j; }
-      });
-      if (best < 0) return;
-      var f = fbModel.shots[best]; used[best] = 1;
-      try { var rdC2 = rdL().cur; (rdC2.fbRepl = rdC2.fbRepl || []).push({ k: rdKey(q), before: { d: q.dec == null ? null : q.dec, in: q.inner ? 1 : 0, t: q.t || '', x: q.x == null ? null : q.x, y: q.y == null ? null : q.y }, after: { d: f.dec, in: f.inner ? 1 : 0, t: f.t || '', x: f.x, y: f.y }, rowStatus: r.status || '' }); } catch (e) {}
-      q.dec = f.dec; q.inner = !!f.inner; q.t = f.t; q.x = f.x; q.y = f.y; q.fb = true; q.decCalc = 0; q.decSub = 0; q.fbSt = fst[best]; if (f.decInt || model.intSheet) q.decInt = true; // v3.0.1：補列也走整數比對
-      q.ocr = q.ocr || {}; q.ocr.missing = false; q.ocr.conflict = []; q.ocr.alt = null; q.ocr.w = { x: 9, y: 9, d: 9, t: 9 }; q.ocr.reads = Math.max(q.ocr.reads || 0, 2); q.ocr.fbFrom = 'main';
-      q.ocr.arrowDone = 0; q.ocr.arrowBad = null; q.ocr.arrowFix = null; q.ocr.xyPick = 0; q.ocr.rpT = 0; q.ocr.rpXY = 0; q.ocr.tFix = null; q.ocr.xyFix = null; q.ocr.scoreWins = 0; // v3.0.3：補上來的值重新核對箭頭（箭頭用主引擎讀到的；主引擎沒讀到就用備援的）
-      if (!(AR() && AR().sure(q.ocr.arw)) && f.ocr && f.ocr.arw) q.ocr.arw = f.ocr.arw;
-      // v3.0.3：備援自己的讀法 X/Y 就不一致（例：Y 一次 1.26、一次 7.26，兩個分數都對）→ 帶著它的其他讀法，用分數＋箭頭挑；挑不出來就是黃燈（不給綠）
-      var fc = (f.ocr && f.ocr.conflict || []).filter(function (c) { return c === 'x' || c === 'y'; });
-      if (fc.length && f.ocr.alt) { q.ocr.alt = { x: (f.ocr.alt.x || []).slice(), y: (f.ocr.alt.y || []).slice(), dec: (f.ocr.alt.dec || []).slice() }; q.ocr.conflict = fc.slice(); }
-      n++;
-    });
-    return n;
-  }
+  // v3.6.0：原本叫 needFallback（決定要不要叫老眼）；老眼拿掉後只用來決定要不要走 x0 重讀
+  function needReread(model, ck) { return ck.rows.some(function (r) { return r.status === 'bad' || r.missing || (r.soft && ((r.miss || []).indexOf('xy') >= 0 || (r.miss || []).indexOf('dec') >= 0)); }); }
   /* v3.1.4 混合引擎（White 2026-11-27 21:09「hotfix it」）：PaddleOCR（sius-pp.js，整行讀）當第二雙眼睛。
    *   逐發比對原引擎跟 Paddle 的分數（含內十）、X、Y：一致＝不動（原本的規則照舊決定燈號）；不一致＝這發黃燈（原因 ocrDiff:d／x／y），
    *   畫面顯示「用哪個值」：分數＝座標重算的組合優先（對得上的才採用）→ 箭頭方向對得上 → Paddle 的值（整行讀，比較不會整列抄到別列）。
@@ -660,6 +683,10 @@
       used[best] = 1; match[idxOf(q)] = f;
     });
     orphan.forEach(function (z) { if (!match[idxOf(z.q)] && !used[z.j] && !z.q.ed) { used[z.j] = 1; match[idxOf(z.q)] = pm.shots[z.j]; } });
+    // rd/left-index：槳尾段只讀到「發序＋X/Y」的行（沒時間，merge 不收）→ 用發序欄當鍵，補給鷹眼同一發號、還沒配到、而且缺 X 或 Y 的正式發（分數、時間照鷹眼；X/Y 要過分數＝座標檢查才會被選）
+    if (RULES.ppTailXY !== 0) { var txy = {}, dupT = {}; ppPasses.forEach(function (p) { (p.tailXY || []).forEach(function (z) { if (txy[z[0]] && (txy[z[0]].x !== z[1] || txy[z[0]].y !== z[2])) dupT[z[0]] = 1; txy[z[0]] = { n: z[0], x: z[1], y: z[2], dec: null, t: null, sighter: false }; }); });
+      model.shots.forEach(function (q, i) { var z = txy[q.n]; if (!z || dupT[q.n] || match[i] || q.sighter || q.ed || (q.x != null && q.y != null)) return;
+        if (model.shots.some(function (q2) { return q2 !== q && q2.n === q.n && !q2.sighter; })) return; match[i] = z; }); }
     // rd/sius-100 ppShift：先記下原引擎（還沒被 Paddle 改過）每一發的 X、Y，給「抄到隔壁格」檢查用
     var E0 = model.shots.map(function (q) { return { x: q.x != null && isFinite(q.x) ? q.x : null, y: q.y != null && isFinite(q.y) ? q.y : null, s: !!q.sighter }; });
     var Pm = model.shots.map(function (q, i) { var f = match[i]; return f ? { x: f.x != null && isFinite(f.x) ? f.x : null, y: f.y != null && isFinite(f.y) ? f.y : null } : null; });
@@ -1010,14 +1037,15 @@
     });
     return { crops: crops, got: got, miss: miss };
   }
-  function build(passes, fbPasses, mopt, ppPasses) {
+  function build(passes, _oldFb, mopt, ppPasses) { // v3.6.0：第二個參數原本是老眼的讀法（fbPasses），老眼拿掉後不再使用（舊存檔帶的也忽略）
     var mo = {}, k0; for (k0 in (mopt || {})) mo[k0] = mopt[k0];
+    var ppAll = (ppPasses || []).filter(function (p) { return p && p.ppAll; }); ppPasses = (ppPasses || []).filter(function (p) { return !(p && p.ppAll); }); // v3.6.0 節點 3：槳整張讀法只拿來亮燈，不進選值（最終值維持鷹眼＋槳原本的選法）
     // v3.2.2：先把 Paddle 讀到的整行（分數＋X＋Y 都有）給對齊那一步參考：照片最底只有 col 讀到的發，Paddle 也讀到一樣的值 → 不當假格子清掉
     var ppFull = (ppPasses || []).filter(function (p) { return !p.row; }); if (ppFull.length && RULES.pp) { try { mo.ppRows = X().merge(ppFull, { targetId: mo.targetId }).shots.filter(function (f) { return f.dec != null && f.x != null && f.y != null && f.n != null; }).map(function (f) { return { sec: f.sighter ? 'Q' : 'M', n: f.n, d: f.dec, x: f.x, y: f.y }; }); mo.ppKept = []; } catch (e) { mo.ppRows = null; } }
     var rdB0 = now();
     var fastPasses = (passes || []).filter(function (p) { return p && p.rdFast; });
     if (fastPasses.length) passes = (passes || []).filter(function (p) { return !(p && p.rdFast); }); // 快路線讀法不直接混進合併，只拿來逐列挑
-    var t0 = now(), m = X().merge(passes, mo), t1 = now(), nf = 0; rdSnap('main', m);
+    var t0 = now(), m = X().merge(passes, mo), t1 = now(); rdSnap('main', m);
     var rdX0Base = null, rdFastM = null;
     if (RD_FLAGS.X0_PERROW && fastPasses.length) {
       try {
@@ -1036,29 +1064,21 @@
       } catch (e) { m.rdRowsBackErr = String(e && e.message || e).slice(0, 80); }
     }
     if (mo.ppKept && mo.ppKept.length) m.shots.forEach(function (q) { if (mo.ppKept.indexOf((q.sighter ? 'Q' : 'M') + q.n) >= 0) (q.ocr = q.ocr || {}).tailKeep = 1; });
-    if (fbPasses && fbPasses.length) { var fm = S0().merge(fbPasses, { targetId: m.targetId }); rdSnap('fbEngine', fm);
-      if (RD_FLAGS.BACKUP_FILL_OFF) { rdInfo('backupFillOff', 1); } else { nf = fill(m, fm); } // rd/sius-v346 BACKUP_FILL_OFF：拆段試驗，只關不刪
-      rdSnap('fbFill', m); }
-    // v3.4.5 第 3 塊：主引擎沒讀到的小計／總分，備援引擎（已經跟 x0 同時跑過，不多花時間）讀到就補上；只補「沒讀到」的，不改已讀到的。RULES.fbSub=0 關閉。
-    if (RULES.fbSub !== 0 && fbPasses && fbPasses.length && !m.practice) {
-      try {
-        var fmS = S0().merge(fbPasses, { targetId: m.targetId });
-        if (!m.total && fmS.total) { m.total = fmS.total; m.totalFromFb = 1; try { rdInfo('totalFromFb', 1); } catch (e) {} }
-        var nS = Math.max((m.subs || []).length, (fmS.subs || []).length); m.subs = m.subs || [];
-        for (var ks = 0; ks < nS; ks++) if (!m.subs[ks] && fmS.subs && fmS.subs[ks]) { m.subs[ks] = fmS.subs[ks]; m.subs[ks].fromFb = 1; try { var rdC3 = rdL().cur; (rdC3.subFromFb = rdC3.subFromFb || []).push(ks); } catch (e) {} }
-      } catch (e) { m.fbSubErr = String(e && e.message || e).slice(0, 60); }
-    }
-    rdSnap('fbSub', m);
     var t2 = now(); if (ppPasses && ppPasses.length && RULES.pp) { try { hybrid(m, ppPasses); } catch (e) { m.pp = { err: String(e && e.message || e) }; } } // v3.1.4 混合引擎
     rdSnap('pp', m);
     if (RULES.ringFix) try { ringFix(m); } catch (e) {}
     rdSnap('ringFix', m);
-    // rd/sius-v346 FILL_MISSING（預設關）：備援、Paddle、ringFix 都做完之後，目前值還空著、而且 x0 那列本來就空著的欄位（dec/t/x/y），才從快路線補；已有值的欄位不碰。
+    // rd/sius-v346 FILL_MISSING：Paddle、ringFix 都做完之後，目前值還空著、而且 x0 那列本來就空著的欄位（dec/t/x/y），才從快路線補；已有值的欄位不碰。
     if (RD_FLAGS.FILL_MISSING && RD_FLAGS.X0_PERROW && rdFastM && rdX0Base) { /* 只在 X0_PERROW 也開時生效（單開會把 x0 讀錯的分數配上快路線座標，例 LIN 11） */ try { fillMissing(m, rdFastM, rdX0Base); } catch (e) { m.fillMissingErr = String(e && e.message || e).slice(0, 80); } }
-    // rd/sius-v346d：掉發保護留的空位，備援／Paddle 之後若又被填了值，這裡清回空（分數、時間、X、Y、內十都不填）
-    (m.shots || []).forEach(function (q) { if (q.ocr && q.ocr.rowsBlank) { q.dec = null; q.inner = false; q.t = ''; q.x = null; q.y = null; delete q.decCalc; delete q.decSub; delete q.fb; q.ocr = { reads: 0, missing: true, conflict: [], rowsBack: 1, rowsBlank: 1, rowsWhy: q.ocr.rowsWhy }; } });
-    try { var rdC = rdL().cur; rdC.info.nFbPasses = (fbPasses || []).length; rdC.info.nPpPasses = (ppPasses || []).length; rdC.info.nPasses = (passes || []).length; rdC.info.filled = nf; rdC.builds = (rdC.builds || 0) + 1; rdSpan('sync:build', rdB0, now()); } catch (e) {}
-    m.v3 = { merge: Math.round(t1 - t0), fill: Math.round(t2 - t1), filled: nf, pp: Math.round(now() - t2) };
+    // rd/sius-v346d：掉發保護留的空位，Paddle 之後若又被填了值，這裡清回空（分數、時間、X、Y、內十都不填）
+    (m.shots || []).forEach(function (q) { if (q.ocr && q.ocr.rowsBlank) { q.dec = null; q.inner = false; q.t = ''; q.x = null; q.y = null; delete q.decCalc; delete q.decSub; q.ocr = { reads: 0, missing: true, conflict: [], rowsBack: 1, rowsBlank: 1, rowsWhy: q.ocr.rowsWhy }; } });
+    try { var rdC = rdL().cur; rdC.info.nPpPasses = (ppPasses || []).length; rdC.info.nPasses = (passes || []).length; rdC.builds = (rdC.builds || 0) + 1; rdSpan('sync:build', rdB0, now()); } catch (e) {}
+    if (RULES.lt2 && !mo.noLt) { // 鷹眼單獨（不含 Paddle）自己核對後的值；槳整張合併的值
+      try { var hm = build(passes, null, (function () { var o = {}, kk; for (kk in mo) o[kk] = mo[kk]; o.noLt = 1; delete o.ppRows; delete o.ppKept; return o; })(), []); check(hm); var P = null; if (ppAll.length) { try { var pm = X().merge(ppAll, { targetId: m.targetId }); check(pm); P = ltMap(pm.shots); } catch (e) { P = null; } /* 跟研發重放一樣：槳整張合併後也走一次核對（同鷹眼） */ }
+        m.lt2 = { pp: !!P, H: ltMap(hm.shots), P: P, nPpAll: ppAll.length };
+      } catch (e) { m.lt2 = null; m.lt2Err = String(e && e.message || e).slice(0, 80); }
+    }
+    m.v3 = { merge: Math.round(t1 - t0), pp: Math.round(now() - t2) };
     return m;
   }
   /* 整套流程（瀏覽器）：M6b 讀照片 → 合併核對 → 有紅／沒讀到 → 現有引擎讀同一批照片 → 補列。
@@ -1078,7 +1098,7 @@
   }
   function run(files, opt) {
     opt = opt || {};
-    var XE = root.WRSiusX, OCR = root.WRSiusOCR, t0 = now(), T = { m6b: null, merge: 0, check: 0, fallback: 0, fbRun: false, total: 0, skipped: 0 };
+    var XE = root.WRSiusX, t0 = now(), T = { m6b: null, merge: 0, check: 0, total: 0, skipped: 0 };
     var prog = opt.onProgress || function () {}, nf = files.length, prior = opt.prior || [], all = [], info = null;
     var lg = function (k, v) { T[k] = v; if (opt.log) try { opt.log(k, v); } catch (e) {} };
     var mopt = { targetId: opt.targetId }, base = opt.imgBase || 0, sumT = null;
@@ -1098,6 +1118,11 @@
     var hc = (root.navigator && navigator.hardwareConcurrency) || 4;
     var specP = RULES.ppSpec === 1 && RULES.ppVerify !== 0 && PPm && PPm.run && RULES.pp && opt.pp !== 0 && nf && !prior.length && hc >= (RULES.ppSpecCores || 8) ? PPm.run(files, { imgBase: base, cancelled: opt.cancelled }).then(null, function (e) { return { err: String(e && e.message || e).slice(0, 60), cancel: e && e.cancel }; }) : null;
     if (specP) { T.ppSpec = 1; rdTrack('ppSpec', specP); }
+    // v3.6.0 節點 3：槳每張整張都讀一次（亮燈用；跟鷹眼同時開跑）。載入或讀取失敗＝槳沒載入 → 整張不給綠
+    var ppAllP = null;
+    var startAll = function () { if (ppAllP || !(RULES.lt2 && PPm && PPm.run && RULES.pp && opt.pp !== 0 && nf)) return ppAllP; /* 偵測圖縮小（跟第二雙眼睛一樣）；x0／整張重讀直接沿用這一次，不再讀第二趟 */
+      ppAllP = rdTrack('ppAll', PPm.run(files, { imgBase: base, cancelled: opt.cancelled, det: RULES.ppVerifyDet === 0 ? null : { detMax: 1920, detPx: 1100000, detMin: 512 } }).then(function (r) { return r; }, function (e) { return { err: String(e && e.message || e).slice(0, 80), cancel: e && e.cancel }; })); return ppAllP; };
+    startAll(); // 規則：槳每張都要讀（綠燈要兩套都對；槳沒讀＝整張黃），不因鷹眼全綠而跳過
     var onSuspectCrops = function (crops) {
       if (!ppLoadP || !PPm.runCrops) return null;
       ppCropsP = ppLoadP.then(function (st) {
@@ -1167,7 +1192,8 @@
         var fin = function (pr) { rdSpan('ppVerify', tv, now(), { imgs: T.ppVerifyImgs, row: T.ppRow || 0, rowFail: T.ppRowFail || 0 }); T.ppVerify = Math.round(now() - tv); T.ppVerifyT = pr && pr.timing; if (pr && pr.passes && pr.passes.length) res.ppPasses = (res.ppPasses || []).concat(pr.passes); lg('total', Math.round(now() - t0)); return res; };
         var bad = function (e) { if (e && e.cancel) throw e; T.ppVerifyErr = String(e && e.message || e).slice(0, 60); return res; };
         var fullPath = function () {
-        if (specP) return specP.then(function (pr) { if (pr && pr.cancel) throw pr; if (pr && pr.passes && !pr.err) return pr; return PPm.run(files, { imgBase: base, cancelled: opt.cancelled, rot: Object.keys(rot).length === nf ? rot : null, det: DL }); }).then(function (pr) { T.ppVerifyImgs = nf; return pr; }).then(fin, bad);
+        var spX = specP || ppAllP; // 槳整張已經在讀（亮燈用）→ 沿用同一次結果
+        if (spX) return spX.then(function (pr) { if (pr && pr.cancel) throw pr; if (pr && pr.passes && !pr.err) return pr; return PPm.run(files, { imgBase: base, cancelled: opt.cancelled, rot: Object.keys(rot).length === nf ? rot : null, det: DL }); }).then(function (pr) { T.ppVerifyImgs = nf; return pr; }).then(fin, bad);
         // rd/sius-race-wr R3：照片都轉正過、每發可疑的都找得到在哪張照片哪一行 → 只讀那幾行附近的橫條（一行一行裁切＋第二套辨識確認）；
         //   橫條讀回來沒看到那一發（或前後發）的時間＝位置估錯 → 那張改讀整張（安全網）。RULES.ppBand=0 關閉。
         var bands = null, chkT = {};
@@ -1219,22 +1245,19 @@
         return fullPath();
       });
     };
-    var fbMore = function (np) { try { var S = S0(), ck2 = S.check(S.merge(np, {})); return ck2.bad > 0 || ck2.rows.some(function (x) { return x.missing; }); } catch (e) { return false; } };
-    return mainP.then(function () {
+    var outP = mainP.then(function () {
       lg('m6b', sumT);
       var ta = now(), m = X().merge(prior.concat(all), mopt), tb = now(), ck = check(m), tc = now();
       lg('merge', Math.round(tb - ta)); lg('check', Math.round(tc - tb));
       rdSnap('fast', m);
-      if (!OCR || !needFallback(m, ck) || (opt.cancelled && opt.cancelled())) { rdInfo('route', 'fast'); lg('total', Math.round(now() - t0)); return verifyPP(withPP({ passes: all, fbPasses: [], timing: T, info: info }), ck); }
-      // rd/sius-row-wr R2：快路線讀不順（要走備援）＝難讀的照片（模糊、小字、歪斜…）→ 改用 v3.4.2 原版 M6b 讀法（WRSiusX0，行高 56px＋第二遍）重讀整批，
-      //   之後跟 v3.4.2 一樣走備援＋Paddle 整張確認（單行確認關掉：行位置是快路線的）。好讀的照片不受影響、照樣快。RULES.x0=0 關閉。
+      if (!needReread(m, ck) || (opt.cancelled && opt.cancelled())) { rdInfo('route', 'fast'); lg('total', Math.round(now() - t0)); return verifyPP(withPP({ passes: all, fbPasses: [], timing: T, info: info }), ck); }
+      // rd/sius-row-wr R2：快路線讀不順＝難讀的照片（模糊、小字、歪斜…）→ 改用 v3.4.2 原版 M6b 讀法（WRSiusX0，行高 56px＋第二遍）重讀整批，
+      //   之後走 Paddle 整張確認（v3.6.0 起不再叫老眼）（單行確認關掉：行位置是快路線的）。好讀的照片不受影響、照樣快。RULES.x0=0 關閉。
       var X0 = root.WRSiusX0;
       if (RULES.x0 !== 0 && X0 && X0.run && !prior.length && !T.x0) {
         T.x0 = 1; var tx0 = now(); prog(0.5, 'x0');
-        // R2：跟 v3.4.2 一樣，備援和 Paddle 整張跟 M6b 同時開跑（v3.4.2 也是三套同時跑），需要才用；RULES.x0Par=0 改成依序
-        var fbP = null;
-        if (RULES.x0Par !== 0 && OCR) { var tdp = now(); fbP = rdTrack('fb', OCR.run(files, { imgBase: base, cancelled: opt.cancelled, more: fbMore, noMore: !RULES.fbMore }).then(function (r2) { T.fbSpecMs = Math.round(now() - tdp); return r2; }, function (e) { if (e && e.cancel) throw e; return null; }), { par: 'x0' }); fbP.then(null, function () {}); }
-        if (RULES.x0Par !== 0 && !specP && PPm && PPm.run && RULES.pp && opt.pp !== 0) { specP = rdTrack('ppSpec', PPm.run(files, { imgBase: base, cancelled: opt.cancelled, det: RULES.ppVerifyDet === 0 ? null : { detMax: 1920, detPx: 1100000, detMin: 512 } }).then(null, function (e) { return { err: String(e && e.message || e).slice(0, 60), cancel: e && e.cancel }; }), { par: 'x0' }); }
+        // R2：Paddle 整張跟 M6b 同時開跑，需要才用；RULES.x0Par=0 改成依序（v3.6.0：老眼拿掉）
+        if (RULES.x0Par !== 0 && !specP && !ppAllP && PPm && PPm.run && RULES.pp && opt.pp !== 0) { specP = rdTrack('ppSpec', PPm.run(files, { imgBase: base, cancelled: opt.cancelled, det: RULES.ppVerifyDet === 0 ? null : { detMax: 1920, detPx: 1100000, detMin: 512 } }).then(null, function (e) { return { err: String(e && e.message || e).slice(0, 60), cancel: e && e.cancel }; }), { par: 'x0' }); }
         rdInfo('x0', 1);
         var x0Call, x0RowsInfo = null;
         if (RD_FLAGS.X0_ROWS_ONLY && X0.runCrops) {
@@ -1275,27 +1298,27 @@ x0RowsInfo.replaced = nRep; x0RowsInfo.mode = 'rows';
           all = r0.passes || []; if (r0.info) info = r0.info; noRow = 1;
           if (fastKeep.length) all = all.concat(fastKeep);
           var m0 = X().merge(all.filter(function (p) { return !(p && p.rdFast); }), mopt), c0 = check(m0); rdSnap('x0', m0); // 快路線副本不混進 x0 的核對
-          if (!needFallback(m0, c0) || (opt.cancelled && opt.cancelled())) { rdInfo('route', 'x0-noFb'); lg('total', Math.round(now() - t0)); return verifyPP(withPP({ passes: all, fbPasses: [], timing: T, info: info }), c0); }
-          return fbGo(c0, fbP);
+          if (!needReread(m0, c0) || (opt.cancelled && opt.cancelled())) { rdInfo('route', 'x0-noFb'); lg('total', Math.round(now() - t0)); return verifyPP(withPP({ passes: all, fbPasses: [], timing: T, info: info }), c0); }
+          return endGo(c0); // v3.6.0：原本這裡叫老眼（fbGo）；現在 x0 讀完還有問題也直接交給 Paddle 確認
         });
       }
-      return fbGo(ck);
+      return endGo(ck);
     });
-    function fbGo(ck, fbP) {
-      var td = now(); T.fbRun = true; prog(0.9, 'fallback'); rdInfo('fbUsed', 1);
-      var fbFiles = T.skipped ? files.slice(0, nf - T.skipped) : files;
-      var runFb = function () { return rdTrack('fb', OCR.run(fbFiles, { imgBase: base, cancelled: opt.cancelled, onProgress: function (p) { prog(0.9 + p * 0.09, 'fallback'); }, more: fbMore, noMore: !RULES.fbMore }), { par: 'seq' }); };
-      return (fbP ? fbP.then(function (r) { return r || runFb(); }) : runFb()).then(function (r2) {
-        rdSpan('fbWait', td, now(), { preStarted: fbP ? 1 : 0 });
-        lg('fallback', Math.round(now() - td)); lg('total', Math.round(now() - t0));
-        // rd/sius-race-wr R3：備援讀完也一樣——還有非綠燈就交給第二套辨識（Paddle）確認（R2 漏了這條：合成集走備援時完全沒有第二雙眼睛）
-        var ck2 = null; try { ck2 = check(X().merge(prior.concat(all).concat(r2.passes || []), mopt)); } catch (e) { ck2 = ck; }
-        return verifyPP(withPP({ passes: all, fbPasses: r2.passes || [], timing: T, info: info }), ck2);
-      });
+    return outP.then(function (res) {
+      if (!ppAllP) return res;
+      var tw = now(); return ppAllP.then(function (pr) {
+      T.ppAllWait = Math.round(now() - tw);
+      if (pr && pr.passes && pr.passes.length && !pr.err) { res.ppPasses = (res.ppPasses || []).concat(pr.passes.map(function (p) { var c = {}, kk; for (kk in p) c[kk] = p[kk]; c.ppAll = 1; return c; })); T.ppAll = pr.passes.length; }
+      else { T.ppAllErr = pr && pr.err ? pr.err : 'none'; if (pr && pr.cancel && opt.cancelled && opt.cancelled()) throw pr; }
+      lg('total', Math.round(now() - t0)); return res; }); });
+    function endGo(ck0) { // v3.6.0：取代 fbGo（老眼備援）。跟原本「老眼沒讀到東西」時相同：用目前全部讀法重新核對，再交給 Paddle 確認
+      lg('total', Math.round(now() - t0)); rdInfo('route', 'noFb');
+      var ck2 = null; try { ck2 = check(X().merge(prior.concat(all), mopt)); } catch (e) { ck2 = ck0; }
+      return verifyPP(withPP({ passes: all, fbPasses: [], timing: T, info: info }), ck2);
     }
   }
-  function stop() { try { if (root.WRSiusX) root.WRSiusX.stop(); } catch (e) {} try { if (root.WRSiusOCR) root.WRSiusOCR.stop(); } catch (e) {} try { if (root.WRSiusPP) root.WRSiusPP.stop(); } catch (e) {} }
-  var api = { rdFlags: function () { var o = {}, k; for (k in RD_FLAGS) o[k] = RD_FLAGS[k]; return o; }, RULES: RULES, hybrid: hybrid, tFix: tFix, decFill: decFill, xyRepair: xyRepair, guessXY: guessXY, digitEdits: digitEdits, intSheet: intSheet, rules: rules, check: check, arrowFix: arrowFix, hours: hours, swap17: swap17, blocking: blocking, needFallback: needFallback, fill: fill, build: build, run: run, stop: stop, key: key,
+  function stop() { try { if (root.WRSiusX) root.WRSiusX.stop(); } catch (e) {} try { if (root.WRSiusPP) root.WRSiusPP.stop(); } catch (e) {} }
+  var api = { rdFlags: function () { var o = {}, k; for (k in RD_FLAGS) o[k] = RD_FLAGS[k]; return o; }, RULES: RULES, hybrid: hybrid, tFix: tFix, decFill: decFill, xyRepair: xyRepair, guessXY: guessXY, digitEdits: digitEdits, intSheet: intSheet, rules: rules, check: check, arrowFix: arrowFix, hours: hours, swap17: swap17, blocking: blocking, needReread: needReread, build: build, run: run, stop: stop, key: key,
     problems: function (m, ck) { return X().problems(m, ck || check(m)); } };
   if (isNode) module.exports = api; else root.WRSiusV3 = api;
 })(typeof window !== 'undefined' ? window : this);

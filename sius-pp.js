@@ -80,9 +80,37 @@
       if (!best || cnt > best.cnt) best = { cnt: cnt, x0: x0, y0: y0, x1: x1, y1: y1 };
     }
     if (!best || (best.x1 - best.x0 + 1) * (best.y1 - best.y0 + 1) < 0.15 * n) return null;
-    var pad = 20;
-    return { x: Math.max(0, best.x0 * k - pad), y: Math.max(0, best.y0 * k - pad), x2: Math.min(G.w, (best.x1 + 1) * k + pad), y2: Math.min(G.h, (best.y1 + 1) * k + pad) };
+    var pad = 20, lo = CFG.leftIdx !== 0 ? leftIndex(S, best) : -1;
+    var r = { x: Math.max(0, best.x0 * k - pad), y: Math.max(0, best.y0 * k - pad), x2: Math.min(G.w, (best.x1 + 1) * k + pad), y2: Math.min(G.h, (best.y1 + 1) * k + pad) };
+    if (lo > best.y1) { r.tail = Math.min(G.h, (lo + 1) * k + pad); r.ov = Math.round(0.06 * G.h); }
+    return r;
   }
+  // rd/left-index（White 12/05 14:05「先掃左邊發序欄當索引」）：紙的下半部常有陰影（灰階 <170），亮區只框到上面一段，
+  //   最後幾列（58–60、Subtotal、Total）被裁掉，槳就讀不到（LIN、WU 第三張照片：亮區只到 57／58）。
+  //   用左邊發序欄當列索引：沿著紙的左邊 30% 往下掃，這一列還是紙（中位數 ≥ 紙色 0.7 倍）而且有字（比這列中位數暗 40 以上的點 ≥ 2）
+  //   就算一列；連續沒字超過約 6% 高度就停。回傳最後一列有字的位置（縮圖座標），沒有就 -1。
+  function leftIndex(S, b) {
+    var w = S.w, h = S.h, g = S.g, xa = b.x0, xb = Math.min(w - 1, b.x0 + Math.max(4, Math.round((b.x1 - b.x0 + 1) * 0.3))), v = [], x, y, last = -1;
+    var med = function (a) { a.sort(function (p, q) { return p - q; }); return a[a.length >> 1]; };
+    for (y = b.y0; y <= b.y1; y += 2) for (x = xa; x <= xb; x += 2) v.push(g[y * w + x]);
+    var pm = med(v), gap = Math.max(6, Math.round(h * 0.06));
+    for (y = b.y1 + 1; y < h; y++) {
+      var a = []; for (x = xa; x <= xb; x++) a.push(g[y * w + x]); var m = med(a.slice()); if (m < 0.7 * pm) break;
+      var ink = 0; for (x = 0; x < a.length; x++) if (a[x] < m - 40) ink++;
+      if (ink >= 2) last = y; else if (y - (last >= 0 ? last : b.y1) > gap) break;
+    }
+    return last;
+  }
+  // 尾段那條（紙框下緣往上重疊 ov 再到索引最後一列）另外偵測＋辨識、自己排行（下半部透視歪得不一樣，跟主框一起排行會把 X/Y 接錯行）；
+  //   主框已經有的時間就不要；第一個新時間之前沒時間的碎行也不要。
+  //   只收「最左邊那格（發序欄）在主框下緣以下」的行（ov＝尾段條跟主框重疊的高度），而且時間不能是主框已經讀到的。
+  function mergeTail(L, T2, ov) {
+    var RX = /\d{2}:\d{2}\.\d{2}/, have = {};
+    L.forEach(function (l) { var m = norm(l.text).match(RX); if (m) have[m[0]] = 1; });
+    return L.concat(T2.filter(function (l) { var m = norm(l.text).match(RX); return l.yl > ov && !(m && have[m[0]]); }));
+  }
+  // 尾段新收的行裡「只有發序＋X/Y、沒有分數和時間」的（DB 常漏框最後兩列中間那幾格）→ 交給 hybrid 用發序欄對到鷹眼同一發
+  function tailXY(L, n0) { var out = []; L.slice(n0).forEach(function (l) { var m = norm(l.text).match(/^(\d{1,2})\s+(-?\d{1,2}\.\d{2})\s*\/\s*(-?\d{1,2}\.\d{2})$/); if (m) out.push([+m[1], +m[2], +m[3]]); }); return out.length ? out : undefined; }
   function crop(G, b) { var w = b.x2 - b.x, h = b.y2 - b.y, o = new Uint8ClampedArray(w * h); for (var y = 0; y < h; y++) o.set(G.g.subarray((b.y + y) * G.w + b.x, (b.y + y) * G.w + b.x + w), y * w); return { g: o, w: w, h: h }; }
   // 方向分數（評測 Python 版 upright_score 的移植）：橫的文字列越多、紙越直長分數越高
   function uprightScore(G) {
@@ -273,7 +301,7 @@
       for (var k = 0; k < L.length; k++) { var ln = L[k], mc = med(ln.map(function (z) { return z.cy; })), mh = med(ln.map(function (z) { return z.h; })); if (Math.abs(it.cy - mc) <= 0.6 * Math.max(mh, it.h)) { ln.push(it); return; } }
       L.push([it]);
     });
-    return L.map(function (ln) { ln.sort(function (p, q) { return p.cx - q.cx; }); return { y: med(ln.map(function (z) { return z.cy; })), text: ln.map(function (z) { return z.t; }).join(' ').replace(/\s*\/\s*/g, '/').replace(/\s+/g, ' ').trim(), score: ln.reduce(function (p, z) { return p + z.s; }, 0) / ln.length }; })
+    return L.map(function (ln) { ln.sort(function (p, q) { return p.cx - q.cx; }); return { y: med(ln.map(function (z) { return z.cy; })), yl: ln[0].b.cy, text: ln.map(function (z) { return z.t; }).join(' ').replace(/\s*\/\s*/g, '/').replace(/\s+/g, ' ').trim(), score: ln.reduce(function (p, z) { return p + z.s; }, 0) / ln.length }; })
       .sort(function (p, q) { return p.y - q.y; });
   }
   /* 已知的 Paddle 讀法習慣 → 原引擎解析器看得懂的樣子：逗號當小數點（3,45 → 3.45）；內十的 * 讀成 F／Φ／×（10F → 10*）；全形符號 */
@@ -296,10 +324,12 @@
       function one() {
         if (k >= nf) return Promise.resolve(); chk();
         var idx = k++, ta = now(), G0;
-        var fg = root.WRSiusX && root.WRSiusX.fileToGray ? root.WRSiusX.fileToGray : root.WRSiusOCR.fileToGray;
+        var fg = root.WRSiusX && root.WRSiusX.fileToGray ? root.WRSiusX.fileToGray : root.WRSiusX0.fileToGray; // v3.6.0：老眼（sius-ocr.js）拿掉，改借 x0 的
         return Promise.resolve(files[idx]).then(fg).then(function (g) {
           chk(); T.decode += now() - ta; var tb = now(), rk = opt.rot && opt.rot[base0 + idx], G;
-          var pb = paperBox(g); G0 = pb ? crop(g, pb) : g; g = null;
+          var pb = paperBox(g), Gt = null; G0 = pb ? crop(g, pb) : g;
+          if (pb && pb.tail && (rk == null || rk % 360 === 0)) { Gt = crop(g, { x: pb.x, x2: pb.x2, y: Math.max(0, pb.y2 - pb.ov), y2: pb.tail }); Gt.ov = pb.y2 - Math.max(0, pb.y2 - pb.ov); } // 最後方向是 0 度（照片本來就正）才用尾段條
+          g = null;
           if (rk != null) G = rotG(G0, Math.round(rk / 90));
           else { var best = null, sk = Math.max(1, Math.ceil(Math.max(G0.w, G0.h) / 900)), Sm = CFG.fastUp !== 0 && sk > 1 ? shrink(G0, sk) : G0; // rd/sius-race-wr：先縮小再轉 4 個方向計分，只把選中的方向轉成大圖
             [0, 1, 2, 3].forEach(function (q) { var R = rotG(Sm, q), sc = uprightScore(R); if (!best || sc > best.s) best = { s: sc, k: q }; }); G = rotG(G0, best.k); rk = best.k * 90; }
@@ -339,9 +369,17 @@
             return recognize(S, G, boxes, my, function (p) { prog((idx + 0.3 + 0.7 * p) / nf); }).then(function (recs) {
               T.rec += now() - td;
               var L = lines(boxes, recs);
-              passes.push({ img: base0 + idx, kind: 'pp', lines: L.map(function (l) { return norm(l.text); }), ppRaw: L.map(function (l) { return l.text; }) });
-              info.images.push({ img: base0 + idx, w: G.w, h: G.h, rot: rk, boxes: boxes.length, lines: L.length });
-              G = null; return one();
+              if (Gt && rk % 360 !== 0) Gt = null;
+              if (Gt) { var tt = now(), dc0 = opt.det || CFG, r0 = Math.min(1, dc0.detMax / Math.max(G.w, G.h)); if (Math.min(G.w, G.h) * r0 < dc0.detMin) r0 = Math.min(dc0.detMax / Math.max(G.w, G.h), dc0.detMin / Math.min(G.w, G.h)); r0 = Math.min(r0, Math.sqrt(dc0.detPx / (G.w * G.h)));
+                // 尾段條要用跟主框一樣的縮放倍率偵測（條比較小，照預設會放大很多，DB 偵測反而漏掉大部分字：實測 LIN 第三張只框到 10 個）
+                var dcT = { detMax: 1e9, detMin: 0, detPx: r0 * r0 * Gt.w * Gt.h };
+                return detect(S, Gt, my, dcT).then(function (bt) { return recognize(S, Gt, bt, my).then(function (rt) {
+                T.tail = (T.tail || 0) + now() - tt; var n0 = L.length; var LT = lines(bt, rt); L = mergeTail(L, LT, Gt.ov); Gt = null; done(L, n0, LT);  }); }).then(function () { return one(); }); }
+              done(L, L.length); return one();
+              function done(L, n0, LT) {
+              passes.push({ img: base0 + idx, kind: 'pp', lines: L.map(function (l) { return norm(l.text); }), ppRaw: L.map(function (l) { return l.text; }), tailRaw: LT ? LT.map(function (l) { return l.text; }) : undefined, tailXY: LT ? tailXY(L, n0) : undefined });
+              info.images.push({ img: base0 + idx, w: G.w, h: G.h, rot: rk, boxes: boxes.length, lines: L.length, tail: L.length - n0 });
+              G = null; }
             });
           });
         }).then(null, function (e) { // 這一張讀失敗（解碼／記憶體不夠等）→ 只丟這張，其他張照樣（取消就整批停）
