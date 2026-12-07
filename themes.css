@@ -2221,6 +2221,16 @@ body.sius-open{overflow:hidden}
 .sius-pbar i{display:block;height:100%;width:0;background:#1f6feb;border-radius:4px;transition:width .3s}
 .sius-prog span{flex:1;min-width:0}
 .sius-prog .wr-pill{min-height:44px;padding:0 18px}
+.sius-eng{flex:1 0 100%;display:grid;gap:4px;font-size:12.5px;font-weight:700} /* v3.7.1：三個引擎各自的進度 */
+.sius-er{display:grid;grid-template-columns:3.2em 1fr 3.4em;align-items:center;gap:8px}
+.sius-er b{font-weight:800;white-space:nowrap}
+.sius-eb{height:6px;border-radius:3px;background:#e4e0d4;overflow:hidden}
+.sius-eb i{display:block;height:100%;width:0;background:#1f6feb;border-radius:3px;transition:width .3s}
+.sius-er em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;opacity:.85}
+.sius-er.wait em{opacity:.6}
+.sius-er.done em{color:#2e7d32}
+.sius-er.fail em{color:#c62828}
+.sius-er.fail .sius-eb{opacity:.45}
 .sius-gun[hidden]{display:none}
 .sius-gnote{font-size:12px;color:#55544f;margin:-4px 2px 8px;line-height:1.4}
 .sius-gnote[hidden]{display:none}
@@ -2395,6 +2405,10 @@ body.coach-open{overflow:hidden}
 #siusRoot .sius-gnote{color:var(--w-tx2)}
 #siusRoot .sius-pbar{background:var(--w-th)}
 #siusRoot .sius-pbar i{background:var(--w-acc)}
+#siusRoot .sius-eb{background:var(--w-th)}
+#siusRoot .sius-eb i{background:var(--w-acc)}
+#siusRoot .sius-er.done em{color:var(--w-good,#2e7d32)}
+#siusRoot .sius-er.fail em{color:var(--w-bad,#c62828)}
 #siusRoot .sius-add{background:var(--w-th);color:var(--w-tx);border-color:var(--w-line)}
 #siusRoot .sius-tg{display:flex;gap:6px;margin:2px 0 8px}
 #siusRoot .sius-tg button{flex:1;min-height:40px}
@@ -2727,6 +2741,14 @@ body.sius-ed #xbDock,body.sius-ed #xbEye{opacity:0!important;pointer-events:none
 .x-tmk svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 /* v3.2.0：另一套辨識（Paddle）補上／決定的值：綠燈旁的小菱形（不影響燈號） */
 #siusRoot .x-r .lt .x-ppm{font-style:normal;font-size:7px;line-height:1;vertical-align:super;margin-left:1px;color:var(--w-acc,#2a8bd8);opacity:.85}
+#siusRoot .x-r .lt .x-cbm{font-style:normal;font-size:9px;font-weight:900;line-height:1;vertical-align:super;margin-left:1px;color:var(--w-acc,#2a8bd8);opacity:.9} /* v3.7.1：兩引擎都綠但讀值不同 */
+/* v3.7.1：該發旁的信心百分比（100%／66%／33%）；顏色跟主題的綠／黃，深淺都靠 --w-good／--w-warn */
+#siusRoot .x-r .n .sius-conf,.sius-row .n .sius-conf{display:block;font-size:8.5px;font-weight:800;line-height:1.05;letter-spacing:-.03em;font-variant-numeric:tabular-nums;margin-top:1px}
+#siusRoot .x-r.ok .sius-conf,.sius-row.ok .sius-conf{color:var(--w-good,#156b2a)}
+#siusRoot .x-r.near .sius-conf,.sius-row.near .sius-conf{color:var(--w-warn,#8a4b00)}
+#siusRoot .x-r.ok .sius-conf.c66{opacity:.9}
+#siusRoot .x-r.near .sius-conf.c33{opacity:1}
+
 .sius-edit .sius-tmk-n,#siusEdit .sius-tmk-n{color:var(--w-acc,#d98a00);opacity:1}
 #siusEdit.compact .sius-eh:has(.sius-wc){flex-wrap:wrap;row-gap:0}#siusEdit.compact .sius-eh .sius-wc{flex-basis:100%;margin:0}
 
@@ -2894,3 +2916,15 @@ svg .xh-pv .xh-po{fill:var(--xh-fill);stroke:var(--xh-c);stroke-width:2px}
 svg .xh-pv .xh-poh{fill:none;stroke:var(--xh-halo);stroke-width:calc(2px + 2 * var(--xh-halo-w,.6px))}
 body.lite svg .xh-pv .xh-ph,body.lite svg .xh-pv .xh-poh{display:none}
 .wr-xh.alt{--xh-halo-w:.6px}
+
+/* v3.7.1：小白單成績下面「已排除 N 列」小字，點開看被索引拿掉的列；深淺主題都用 token */
+#siusRoot .sius-ixdrop{margin:-2px 0 10px;font-size:12px;line-height:1.4}
+#siusRoot .sius-ixdrop-btn{appearance:none;-webkit-appearance:none;display:inline;margin:0;padding:6px 2px;border:0;background:transparent;color:var(--w-tx2);font:inherit;font-size:12px;font-weight:700;text-decoration:underline;text-underline-offset:2px;cursor:pointer;min-height:32px}
+#siusRoot .sius-ixdrop-btn:focus-visible{outline:2px solid var(--w-accent,#3a6ea5);outline-offset:2px}
+#siusRoot .sius-ixdrop-list{margin:4px 0 0;padding:8px 10px;background:var(--w-card);border:1px solid var(--w-cardBd);border-radius:var(--w-r);color:var(--w-tx)}
+#siusRoot .sius-ixdrop-list p{margin:0 0 6px;font-size:11.5px;font-weight:700;color:var(--w-tx2);line-height:1.4}
+#siusRoot .sius-ixdrop-list ul{list-style:none;margin:0;padding:0}
+#siusRoot .sius-ixdrop-list li{padding:6px 0;border-top:1px solid var(--w-cardBd);font-size:12.5px;line-height:1.45;color:var(--w-tx)}
+#siusRoot .sius-ixdrop-list li:first-child{border-top:0;padding-top:0}
+#siusRoot .sius-ixdrop-list li b{display:block;font-size:13px;margin-bottom:2px}
+#siusRoot .sius-ixdrop-list li span{display:block;font-size:12px;font-weight:600;color:var(--w-tx2);font-variant-numeric:tabular-nums}

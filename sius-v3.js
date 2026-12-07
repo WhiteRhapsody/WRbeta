@@ -1113,11 +1113,15 @@
     // v3.6.0 節點 3：槳每張整張都讀一次（亮燈用；跟鷹眼同時開跑）。載入或讀取失敗＝槳沒載入 → 整張不給綠
     var ppAllP = null;
     var startAll = function () { if (ppAllP || !(RULES.lt2 && PPm && PPm.run && RULES.pp && opt.pp !== 0 && nf)) return ppAllP; /* 偵測圖縮小（跟第二雙眼睛一樣）；x0／整張重讀直接沿用這一次，不再讀第二趟 */
-      ppAllP = rdTrack('ppAll', PPm.run(files, { imgBase: base, cancelled: opt.cancelled, det: RULES.ppVerifyDet === 0 ? null : { detMax: 1920, detPx: 1100000, detMin: 512 } }).then(function (r) {
+      var ppSt = typeof opt.onPPState === 'function' ? function (k, p) { try { opt.onPPState(k, p); } catch (e) {} } : function () {}; // v3.7.1：三引擎進度（槳自己的進度條）
+      ppSt('run', 0);
+      ppAllP = rdTrack('ppAll', PPm.run(files, { imgBase: base, cancelled: opt.cancelled, onProgress: function (p) { ppSt('run', p); }, det: RULES.ppVerifyDet === 0 ? null : { detMax: 1920, detPx: 1100000, detMin: 512 } }).then(function (r) {
         if (r && r.timing && !T.pp) lg('pp', r.timing);
+        ppSt(r && r.passes ? 'done' : 'fail', 1);
         return r;
       }, function (e) {
         var msg = String(e && e.message || e).slice(0, 80);
+        ppSt(e && e.cancel ? 'cancel' : 'fail', 0);
         if (!(e && e.cancel)) lg('ppErr', msg);
         return { err: msg, cancel: e && e.cancel };
       })); return ppAllP; };
