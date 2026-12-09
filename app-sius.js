@@ -854,6 +854,7 @@
       h += view === 'h' ? '<div class="x-sw">' + esc(wrT('sius.swipe')) + '<span>' + esc(wrT('sius.tap_edit')) + '</span></div>' : '<div class="x-note">' + esc(wrT('sius.v_note')) + '</div>';
       // 分析頁的分析（統計＋分析模塊）：全部正射／這一張
       h += '<div class="card x-ana"><div class="x-anah"><b id="siusStatsTitle"></b><div class="wr-seg mini" id="siusScope" role="radiogroup"><button type="button" role="radio" data-v="all" class="' + (st.scope === 'all' ? 'on' : '') + '">' + esc(wrT('sius.scope_all')) + '</button><button type="button" role="radio" data-v="card" class="' + (st.scope === 'card' ? 'on' : '') + '">' + esc(wrT('sius.scope_card')) + '</button></div></div><div class="stats" id="siusStats"></div></div><div id="siusMods" class="ana-mods"></div>';
+      h += '<div class="card ana-prec-card x-prec"><button type="button" id="siusPrecAdd" class="wr-pill pri"><span class="pr-tx">' + esc(wrT('prec.add')) + '</span></button></div>'; // v3.8.0 新增至個人紀錄
       if (st.timing) h += '<p class="sius-time" id="siusTime">' + esc(timingTx(st.timing)) + '</p>';
       h += '<p class="sius-foot">' + esc(wrT('sius.foot')) + '</p>';
     }
@@ -865,6 +866,7 @@
       bindBody(cards, t);
       if (view === 'h') { var cc = rail.children[st.cur]; if (cc) rail.scrollLeft = cc.offsetLeft - (rail.clientWidth - cc.offsetWidth) / 2; }
       renderAna(cards, t);
+      var pb = $('siusPrecAdd'); if (pb && App.prec) { pb.onclick = function () { App.prec.add(window.WRPrec.fromSius(siusSummary())); }; App.prec.sync(); }
     }
     var pr = m ? PROB(m, ck) : [];
     var ssBar = m && S.shotShortOf ? S.shotShortOf(m) : null;
@@ -878,6 +880,16 @@
     $('siusFixRed').hidden = $('siusIgnRed').hidden = !isRed; $('siusFixRed').disabled = $('siusIgnRed').disabled = !m || st.busy;
     renderEdit();
   }
+  /* v3.8.0 個人紀錄用：這張小白單的正式發（不含試射、要有座標）成績；分數用跟上面「總分」同一套（C.scoreShot） */
+  function siusSummary() {
+    var m = st && st.model; if (!m || st.busy) return null;
+    var t = T(m.targetId), n = 0, tot = 0, dec = 0, sig = [];
+    m.shots.forEach(function (q) { if (q.sighter || !hasXY(q)) return; var sc = C.scoreShot(t, +q.x, +q.y); n++; tot += sc.ring; dec += sc.dec; if (sig.length < 6) sig.push(Math.round(+q.x * 100) + ',' + Math.round(+q.y * 100)); });
+    if (!n) return null;
+    dec = Math.round(dec * 10) / 10;
+    return { id: st.recId || '', sig: (m.date || '') + '|' + sig.join(';'), targetId: t.id, n: n, total: tot, totalDec: dec, avgDec: dec / n, date: m.date || new Date(), name: m.event || '' };
+  }
+  App.siusSummary = siusSummary;
   function timingTx(tm) {
     var s = function (v) { return v == null ? '—' : (v / 1000).toFixed(1); }, x = tm.m6b || {};
     return wrT('sius.timing', [s(x.total), s(tm.fallback), s(tm.total), tm.n || 1]) + (x.total ? wrT('sius.timing_parts', [s(x.decode), s(x.orient), s(x.segment), s(x.ocr)]) : '');

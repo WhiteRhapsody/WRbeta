@@ -52,6 +52,8 @@
   // v1.8.0：第一次打開（還沒有任何設定）＝新使用者 → 預設主題「簡約亮色」；舊使用者照樣用上次的主題（prefs.liteTheme）
   var FRESH = !prefs || !Object.keys(prefs).length;
   function savePrefs() { store.set(LS_PREF, JSON.stringify(prefs)); }
+  // v3.8.0（White 2026-12-09）拿掉 Pro／Lite：舊的 Lite 使用者自動改成 Pro。只改 ui 這一欄；主題（prefs.liteTheme，兩邊本來就共用）、紀錄、其他設定都不動
+  if (prefs && prefs.ui && prefs.ui !== 'pro') { prefs.ui = 'pro'; savePrefs(); }
   // v3.5.0 純點模式設定（分析頁管理選單「彈著顯示」）：mode＝num（數字，原本）／dot（只顯示點）；size＝A／B／C（預設 B）
   function dotPref() { return { mode: prefs.dotMode === 'dot' ? 'dot' : 'num', size: /^[ABC]$/.test(prefs.dotSize || '') ? prefs.dotSize : 'B' }; }
   App.dotPref = dotPref;
@@ -394,23 +396,25 @@
     if (!$('tab-' + name)) name = 'predict';
     var prevTab = curTab; curTab = name;
     if (prevTab !== name && App.onTab) try { App.onTab(name, prevTab); } catch (e) {} // v2.5.0 上一頁（app-back.js）記住分頁
-    document.querySelectorAll('#wrNav button[data-tab]').forEach(function (b) { var on = b.dataset.tab === name; b.classList.toggle('active', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    var navName = App.navOf ? App.navOf(name) : name; // v3.8.0：小白單不在功能列，在小白單時功能列亮「分析」（入口在分析頁）
+    document.querySelectorAll('#wrNav button[data-tab]').forEach(function (b) { var on = b.dataset.tab === navName; b.classList.toggle('active', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     document.querySelectorAll('.tab').forEach(function (s) { s.classList.toggle('active', s.id === 'tab-' + name); });
     if (name === 'records') App.renderRecords();
+    if (name === 'precords' && App.prec) App.prec.render(); // v3.8.0 個人紀錄
+    if (App.matchTab) try { App.matchTab(name); } catch (e) {} // v3.8.0 比賽模擬：進來就畫、離開就放掉螢幕鎖
     if (name === 'analysis') App.renderAnalysis();
     if (name === 'about' && App.stSub && App.stSub.cur === 'acct') { try { App.renderAcct(); } catch (e) {} }
     try { App.syncTargetSel(); } catch (e) {}
     document.body.classList.toggle('on-predict', name === 'predict');
     document.body.classList.toggle('on-sius', name === 'sius');
     document.body.classList.toggle('on-analysis', name === 'analysis');
+    document.body.classList.toggle('on-match', name === 'match');
     if (name === 'sius' && App.renderSius) App.renderSius();
     if (window.WRDock) { if (name === 'analysis') WRDock.shown(); else WRDock.left(); }
     if (window.WRDockXB) { if (name === 'sius') WRDockXB.shown(); else WRDockXB.left(); }
-    document.querySelectorAll('#liteMoreSheet [data-act]').forEach(function (b) { b.classList.toggle('on', b.dataset.act === name); });
-    if (document.body.classList.contains('lite')) App.renderLite();
     if (name === 'predict') App.liteLayout();
     if (App.nav) App.nav.sync(name);
-    if (toCmp && !document.body.classList.contains('lite')) { var hc = $('cmpHead'); if (hc && hc.scrollIntoView) hc.scrollIntoView({ block: 'start' }); }
+    if (toCmp) { var hc = $('cmpHead'); if (hc && hc.scrollIntoView) hc.scrollIntoView({ block: 'start' }); }
   }
   // v2.6.1 紀錄碼介面權限：站長、或站長開給個人／群組（WRMember.applyRc 切換 body.rc-ok）
   App.rcOk = function () { return document.body.classList.contains('rc-ok'); };

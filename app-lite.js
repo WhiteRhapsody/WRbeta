@@ -1,4 +1,6 @@
 /* WRbeta Lite 三步驟：1 預報 → 2 拍照 → 3 結果
+ * v3.8.0（White 2026-12-09）：Lite 介面拿掉了（切換鈕、步驟列、「更多」都刪了，body 不會再有 .lite）。這個檔還留著，因為主題（setLiteTheme）、
+ *   分數配色（scoreColor）、震動（vib）、抬高（liftPx）、縮放夾限（zClamp）是 Pro 在用；三步驟的程式不會再被叫到，下一版再整理掉。
  * 2026-11-19 模組分割（純搬移）：原本在 app.js 同一個函式裡；其他模組的共用名稱掛在 window.WRApp（App.名稱），載入順序見 index.html。
  */
 (function (App) {
@@ -155,7 +157,7 @@
     var V = $('liteView'); if (!document.body.classList.contains('lite') || !V.offsetParent) return;
     var W = V.clientWidth, P = $('litePanel'); P.style.setProperty('--pw', W + 'px');
     var top = V.getBoundingClientRect().top + (window.scrollY || 0);
-    var steps = $('liteSteps').offsetHeight || 0;
+    var steps = $('liteSteps') ? $('liteSteps').offsetHeight || 0 : 0;
     var avail = window.innerHeight - top - steps - 10;
     var fixed = 0, n = 0;
     ['.lite-bar', '#litePanel', '#liteS2', '#liteS3', '#liteVerify'].forEach(function (sel) { var e = V.querySelector(sel); if (e && e.offsetParent) { fixed += e.offsetHeight; n++; } });
@@ -270,6 +272,7 @@
   // --- 主畫面 ---
   var GO_LBL = { 1: wrT('app.next_photo'), 2: wrT('app.see_results'), 3: wrT('app.next_round') };
   function renderLite() {
+    if (!document.body.classList.contains('lite')) return; // v3.8.0：Lite 介面拿掉了（#liteSteps 已刪），這裡只剩主題等共用功能在用
     var t = tgt(), step = liteStep(), k = liteK(), V = $('liteView');
     V.dataset.step = step;
     document.body.dataset.liteStep = step;

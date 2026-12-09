@@ -13,17 +13,16 @@
   Object.defineProperty(App, 'stSub', { get: function () { return stSub; }, set: function (v) { stSub = v; }, enumerable: true, configurable: true });
   Object.defineProperty(App, 'nav', { get: function () { return nav; }, set: function (v) { nav = v; }, enumerable: true, configurable: true });
 
-  // ---------- Pro / Lite 模式切換（記在 prefs，存不了就只在記憶體） ----------
+  // ---------- v3.8.0（White 2026-12-09）拿掉 Pro／Lite：只剩原本的 Pro 介面 ----------
+  // 舊的 Lite 使用者：app-base.js 載入設定時就把 prefs.ui 改成 'pro'（紀錄、主題、其他設定都不動）。
+  // setMode 留著給舊程式／測試呼叫，不管傳什麼都是 Pro。
   function setMode(m, quiet) {
-    m = m === 'lite' ? 'lite' : 'pro';
-    document.body.classList.toggle('lite', m === 'lite');
-    document.querySelectorAll('#modeToggle button').forEach(function (b) { var on = b.dataset.mode === m; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
-    if (prefs.ui !== m) { prefs.ui = m; savePrefs(); }
-    if (typeof nav !== 'undefined' && nav) nav.modeChanged(); // v1.5.0：功能列只在 Pro（Lite 有自己的步驟列）
+    document.body.classList.remove('lite');
+    if (prefs.ui !== 'pro') { prefs.ui = 'pro'; savePrefs(); }
+    if (typeof nav !== 'undefined' && nav) nav.modeChanged();
     if (document.body.classList.contains('on-sius') && App.renderSius) App.renderSius();
-    if (!quiet) { renderPredict(); liteLayout(); toast(m === 'lite' ? wrT('app.switched_to_lite') : wrT('app.switched_to_pro')); }
+    if (!quiet) renderPredict();
   }
-  document.querySelectorAll('#modeToggle button').forEach(function (b) { b.onclick = function () { setMode(b.dataset.mode); }; });
   $('liteThemeSel').onchange = function () { setLiteTheme(this.value); toast(wrT('app.theme_changed')); };
   document.querySelectorAll('#themeGrid [data-th]').forEach(function (b) { b.onclick = function () { setLiteTheme(b.dataset.th); liteLayout(); toast(wrT('app.theme', [THEME_NAME[b.dataset.th]])); }; });
   // 主題動畫（預設開；系統減少動態效果時一律不動）
@@ -35,23 +34,6 @@
     function close() { sh.hidden = true; document.body.classList.remove('lt-sheet-open'); $('liteThemeBtn').focus({ preventScroll: true }); }
     $('liteThemeBtn').onclick = function () { sh.hidden = false; document.body.classList.add('lt-sheet-open'); var b = sh.querySelector('.on') || sh.querySelector('[data-th]'); if (b) b.focus({ preventScroll: true }); };
     sh.querySelectorAll('[data-th]').forEach(function (b) { b.onclick = function () { setLiteTheme(b.dataset.th); liteLayout(); toast(wrT('app.theme_2', [names[b.dataset.th]])); close(); }; });
-    sh.querySelector('.lt-sheet-x').onclick = close;
-    sh.addEventListener('click', function (e) { if (e.target === sh) close(); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Tab') keyboard = true; if (e.key === 'Escape' && !sh.hidden) close(); });
-  })();
-  // Lite 底部「更多」：外觀、紀錄、多張分析、說明與帳號、切到 Pro（Lite 隱藏上方分頁列，都從這裡進）
-  (function () {
-    var sh = $('liteMoreSheet');
-    function close() { sh.hidden = true; }
-    $('liteMoreBtn').onclick = function () { sh.hidden = false; var b = sh.querySelector('[data-act]'); if (b) b.focus({ preventScroll: true }); };
-    sh.querySelectorAll('[data-act]').forEach(function (b) {
-      b.onclick = function () {
-        var a = b.dataset.act; close();
-        if (a === 'theme') $('liteThemeBtn').onclick();
-        else if (a === 'pro') { setMode('pro'); showTab('predict'); }
-        else { showTab(a); window.scrollTo(0, 0); }
-      };
-    });
     sh.querySelector('.lt-sheet-x').onclick = close;
     sh.addEventListener('click', function (e) { if (e.target === sh) close(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Tab') keyboard = true; if (e.key === 'Escape' && !sh.hidden) close(); });
@@ -155,8 +137,11 @@
   // 設定存在 prefs.nav（'a'｜'b'｜'c'）與 prefs.navAutoHide（預設 true）。
   // v1.8.0：順序改成 預報·對照／鬼影／分析（中間）／紀錄／設定/說明；打開 App 預設在「分析」
   // v3.0 beta：鬼影換成小白單（White 2026-11-27 指定）
-  var NAV_ORDER = ['predict', 'sius', 'analysis', 'records', 'about'];
-  var NAV_NAME = { predict: wrT('app.call_check'), analysis: wrT('app.analysis_2'), records: wrT('app.records'), sius: wrT('sius.title'), about: wrT('app.settings') };
+  // v3.8.0（White 2026-12-09）：比賽模擬放在原本小白單的位置、個人紀錄放在紀錄左邊；小白單分頁不在功能列（從分析頁寶寶旁的入口進去，這時功能列亮「分析」）
+  var NAV_ORDER = ['predict', 'match', 'analysis', 'precords', 'records', 'about'];
+  var NAV_NAME = { predict: wrT('app.call_check'), match: wrT('match.title'), analysis: wrT('app.analysis_2'), precords: wrT('prec.title'), records: wrT('app.records'), about: wrT('app.settings') };
+  function navOf(name) { return name === 'sius' ? 'analysis' : name; }
+  App.navOf = navOf;
   var nav = (function () {
     var N = $('wrNav'), H = $('wrNavHandle'), fab = $('wrFab'), scrim = $('wrFabScrim'), B = document.body, M = document.querySelector('main');
     var HIDE_MS = 5000, hideT = 0, holding = false, keyboard = false, style = 'a', autoHide = prefs.navAutoHide !== false, g = null, anim = 0;
@@ -195,7 +180,7 @@
     }
     function setAuto(on) { autoHide = !!on; prefs.navAutoHide = autoHide; savePrefs(); syncSettings(); setHidden(false); arm(); }
     function sync(name) {
-      var i = NAV_ORDER.indexOf(name); if (i < 0) return;
+      name = navOf(name); var i = NAV_ORDER.indexOf(name); if (i < 0) return;
       var btn = N.querySelector('button[data-tab="' + name + '"]');
       // B：圓鈕顯示目前功能的圖示＋名稱
       var ic = fab.querySelector('.wr-fab-ic'), sv = btn && btn.querySelector('svg');
@@ -226,7 +211,7 @@
     // --- C：左右滑動的畫面跟手（只動 main 的 transform／opacity） ---
     function cDrag(dx) {
       if (reduced()) return;
-      var i = NAV_ORDER.indexOf(App.curTab), edge = (dx > 0 && i === 0) || (dx < 0 && i === NAV_ORDER.length - 1);
+      var i = NAV_ORDER.indexOf(navOf(App.curTab)), edge = (dx > 0 && i === 0) || (dx < 0 && i === NAV_ORDER.length - 1);
       var d = edge ? dx * 0.18 : dx * 0.55;
       M.style.transition = 'none'; M.style.transform = 'translateX(' + d.toFixed(1) + 'px)'; M.style.opacity = String(1 - Math.min(0.35, Math.abs(d) / (window.innerWidth || 400)));
       B.classList.toggle('navc-peek-prev', dx > 24 && !edge); B.classList.toggle('navc-peek-next', dx < -24 && !edge);
@@ -239,7 +224,7 @@
       clearTimeout(anim); anim = setTimeout(function () { M.style.transition = ''; }, 260);
     }
     function cStep(dir) {
-      var i = NAV_ORDER.indexOf(App.curTab) + dir;
+      var i = NAV_ORDER.indexOf(navOf(App.curTab)) + dir;
       if (i < 0 || i >= NAV_ORDER.length) { cDragEnd(); return false; }
       var to = NAV_ORDER[i];
       if (to === 'about') stSub.set(dir > 0 ? 'set' : 'help', { noScroll: true }); // 從左邊滑進來＝先到「設定」（最靠近的子標籤）

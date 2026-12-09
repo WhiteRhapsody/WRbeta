@@ -2,6 +2,7 @@
  * 原則：離線優先。本機 localStorage 永遠是主要資料，沒登入時完全不連網；登入後在背景同步。
  * 只有在 firebase-config.js 有設定時，才從 gstatic CDN 動態載入 Firebase 模組（沒設定＝零流量、零影響）。
  * Firestore 結構：users/{uid}（個人資料）、users/{uid}/records/{紀錄id}（每筆紀錄一份文件，data＝紀錄 JSON 字串）。
+ *   v3.8.0：users/{uid}/precords/{id}＝個人紀錄（欄位直接存，不是 JSON 字串；同步邏輯在 precords.js／app-precords.js，只借 WRCloud.fb()、WRCloud.on()）；刪帳號時一起刪。
  * 衝突處理：以紀錄的 updated（ISO 時間）較新者為準；刪除用「墓碑」（deleted:true）讓其他裝置也刪掉。
  * v1.8.0：正式啟用（wrbeta-81118）。只在網址版（https 或 localhost）啟用；單檔版（file://）不能登入 Google，維持離線。
  *   寫入的欄位要跟 firestore.rules 一致：users/{uid} 只能有 email／name／provider／relay／updated／app（v2.5.0 另有 pf＝選填資料，由 member.js syncPf 用 mergeFields 寫）；
@@ -193,18 +194,21 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
         // v3.0 beta：也清掉自己送過的測試期回報（siusReports）
         return (root.WRMember && root.WRMember.purge ? root.WRMember.purge() : Promise.resolve()).then(function () { var R = root.WRApp && root.WRApp.siusReport; return R && R.purge ? R.purge() : null; });
       }).then(function () {
-        var col = M.F.collection(db, 'users', uid, 'records');
-        return M.F.getDocs(col).then(function (snap) {
-          var refs = []; snap.forEach(function (d) { refs.push(d.ref); });
-          var chain = Promise.resolve();
-          for (var i = 0; i < refs.length; i += 400) (function (part) {
-            chain = chain.then(function () { var b = M.F.writeBatch(db); part.forEach(function (r) { b.delete(r); }); return b.commit(); });
-          })(refs.slice(i, i + 400));
-          return chain.then(function () { return refs.length; });
-        });
+        // v3.8.0：users/{uid}/precords/*（個人紀錄）也一起刪；回傳的 n 仍只算 records 的筆數
+        var wipe = function (name) {
+          return M.F.getDocs(M.F.collection(db, 'users', uid, name)).then(function (snap) {
+            var refs = []; snap.forEach(function (d) { refs.push(d.ref); });
+            var chain = Promise.resolve();
+            for (var i = 0; i < refs.length; i += 400) (function (part) {
+              chain = chain.then(function () { var b = M.F.writeBatch(db); part.forEach(function (r) { b.delete(r); }); return b.commit(); });
+            })(refs.slice(i, i + 400));
+            return chain.then(function () { return refs.length; });
+          });
+        };
+        return wipe('precords').then(function () { return wipe('records'); });
       }).then(function (n) {
         return M.F.deleteDoc(M.F.doc(db, 'users', uid)).then(function () { return M.U.deleteUser(u); }).then(function () {
-          try { localStorage.removeItem(LS_META); localStorage.removeItem(LS_TOMB); } catch (e) {}
+          try { localStorage.removeItem(LS_META); localStorage.removeItem(LS_TOMB); localStorage.removeItem('wr_prec_meta_v1:' + uid); localStorage.removeItem('wr_prec_tomb_v1:' + uid); } catch (e) {}
           state.deleting = false; state.lastSync = null; emit();
           return { deletedRecords: n };
         });

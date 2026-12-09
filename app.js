@@ -34,7 +34,7 @@
   function renderAll() { renderAnalysis(); syncTargetSel(); $('pairMode').value = App.cur.pairMode || (App.cur.actuals.some(function (a) { return a.src === 'auto'; }) ? 'optimal' : 'order'); fillCalRing(); renderPredict(); renderCompare(); renderRecords(); if (document.body.classList.contains('on-ghost')) renderGhost(); if (typeof App.acctState !== 'undefined' && App.curTab === 'about' && stSub.cur === 'acct') { try { App.renderAcct(); } catch (e) {} } }
   try { var nj = $('nojsNotice'); if (nj) nj.style.display = 'none'; } catch (e) {}
   if (!storageOK) { var sw = $('storageNotice'); if (sw) sw.style.display = ''; }
-  setLiteTheme(App.liteTheme, true); setMode(prefs.ui, true); document.body.classList.add('on-predict'); nav.sync('predict'); renderAbout(); persist(true); renderAll(); liteLayout();
+  setLiteTheme(App.liteTheme, true); setMode('pro', true); document.body.classList.add('on-predict'); nav.sync('predict'); renderAbout(); persist(true); renderAll(); liteLayout();
   if (window.WRLayout) WRLayout.init({ toast: toast, ask: ask });
   // v1.7.0：分析頁拍照按鈕自動收邊（dock.js）；設定在「設定/說明 › 設定 › 介面設定」
   if (window.WRDock) {
@@ -74,11 +74,11 @@
   });
   fontSync(); if (FONTS[prefs.uiFont]) applyFont(prefs.uiFont, true);
   App.fontLoad = loadFont; App.applyFont = applyFont;
-  // v1.8.0：Pro 打開 App 預設在「分析」（Lite 照舊從三步驟的預報開始）
+  // v1.8.0：打開 App 預設在「分析」
   // v2.2.0：換語言會重新載入；回到原本的分頁（「設定」子標籤由 prefs.aboutSub 記住）
   var _langTab = null; try { _langTab = sessionStorage.getItem('wr_lang_tab'); sessionStorage.removeItem('wr_lang_tab'); } catch (e) {}
   if (_langTab && document.getElementById('tab-' + _langTab)) { showTab(_langTab); window.scrollTo(0, 0); }
-  else if (!document.body.classList.contains('lite')) { showTab('analysis'); window.scrollTo(0, 0); }
+  else { showTab('analysis'); window.scrollTo(0, 0); } // v3.8.0：只剩 Pro，打開 App 一律在「分析」
   // v2.2.0：「設定 › 介面設定 › 語言 / Language」
   (function () {
     var seg = $('langSeg'); if (!seg || !window.wrT) return;

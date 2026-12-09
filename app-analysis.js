@@ -12,6 +12,13 @@
   // 給其他模組用（函式）
   App.requestPersist = requestPersist; App.fillAnaCalRing = fillAnaCalRing; App.anaSetView = anaSetView; App.anaChangeTarget = anaChangeTarget; App.anaStartNew = anaStartNew;
   App.trTag = trTag; App.esc = esc; App.lineChart = lineChart; App.renderAnalysis = renderAnalysis;
+  /* v3.8.0 個人紀錄用：這筆分析目前的成績（跟畫面「合計」同一套：不含試射，除非勾了「包含試射」；未確認的發不算） */
+  App.anaSummary = function () {
+    if (!acur || !acur.sheets || !acur.sheets.length || App.anaRO) return null;
+    var t = T[acur.targetId] || T.ap10, all = C.computeStats(t, mergedShots().filter(function (q) { return q && !q.unc; }));
+    if (!all.n) return null;
+    return { id: acur.id, targetId: t.id, n: all.n, total: all.total, totalDec: all.totalDec, avgDec: all.avgDec, date: acur.created, name: acur.name || '' };
+  };
   // 給其他模組用（變數：一律讀寫同一份）
   Object.defineProperty(App, 'LS_ACUR', { get: function () { return LS_ACUR; }, set: function (v) { LS_ACUR = v; }, enumerable: true, configurable: true });
   Object.defineProperty(App, 'acur', { get: function () { return acur; }, set: function (v) { if (v === acur) return; if (ro) anaCloseRO(true); acur = v; }, enumerable: true, configurable: true });
@@ -1103,6 +1110,7 @@
     $('anaList').innerHTML = shotTable(st.shots);
     App.updateAnaCodeInfo();
     anaShareSync(); App.mods.after($('anaMods')); // v2.5.0：每個模塊左上角的圖示＋熱圖
+    if (App.prec) try { App.prec.sync(); } catch (e) {} // v3.8.0「新增至個人紀錄」按鈕狀態
   }
   fillAnaCalRing();
 })(window.WRApp = window.WRApp || {});
