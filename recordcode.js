@@ -25,7 +25,7 @@
   var ALPH = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!#$%()+,-./:;=?@[]^_{|}~';
   var BASE = ALPH.length; // 86
   var AIDX = (function () { var m = {}; for (var i = 0; i < ALPH.length; i++) m[ALPH[i]] = i; return m; })();
-  var TARGET_IDS = ['ap10', 'ar10'];
+  var TARGET_IDS = ['ap10', 'ar10', 'r50']; // v4.1.0：加 50 米步槍三姿（索引 2；只往後加，舊紀錄碼不變）
   var TOT = 4096; /* 機率總頻，必須為 2 的冪方便對半 */
 
   /* 模型表（「資料庫」）：可在不改編碼器的情況下單獨改數字。單位皆為 0.01mm。

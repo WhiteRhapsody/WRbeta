@@ -36,9 +36,32 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
       cardSize: 80,             // 最小可見靶紙 80×80mm
       pellet: 4.5,
       ringLine: 0.15
+    },
+    // v4.1.0：50 米步槍三姿（男女共用一個項目；White 2026-12-10 04:18 定）。ISSF 6.3.4.2（第三刷第 196 頁），規格整理見 /workspace/wr50m/spec.md
+    //   10 環 10.4、每環 +16mm 到 1 環 154.4；內十 5mm（彈孔觸及即算）；黑區 112.4（3 環計分區中間，外緣不在任何環線上）；
+    //   彈徑 5.6mm（.22 LR，7.4.6）；觸及較高環就算高分 → 中心距 ≤ 內十 5.3／10 環 8.0／9 環 16.0，之後每環 +8.0。
+    //   資格賽整環計分（6.11.9.2）→ intScore；三姿：跪、臥、立各 20 發（7.7.1；結構見 threepos.js）。
+    r50: {
+      id: 'r50', name: wrT('core.50m_rifle_3p'), short: wrT('core.r50'),
+      rule: 'ISSF 6.3.4.2',
+      ringDiam: { 10: 10.4, 9: 26.4, 8: 42.4, 7: 58.4, 6: 74.4, 5: 90.4, 4: 106.4, 3: 122.4, 2: 138.4, 1: 154.4 },
+      blackDiam: 112.4,         // 黑區：3 環的一部分到 10 環（外緣在 4 環線外 3.0mm）
+      blackFromRing: 4,         // 校正選單預設用 4 環（黑區內最外一條完整環線）
+      innerTen: { mode: 'ring', diam: 5.0, label: wrT('core.inner_10') },
+      printedNumbers: [1, 2, 3, 4, 5, 6, 7, 8],
+      tenIsDot: false,
+      cardSize: 250,            // 最小可見靶紙 250×250mm（可用 200×200 插靶）
+      pellet: 5.6,
+      ringLine: 0.25,           // 規定 0.2–0.3mm
+      numH: 3.3,                // 環號字高：規則沒規定，照規則書插圖比例量（spec.md §2）
+      intScore: true,           // 資格賽整環計分
+      threePos: true,           // 跪、臥、立各 20 發（threepos.js）
+      noAutoMatch: true,        // 照片自動判靶種時不跟 10 米靶互換（還沒有 50 米照片驗證過）
+      conservative: true        // 自動辨識（找彈孔、小白單）一律保守黃燈：錯綠＝0（研發模組交付前）
     }
-    // 之後可在此加入 r50 (50m Rifle 6.3.4.2)、p25 (6.3.4.5)、rf25 (6.3.4.4)
+    // 之後可在此加入 p25 (6.3.4.5)、rf25 (6.3.4.4)
   };
+  TARGETS.ap10.intScore = true; // 10 米空氣手槍資格賽也是整環（小白單畫面原本用 id === 'ap10' 判斷，v4.1.0 起改看這個旗標）
 
   function ringWidth(t) { // 每一環的半徑寬度（mm）
     return (t.ringDiam[1] - t.ringDiam[10]) / 2 / 9;

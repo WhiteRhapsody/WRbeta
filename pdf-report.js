@@ -17,7 +17,7 @@ function build0(R, F, O) {
 var C = root.BMCore, t = C.TARGETS[R.targetId] || C.TARGETS.ap10, EN = O.lang === 'en', W = wrT, D = function (c) { return wrT.dir(c); }, V = function (c) { return wrT.v(c); };
 if (THEMES.indexOf(O.theme) < 0) O.theme = 'light';
 var DOT = O.dot && O.dot.mode === 'dot' ? { size: /^[ABC]$/.test(O.dot.size || '') ? O.dot.size : 'B' } : null;
-var TN = { ap10: ['core.10m_air_pistol', 'core.ap'], ar10: ['core.10m_air_rifle', 'core.ar'] }[t.id]; // core 的靶種名稱在載入時就固定成 App 語言，這裡換成 PDF 選的語言
+var TN = { ap10: ['core.10m_air_pistol', 'core.ap'], ar10: ['core.10m_air_rifle', 'core.ar'], r50: ['core.50m_rifle_3p', 'core.r50'] }[t.id]; // core 的靶種名稱在載入時就固定成 App 語言，這裡換成 PDF 選的語言
 if (TN) t = Object.assign({}, t, { name: W(TN[0]), short: W(TN[1]), innerTen: Object.assign({}, t.innerTen, { label: W('core.inner_10') }) });
 var UNC = { list: [], miss: Math.min(255, +(R.sius && R.sius.uncMiss) || +(R.uncMiss) || 0) }; // v3.4.7：未確認的發（紅燈無視存檔）：不算統計，但逐發表和統計旁都要看得到
 (R.sheets || []).forEach(function (s0) { (s0 && s0.shots || []).forEach(function (q) { if (q && q.unc) UNC.list.push({ s: s0.sighter || q.sighter ? 1 : 0, n: q.n == null ? null : q.n }); }); });
@@ -73,7 +73,7 @@ function target(view,overlay,opt){opt=opt||{};var E=view.E,x0=view.cx-E/2,y0=-vi
  h+='<rect x="'+(-t.cardSize/2)+'" y="'+(-t.cardSize/2)+'" width="'+t.cardSize+'" height="'+t.cardSize+'" fill="#f4f1e8"/><circle r="'+t.blackDiam/2+'" fill="#141414"/>';
  for(var n=1;n<=10;n++){var d=t.ringDiam[n],ib=d<=t.blackDiam+1e-9;if(Math.abs(d-t.blackDiam)<1e-9)continue;h+='<circle r="'+d/2+'" fill="none" stroke="'+(ib?'#fff':'#141414')+'" stroke-width="'+lw+'"/>'}
  if(t.innerTen.mode==='ring')h+='<circle r="'+t.innerTen.diam/2+'" fill="none" stroke="#fff" stroke-width="'+lw+'"/>';
- var fs=t.id==='ap10'?2.0:1.5;t.printedNumbers.forEach(function(n){var rm=(t.ringDiam[n]+t.ringDiam[n+1])/4,ib=t.ringDiam[n]<=t.blackDiam+1e-9;[[0,-rm],[0,rm],[-rm,0],[rm,0]].forEach(function(p){h+='<text x="'+p[0]+'" y="'+p[1]+'" font-size="'+fs+'" text-anchor="middle" dominant-baseline="central" fill="'+(ib?'#fff':'#141414')+'" font-family="Arial,sans-serif">'+n+'</text>'})});
+ var fs=t.numH||(t.id==='ap10'?2.0:1.5);t.printedNumbers.forEach(function(n){var rm=(t.ringDiam[n]+t.ringDiam[n+1])/4,ib=t.ringDiam[n]<=t.blackDiam+1e-9;[[0,-rm],[0,rm],[-rm,0],[rm,0]].forEach(function(p){h+='<text x="'+p[0]+'" y="'+p[1]+'" font-size="'+fs+'" text-anchor="middle" dominant-baseline="central" fill="'+(ib?'#fff':'#141414')+'" font-family="Arial,sans-serif">'+n+'</text>'})});
  return h+overlay(E)+'</svg>'}
 function txt(x,y,fs,s,stroke){return '<text x="'+rd(x)+'" y="'+rd(-y)+'" font-size="'+fs+'" text-anchor="middle" dominant-baseline="central" fill="#fff" stroke="'+(stroke||'#0b1a2e')+'" stroke-width="'+fs*0.18+'" paint-order="stroke" font-weight="bold" font-family="Arial,sans-serif">'+s+'</text>'}
 function holes(list,E,fs,labf){if(DOT)return dots(list,E);var g='';list.forEach(function(x){var q=x.q,un=isUnsure(q);g+='<circle cx="'+rd(q.x)+'" cy="'+rd(-q.y)+'" r="'+t.pellet/2+'" fill="'+x.color+'" fill-opacity="0.55" stroke="'+(un?'#ffb300':x.color)+'" stroke-width="'+Math.max(0.12,E*(un?0.006:0.003))+'"/>'});list.forEach(function(x,i){g+=txt(x.q.x,x.q.y,fs,labf(x,i))});return g}

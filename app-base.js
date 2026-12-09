@@ -193,7 +193,7 @@
     }
     if (t.innerTen.mode === 'ring') el('circle', { cx: 0, cy: 0, r: t.innerTen.diam / 2, fill: 'none', stroke: K.cream, 'stroke-width': lw, 'class': 'tg-ring tg-ring-in tg-x', 'data-b': 't' }, g);
     // 環數數字（印在每一環計分區中間，上下左右）
-    var fs = t.id === 'ap10' ? 2.0 : 1.5;
+    var fs = t.numH || (t.id === 'ap10' ? 2.0 : 1.5); // v4.1.0：50 米靶環號字高 t.numH（3.3mm）
     t.printedNumbers.forEach(function (n) {
       var rm = (t.ringDiam[n] + t.ringDiam[n + 1]) / 4;
       var inBlack = t.ringDiam[n] <= t.blackDiam + 1e-9;

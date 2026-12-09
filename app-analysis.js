@@ -58,6 +58,13 @@
   }
   function selSheet() { return anaSel === 'all' ? null : acur.sheets.filter(function (x) { return x.id === anaSel; })[0] || null; }
   function sheetNo(sh) { return acur.sheets.indexOf(sh) + 1; }
+  /* v4.1.0 50 米步槍三姿：「全部」檢視時在統計下面加三姿摘要（跪、臥、立各 20 發、每 10 發小計、各姿勢 Total、TOTAL）。
+   * 正式發照靶紙順序排（試射靶紙不算）；第 1–20 發＝跪姿、21–40＝臥姿、41–60＝立姿（WR3P.split）。照片找到的彈孔一律標不確定（黃）。 */
+  function anaThreePosHTML(t, sh) {
+    if (!t.threePos || !window.WR3P || sh || !acur.sheets.length) return '';
+    var res = WR3P.split(t, anaShots(acur)), anyAuto = acur.sheets.some(function (x) { return (x.shots || []).some(function (q) { return q && q.src === 'auto'; }); });
+    return WR3P.summaryHTML(res, esc, wrT, { note: wrT('tp.ana_note') + (anyAuto ? ' ' + wrT('tp.ana_auto_note') : '') });
+  }
   function isUnsure(q) { return q.src === 'auto' && q.conf != null && q.conf < 0.5; }
   // --- 照片處理（每張照片的影像只留在記憶體，不存檔） ---
   function anaCalRing() { return +$('anaCalRing').value; }
@@ -1092,7 +1099,7 @@
     var nUnc = sh ? (sh.shots || []).filter(function (q) { return q && q.unc; }).length : (App.uncCount ? App.uncCount(acur) : 0); // v3.4.7：未確認的發不算統計，這裡用紅字標出來
     var ssSt = !sh && App.shotShortOf ? App.shotShortOf(acur) : null, unkSt = !!(ssSt && ssSt.unknown);
     if (nUnc || unkSt) $('anaStats').insertAdjacentHTML('beforeend', '<p class="wr-unc-note" role="note">' + (nUnc ? '<span class="wr-unc">' + esc(wrT('app.unc_n', [nUnc])) + '</span>' + esc(wrT('app.unc_note')) : '') + (unkSt ? (nUnc ? ' ' : '') + '<span class="wr-unc">' + esc(wrT('app.unc_unknown')) + '</span>' : '') + '</p>');
-    $('anaExtra').innerHTML = anaExtraHTML(t, st, set, !!sh);
+    $('anaExtra').innerHTML = anaThreePosHTML(t, sh) + anaExtraHTML(t, st, set, !!sh);
     // 每張小計
     var tb = '';
     if (acur.sheets.length) {

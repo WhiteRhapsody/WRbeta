@@ -72,6 +72,7 @@
     var t = T[tid], a = visCalibOne(P, t), out = { res: a.res, Z: a.Z, tid: tid, mismatch: null, alt: null };
     Object.keys(T).forEach(function (oid) {
       if (oid === tid || out.mismatch) return;
+      if (t.noAutoMatch || T[oid].noAutoMatch) return; // v4.1.0：50 米靶還沒有照片驗證過，不跟 10 米靶互相自動判換（選了哪種就用哪種）
       var o = T[oid], V = window.BMVision, b;
       if (a.res.ok) { var ro = V.calibrate(a.Z.g, a.Z.w, a.Z.h, o); b = { res: ro, Z: a.Z }; if (!ro.ok || visInl(ro) < 1.8 * visInl(a.res)) b = null; }
       if (!a.res.ok || b) { var full = visCalibOne(P, o); if (full.res.ok) b = full; } // 換靶種要重新決定裁切範圍
@@ -111,7 +112,8 @@
     if (P.T) {
       P.Tinv = C.invertAffine(P.T);
       var Tg = P.detT ? C.mapT(P.detT, 1 / P.k, P.ox || 0, P.oy || 0) : visToG(P);
-      det = V.detectHoles(P.g, P.gw, P.gh, Tg, t, sens, P.chroma);
+      det = holeFinder(t)(P.g, P.gw, P.gh, Tg, t, sens, P.chroma, P.mode === 'auto' ? P.info : null); // v4.1.0：第 8 個參數＝校正結果（給 50m 模組判燈號；手動校正＝null）
+      if (t.conservative && window.WR3P) det = WR3P.conservativeHoles(det); // v4.1.0：50 米找彈孔一律保守（每個彈孔都標不確定，錯綠＝0）
       if (P.detT && det && det.holes) { var c = Math.cos(P.detTh), sn = Math.sin(P.detTh); // 跟 rotateAffine 同方向
         det.holes.forEach(function (q) { var x = q.x, y = q.y; q.x = c * x - sn * y; q.y = sn * x + c * y; }); }
       // v3.4.0 F／G：彈孔旁的 X（這發不算）、左上角塗黑（試射）。只在自動校正、10m 手槍靶做（版面量過的）
@@ -125,6 +127,13 @@
     P.mismatch = mism;
     return { det: det, mismatch: mism, tid: useAlt && mism ? mism : tid };
   }
+  /* v4.1.0 研發模組接口：50 米紙靶找彈孔。WR研發仔仔交付後用 WR3P.register('holes', { detect: function (g, w, h, Tg, target, sens, chroma) {…} }) 接進來
+   * （參數、回傳同 BMVision.detectHoles）；還沒交付就用現有引擎（環徑照 50 米靶算），結果一樣經 WR3P.conservativeHoles 壓成不確定。 */
+  function holeFinder(t) {
+    var V = window.BMVision, m = t && t.threePos && window.WR3P && WR3P.get('holes');
+    return m && typeof m.detect === 'function' ? function (g, w, h, Tg, tt, sens, chroma, cal) { return m.detect(g, w, h, Tg, tt, sens, chroma, cal); } : V.detectHoles;
+  }
+  App.holeFinder = holeFinder;
   function pickIsImage(f) { return /^image\//i.test(f.type || '') || /\.(jpe?g|png|webp|gif|bmp|heic|heif|avif)$/i.test(f.name || ''); }
   function pickError(f) {
     if (App.pickIsHeic(f)) alert(wrT('app.this_photo_is_in_heic'));

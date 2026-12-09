@@ -2928,3 +2928,30 @@ body.lite svg .xh-pv .xh-ph,body.lite svg .xh-pv .xh-poh{display:none}
 #siusRoot .sius-ixdrop-list li:first-child{border-top:0;padding-top:0}
 #siusRoot .sius-ixdrop-list li b{display:block;font-size:13px;margin-bottom:2px}
 #siusRoot .sius-ixdrop-list li span{display:block;font-size:12px;font-weight:600;color:var(--w-tx2);font-variant-numeric:tabular-nums}
+
+/* v4.1.0 50 米步槍三姿摘要（threepos.js summaryHTML；分析頁、小白單共用）：照現有卡片樣式，顏色全用主題變數 */
+.tp-sum .tp-h{flex-wrap:wrap}
+.tp-sum .tp-h small{font-weight:500;font-size:11.5px;color:var(--w-tx2,#5a6672)}
+.tp-sum .tp-rows{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.tp-sum .tp-row{display:grid;grid-template-columns:64px 1fr auto;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--w-line,rgba(0,0,0,.08))}
+.tp-sum .tp-row.none{opacity:.55}
+.tp-sum .tp-p{display:flex;flex-direction:column;line-height:1.2}
+.tp-sum .tp-p b{font-size:14px}
+.tp-sum .tp-p small,.tp-sum .tp-s small,.tp-sum .tp-t small,.tp-sum .tp-all small,.tp-sum .tp-all span{font-size:11px;color:var(--w-tx2,#5a6672)}
+.tp-sum .tp-ss{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
+.tp-sum .tp-s,.tp-sum .tp-t{display:flex;flex-direction:column;align-items:flex-start;line-height:1.15}
+.tp-sum .tp-t{align-items:flex-end}
+.tp-sum b{font-family:var(--w-num);font-variant-numeric:lining-nums tabular-nums}
+.tp-sum .tp-s b{font-size:15px}
+.tp-sum .tp-t b{font-size:17px}
+.tp-sum i{font-style:normal;font-size:11.5px;color:var(--w-tx2,#5a6672);margin-left:2px}
+.tp-sum .tp-s{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:0 3px}
+.tp-sum .tp-s small{flex-basis:100%}
+.tp-sum .tp-t{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;align-items:baseline;gap:0 3px}
+.tp-sum .tp-t small{flex-basis:100%;text-align:right}
+.tp-sum .tp-all{display:flex;align-items:baseline;gap:6px;padding-top:8px;border-top:2px solid var(--w-line,rgba(0,0,0,.12))}
+.tp-sum .tp-all b{font-size:22px;color:var(--w-accTxt,var(--w-tx))}
+.tp-sum .tp-all span{margin-left:auto}
+.tp-sum .tp-note{margin:6px 0 0;font-size:11.5px;line-height:1.5;color:var(--w-tx2,#5a6672)}
+#siusBody .tp-sum{margin:8px 0}
+.tp-sum{grid-column:1/-1}

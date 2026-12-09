@@ -276,6 +276,7 @@
   // src＝{ rec（含試射的複本）, live（App.sessions 裡真正的那筆，發序號寫在它身上）}
   function open(src) {
     if (!src || !src.rec || !cards(src.rec, true).length) { App.toast(wrT('pdf.no_shots')); return false; }
+    var Tc = C.TARGETS[src.rec.targetId]; if (Tc && Tc.cardSize > 170) { App.toast(wrT('pdf.tgt_r50_na')); return false; } // v4.1.0：靶紙 PDF 版面照 170mm 靶紙排（A4），50 米靶紙 250mm 放不下，這版先不出
     if (window.WRPdf && window.WRPdf.close) window.WRPdf.close(); close();
     var rec = src.rec, Tt = C.TARGETS[rec.targetId] || C.TARGETS.ap10, RP = window.WRPdfReport;
     cur = { src: src, theme: 'light', lang: wrT.lang() === 'en' ? 'en' : 'zh-TW', sighter: true, busy: false, blob: null };

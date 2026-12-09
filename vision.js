@@ -112,7 +112,15 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
   function findBlackBlob(g, w, h) {
     var f = Math.max(1, Math.ceil(Math.max(w, h) / 500));
     var s = downsample(g, w, h, f), sg = boxBlur(s.g, s.w, s.h, 1);
-    return findBlackBlobIn(sg, s.w, s.h, f) || findBlackBlobIn(flattenLight(sg, s.w, s.h, Math.round(Math.max(s.w, s.h) / 10)), s.w, s.h, f);
+    return findBlackBlobIn(sg, s.w, s.h, f) || findBlackBlobIn(flattenLight(sg, s.w, s.h, Math.round(Math.max(s.w, s.h) / 10)), s.w, s.h, f) ||
+      blobLowThr(sg, s.w, s.h, f);
+  }
+  // v4.1.0 研發（50m）：前兩種都找不到才跑（10m 原本找得到的照片結果不變）。陰影斜切過黑區時，陰影裡的紙會低於 otsu 門檻、
+  // 和黑區連成一塊（不圓）。改用比 otsu 低的門檻（黑區本身遠比陰影裡的紙暗）再找一次。
+  function blobLowThr(sg, W, H, f) {
+    var thr = otsu(sg), r = null;
+    [0.6, 0.45, 0.3].some(function (k) { r = findBlackBlobIn(sg, W, H, f, null, null, thr * k); return !!r; });
+    return r;
   }
   // v1.7.1：列出所有候選黑區（面積門檻可調，給「靶紙在照片裡很小」時放大重試用），依分數由高到低
   function findBlackBlobs(g, w, h, minFrac) {
@@ -124,8 +132,8 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
     var out = []; all.forEach(function (c) { if (!out.some(function (o) { return Math.hypot(o.cx - c.cx, o.cy - c.cy) < 0.5 * Math.min(o.R, c.R) && Math.max(o.R, c.R) < 1.4 * Math.min(o.R, c.R); })) out.push(c); });
     return out;
   }
-  function findBlackBlobIn(sg, W, H, f, minFrac, list) {
-    var thr = otsu(sg), mask = new Uint8Array(W * H);
+  function findBlackBlobIn(sg, W, H, f, minFrac, list, thrFix) {
+    var thr = thrFix || otsu(sg), mask = new Uint8Array(W * H);
     for (var i = 0; i < mask.length; i++) mask[i] = sg[i] < thr ? 1 : 0;
     var L = labelComponents(mask, W, H), best = null, mf = minFrac || 0.004;
     L.comps.forEach(function (c) {
@@ -196,12 +204,18 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
     var black = median(ins), paper = median(outs), thr = (black + paper) / 2;
     if (!(paper - black > 15)) return { ok: false, reason: wrT('vision.contrast_too_low') };
     var pts = [], NR = 240, step = 0.5;
+    // v4.1.0 研發（50m）：黑區邊緣往內「要連續暗」的長度原本固定 0.06×黑區半徑。50m 靶黑區外緣（56.2）往內 3.0mm 就有白色 4 環線，
+    // 0.06×56.2＝3.37mm 會跨過那條白線 → 每條半徑都不算數（「黑區邊緣點太少」）。改成不超過「到最近一條黑區內環線距離」的 0.8 倍。
+    // 10m 兩種靶這個上限都比 0.06 大（手槍 0.215、步槍 0.13），所以結果不變。
+    var Rb0 = target.blackDiam / 2, gapIn = Infinity;
+    for (var rn = 1; rn <= 10; rn++) { var rr0 = target.ringDiam[rn] / 2; if (rr0 < Rb0 - 0.3 && Rb0 - rr0 < gapIn) gapIn = Rb0 - rr0; }
+    var darkK = Math.min(0.06, isFinite(gapIn) ? 0.8 * gapIn / Rb0 : 0.06);
     for (k = 0; k < NR; k++) {
       var ang = 2 * Math.PI * k / NR, c2 = Math.cos(ang), s2 = Math.sin(ang), prof = [];
       var r0 = 0.8 * R0, r1 = 1.25 * R0;
       for (var rr = r0; rr <= r1; rr += step) prof.push(bilinear(g, w, h, cx + c2 * rr, cy + s2 * rr));
       // 從外往內找「亮→暗」交界：外側要連續亮一段、內側要連續暗一段（排除細環線與黑區內彈孔）
-      var need = Math.max(3, Math.round(0.04 * R0 / step)), needDark = Math.max(3, Math.round(0.06 * R0 / step)), found = -1;
+      var need = Math.max(3, Math.round(0.04 * R0 / step)), needDark = Math.max(3, Math.round(darkK * R0 / step)), found = -1;
       for (var i = prof.length - need - 1; i > needDark; i--) {
         if (prof[i] < 0) { found = -2; break; }
         if (prof[i] < thr && prof[i + 1] >= thr) {

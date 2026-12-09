@@ -19,7 +19,7 @@
   var APP_NAME = 'WRbeta', APP_VERSION = (window.WR_VERSION || {}).version || '', APP_LABEL = (window.WR_VERSION || {}).label || ''; // G1：版號與顯示文字的唯一來源是 src/version.js // v3.0：White 2026-11-27 指定這版叫「v3.0 beta」（版號在前） // v2.0.0：畫面上顯示「beta v2.0」；v2.0.1（新圖示）顯示「beta v2.0.1」
   try { var _v = document.getElementById('appVer'); if (_v) _v.textContent = APP_LABEL; var _a = document.getElementById('aboutVer'); if (_a) _a.textContent = wrT('app.x', [APP_LABEL, APP_VERSION]); document.title = APP_NAME; } catch (e) {}
   var tsel = $('targetSel');
-  Object.keys(T).forEach(function (k) { var o = document.createElement('option'); o.value = k; o.textContent = T[k].name; tsel.appendChild(o); });
+  Object.keys(T).forEach(function (k) { var o = tsel.querySelector('option[value="' + k + '"]') || tsel.appendChild(document.createElement('option')); o.value = k; o.textContent = T[k].name; }); // v4.1.0：index.html 已有的選項不再重複加（以前 ap10／ar10 會出現兩次）
   // v1.6.0：右上角靶種選單會看目前分頁——在「分析」分頁改的是分析的靶種（分析頁不再有自己的選單）
   function syncTargetSel() { var ana = App.curTab === 'analysis'; tsel.value = ana ? App.acur.targetId : App.cur.targetId; tsel.setAttribute('aria-label', ana ? wrT('app.analysis_target_type') : wrT('app.target_type')); tsel.title = ana ? wrT('app.analysis_target_type_changing_it') : wrT('app.target_type'); }
   tsel.onchange = function () {
