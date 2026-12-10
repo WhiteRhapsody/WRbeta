@@ -5,9 +5,10 @@
 //   log：首頁版本更新紀錄 [版本, 日期, 條目 key…]（條目文字在 i18n 字典 home.vNNN_x），新的放最上面
 // 這個檔不含任何程式邏輯：改這裡不算功能變更（run_tests.py 只跑版本相關測試）。
 window.WR_VERSION = {
-  version: 'v4.2.0',
-  label: 'v4.2.0 beta',
+  version: 'v4.3.0',
+  label: 'v4.3.0 beta',
   log: [
+    ['v4.3.0 beta', '2026/12/10', ['home.v430_1', 'home.v430_2', 'home.v430_3']],
     ['v4.2.0 beta', '2026/12/10', ['home.v420_1', 'home.v420_2', 'home.v420_3']],
     ['v4.1.0 beta', '2026/12/10', ['home.v410_1', 'home.v410_2', 'home.v410_3']],
     ['v4.0.0 beta', '2026/12/09', ['home.v400_1', 'home.v400_2', 'home.v400_3', 'home.v400_4']],

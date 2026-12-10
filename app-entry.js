@@ -1,4 +1,4 @@
-/* WRbeta v4.2.0 角色進板畫面（「進板畫面」＝首頁的四個角色入口：裁判／教練／新聞／社群）
+/* WRbeta v4.3.0 角色進板畫面（「進板畫面」＝首頁的四個角色入口：裁判／教練／新聞／社群）
  * 美術：Figma仔 handoff-v1（/workspace/wr-role-entry/handoff-v1，White 2026-12-10 看過同意）；樣式 src/entry.css、背景 src/bg-metal.js（逐字沿用）。
  * - 首頁四顆軟 Q 鈕 → App.entry.open(角色)：一張蓋在 App 上的全頁（z-index 同舊教練版 150），左上「首頁」回首頁、右上「回選手」回選手分頁；
  *   Android 返回＝回首頁（沿用 v2.9.5 教練版：只 App.back.push／drop，不另外 pushState）。
@@ -7,10 +7,13 @@
  * - 內容還沒做：磚、清單、chips、底部列其他格按了一律提示「施工中」（不跳到其他頁，保守做法）；清單是交付包的範例資料，標「範例資料」。
  * - 狀態（White 指定先做基本版）：清單區有 ok／loading／empty／error 四種（App.entry.state(s)）；目前沒有真資料來源，預設 ok＝範例資料。
  * - 背景：打開時 WRBgMetal.mount、關掉時 destroy（不在背後耗電）；?nogl=1、減少動態、低階機 0.7 倍、切到背景暫停都由 bg-metal.js 處理。
+ * - v4.3.0（White 2026-12-10 19:16 指定）：四頁的顏色跟著 WRbeta 佈景主題換（body.lt-*），深色不再跟系統「深色」走、簡約亮色永遠是亮色；液態金屬的 palette 見 PALETTES（Figma仔 theme-drafts 的推色結果，tools/theme_entry/ 產生）；
+ *   開著時換主題 → MutationObserver 偵測 body class → bg.setPalette＋theme-color 跟著換；樣式見 entry.css 檔尾各 body.lt-<id> #wrEntry。
  * - 視差（滑鼠／陀螺儀／閒置自動擺動，30fps 上限）與按下回饋改寫自交付包 entry.js，只在畫面打開時跑。 */
 (function (App) {
   'use strict';
   var D = document, W = window;
+  /*GEN:PALETTES*/var PALETTES={"sport":{"dark":1,"meta":"#082256","pal":{"uF0":[1.06,0.2157,0.0],"uF1":[1.0,0.3664,0.1087],"uH1":[1.6,1.1484,0.8745],"uC1":[6.4,5.7963,5.3636],"uC2":[3.2,2.5111,2.06],"uC3":[2.8,1.4902,0.779],"uRim":[1.6,1.0281,0.688],"uEdge":[0.19,0.0553,0.0086],"uFloor":[0.29,0.0987,0.0216],"uBnc":[0.95,0.3542,0.0794],"uPl0":[0.0318,0.1316,0.3359],"uPl1":[0.0257,0.1066,0.2719],"uPlr":[0.02,0.0151,0.0128],"uShT":[0.2,0.22,0.24]}},"hud":{"dark":1,"meta":"#0b1119","pal":{"uF0":[0.0,1.0563,1.06],"uF1":[0.1087,0.9206,1.0],"uH1":[0.8745,1.4712,1.6],"uC1":[5.3636,6.1746,6.4],"uC2":[2.06,2.9769,3.2],"uC3":[0.779,2.4931,2.8],"uRim":[0.688,1.4423,1.6],"uEdge":[0.0086,0.1796,0.19],"uFloor":[0.0216,0.2666,0.29],"uBnc":[0.0794,0.8494,0.95],"uPl0":[0.0427,0.0671,0.0975],"uPl1":[0.0214,0.0336,0.0488],"uPlr":[0.0128,0.0191,0.02],"uShT":[0.2,0.22,0.24]}},"light":{"dark":0,"meta":"#f3ece0","pal":{"uF0":[1.06,0.08,0.012],"uF1":[1.0,0.38,0.14],"uH1":[1.6,1.25,0.9],"uC1":[6.4,6.0,5.4],"uC2":[3.2,2.7,2.1],"uC3":[2.8,1.7,0.85],"uRim":[1.6,1.15,0.72],"uEdge":[0.19,0.05,0.015],"uFloor":[0.29,0.102,0.031],"uBnc":[0.95,0.4,0.11],"uPl0":[0.97,0.952,0.923],"uPl1":[0.929,0.899,0.855],"uPlr":[0.014,0.012,0.01],"uShT":[0.24,0.31,0.38]}},"glass":{"dark":1,"meta":"#2e2969","pal":{"uF0":[1.06,0.3044,0.5969],"uF1":[1.0,0.38,0.5668],"uH1":[1.6,1.0953,1.2028],"uC1":[6.4,5.679,5.8037],"uC2":[3.2,2.4069,2.5614],"uC3":[2.8,1.3941,1.7296],"uRim":[1.6,0.9656,1.1036],"uEdge":[0.19,0.0638,0.1058],"uFloor":[0.29,0.1033,0.1599],"uBnc":[0.95,0.3444,0.5109],"uPl0":[0.1805,0.159,0.4126],"uPl1":[0.1584,0.1395,0.362],"uPlr":[0.02,0.015,0.0163],"uShT":[0.2,0.22,0.24]}},"cyberpunk":{"dark":1,"meta":"#110e1c","pal":{"uF0":[1.06,0.0589,0.6353],"uF1":[1.0,0.1785,0.5811],"uH1":[1.6,0.9313,1.2],"uC1":[6.4,5.4447,5.7903],"uC2":[3.2,2.1492,2.5523],"uC3":[2.6336,2.8,1.069],"uRim":[1.5084,1.6,0.8188],"uEdge":[0.19,0.0228,0.1101],"uFloor":[0.29,0.0426,0.1643],"uBnc":[0.95,0.1476,0.5196],"uPl0":[0.0671,0.0559,0.1118],"uPl1":[0.0391,0.0325,0.0651],"uPlr":[0.02,0.0133,0.0164],"uShT":[0.2,0.22,0.24]}},"tron":{"dark":1,"meta":"#081114","pal":{"uF0":[0.1864,0.9508,1.06],"uF1":[0.2831,0.849,1.0],"uH1":[1.0165,1.4255,1.6],"uC1":[5.5664,6.1174,6.4],"uC2":[2.283,2.9091,3.2],"uC3":[2.8,1.8312,0.8318],"uRim":[1.6,1.1816,0.7118],"uEdge":[0.0441,0.1639,0.19],"uFloor":[0.0741,0.2449,0.29],"uBnc":[0.2498,0.784,0.95],"uPl0":[0.0308,0.0674,0.0792],"uPl1":[0.0112,0.0245,0.0288],"uPlr":[0.0142,0.0186,0.02],"uShT":[0.2,0.22,0.24]}},"piano":{"dark":1,"meta":"#0c0d10","pal":{"uF0":[1.0161,1.0338,1.06],"uF1":[0.964,0.9754,1.0],"uH1":[1.5707,1.5774,1.6],"uC1":[6.3581,6.3661,6.4],"uC2":[3.1539,3.1637,3.2],"uC3":[2.7183,2.7392,2.8],"uRim":[1.5631,1.5718,1.6],"uEdge":[0.1827,0.1852,0.19],"uFloor":[0.2791,0.2826,0.29],"uBnc":[0.9148,0.9251,0.95],"uPl0":[0.0459,0.0511,0.0641],"uPl1":[0.0167,0.0186,0.0233],"uPlr":[0.0197,0.0198,0.02],"uShT":[0.2,0.22,0.24]}},"racing":{"dark":1,"meta":"#260f0c","pal":{"uF0":[1.06,0.0131,0.0],"uF1":[1.0,0.1436,0.0506],"uH1":[1.6,0.9712,0.8272],"uC1":[6.4,5.5459,5.296],"uC2":[3.2,2.234,1.9856],"uC3":[2.8,0.9933,0.6472],"uRim":[1.6,0.8052,0.6285],"uEdge":[0.19,0.0126,0.0],"uFloor":[0.29,0.0315,0.0041],"uBnc":[0.95,0.1381,0.0227],"uPl0":[0.1497,0.059,0.0454],"uPl1":[0.096,0.0379,0.0291],"uPlr":[0.02,0.0133,0.0123],"uShT":[0.2,0.22,0.24]}},"appliance":{"dark":1,"meta":"#272c34","pal":{"uF0":[0.3264,0.8586,1.06],"uF1":[0.398,0.7831,1.0],"uH1":[1.11,1.3802,1.6],"uC1":[5.7,6.058,6.4],"uC2":[2.43,2.8406,3.2],"uC3":[2.8,2.1985,1.1832],"uRim":[1.6,1.3439,0.8704],"uEdge":[0.0675,0.1497,0.19],"uFloor":[0.1087,0.225,0.29],"uBnc":[0.362,0.7226,0.95],"uPl0":[0.1549,0.1731,0.205],"uPl1":[0.1247,0.1394,0.1651],"uPlr":[0.0165,0.0186,0.02],"uShT":[0.2,0.22,0.24]}},"luxury":{"dark":1,"meta":"#0e1221","pal":{"uF0":[1.06,0.7205,0.3264],"uF1":[1.0,0.773,0.398],"uH1":[1.6,1.4585,1.11],"uC1":[6.4,6.2259,5.7],"uC2":[3.2,2.9917,2.43],"uC3":[2.8,2.371,1.435],"uRim":[1.6,1.4194,0.984],"uEdge":[0.19,0.1399,0.0675],"uFloor":[0.29,0.2213,0.1087],"uBnc":[0.95,0.7439,0.362],"uPl0":[0.0539,0.0701,0.1294],"uPl1":[0.0333,0.0433,0.08],"uPlr":[0.02,0.0188,0.0164],"uShT":[0.2,0.22,0.24]}},"scope":{"dark":1,"meta":"#0a1212","pal":{"uF0":[0.1869,1.696,1.5522],"uF1":[0.3616,1.6,1.5881],"uH1":[1.261,2.0155,2.08],"uC1":[4.992,6.2328,6.4],"uC2":[1.856,3.0697,3.2],"uC3":[1.045,2.7068,2.8],"uRim":[0.8,1.5406,1.6],"uEdge":[0.0325,0.19,0.1835],"uFloor":[0.0569,0.29,0.2873],"uBnc":[0.194,0.9373,0.95],"uPl0":[0.0383,0.071,0.0717],"uPl1":[0.0139,0.0258,0.0261],"uPlr":[0.0169,0.0199,0.02],"uShT":[0.2,0.22,0.24]}}};/*END:PALETTES*/
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var T = function (k, a) { return W.wrT ? W.wrT(k, a) : k; };
   var ICONS = {
@@ -66,7 +69,22 @@
 
   var host = null, role = null, state = 'ok', bg = null, raf = 0, toastT = 0, metaPrev = null, offs = [];
   var reduce = function () { return !!(W.matchMedia && W.matchMedia('(prefers-reduced-motion: reduce)').matches); };
-  var dark = function () { return !!(W.matchMedia && W.matchMedia('(prefers-color-scheme: dark)').matches); };
+  // 目前的 WRbeta 佈景主題（body.lt-<id>）；沒有或不認得＝簡約亮色（跟 CSS 預設值一致）。明暗只看主題，不看系統深色。
+  var themeId = function () { var c = D.body.classList; for (var i = 0; i < c.length; i++) { if (c[i].indexOf('lt-') === 0 && PALETTES[c[i].slice(3)]) return c[i].slice(3); } return 'light'; };
+  var pal = function () { return PALETTES[themeId()]; };
+  var themeSeen = null, metaSet = null;
+  function setMeta() {
+    var mc = D.querySelector('meta[name=theme-color]'); if (!mc) return;
+    if (metaPrev == null) metaPrev = mc.getAttribute('content');
+    else if (metaSet != null && mc.getAttribute('content') !== metaSet) metaPrev = mc.getAttribute('content'); // 換主題時 App 自己改過 theme-color：關掉時要還原成新主題的
+    metaSet = pal().meta; mc.setAttribute('content', metaSet);
+  }
+  function onTheme() {
+    if (!host || host.hidden) return;
+    var id = themeId(); if (id === themeSeen) return;
+    themeSeen = id; setMeta();
+    if (bg && bg.setPalette) { try { bg.setPalette(pal().pal); } catch (e) {} }
+  }
 
   function tile(t, wide) {
     var o = t[4] || {}, nm = T(t[2]);
@@ -150,7 +168,8 @@
     on(host, 'pointerdown', function (e) { var el = e.target.closest && e.target.closest('.wr-press'); if (el) el.classList.add('is-pressed'); });
     var unpress = function () { [].forEach.call(host.querySelectorAll('.is-pressed'), function (e) { e.classList.remove('is-pressed'); }); };
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { on(D, n, unpress); }); on(W, 'blur', unpress);
-    if (W.WRBgMetal) { try { bg = W.WRBgMetal.mount(host.querySelector('.wr-bg'), { parallaxEl: host }); } catch (e) { bg = null; } }
+    if (W.WRBgMetal) { try { bg = W.WRBgMetal.mount(host.querySelector('.wr-bg'), { parallaxEl: host, palette: pal().pal }); } catch (e) { bg = null; } }
+    if (W.MutationObserver) { var mo = new MutationObserver(onTheme); mo.observe(D.body, { attributes: true, attributeFilter: ['class'] }); offs.push(function () { mo.disconnect(); }); }
     if (!red) raf = requestAnimationFrame(loop);
   }
   function stopFx() {
@@ -187,15 +206,14 @@
     role = k; state = 'ok';
     host.dataset.page = k; host.setAttribute('aria-label', T('home.' + k));
     host.innerHTML = html(k); host.hidden = false; D.body.classList.add('entry-open'); bind();
-    var mc = D.querySelector('meta[name=theme-color]');
-    if (mc) { if (metaPrev == null) metaPrev = mc.getAttribute('content'); mc.setAttribute('content', dark() ? '#1d1916' : '#f3ece0'); }
+    themeSeen = themeId(); setMeta();
     startFx();
     if (App.back) App.back.push('entry', goHome); // 返回＝回首頁（同 v2.9.5 教練版）
   }
   function close() {
     if (!host || host.hidden) return;
     stopFx(); host.hidden = true; host.innerHTML = ''; role = null; D.body.classList.remove('entry-open');
-    var mc = D.querySelector('meta[name=theme-color]'); if (mc && metaPrev != null) mc.setAttribute('content', metaPrev); metaPrev = null;
+    var mc = D.querySelector('meta[name=theme-color]'); if (mc && metaPrev != null) mc.setAttribute('content', metaPrev); metaPrev = null; metaSet = null; themeSeen = null;
     if (App.back) App.back.drop('entry');
   }
   function goHome() { close(); if (App.home && !App.home.on) App.home.show(); }

@@ -2,6 +2,9 @@
  * WRbeta 身分入口頁｜液態金屬背景 bg-metal.js  v1.0（handoff-v1，2026-12-10）
  * 來源：carbon2 定稿（White 2026-12-10 核可）。著色器參數與 carbon2 完全相同，請勿單獨改數值。
  *
+ * v1.1（v4.3.0）：14 個顏色常數改成 uniform（uF0…uShT）；mount 的 opts.palette 給各佈景主題的顏色（沒給＝簡約亮色＝v1.0 原值）；api.setPalette(p) 可在開著時換色。
+ *   著色器的運算、參數、30fps、0.7 倍解析度、背景暫停、減少動態、?nogl=1 都沒動。
+ *
  * 用法：
  *   var bg = WRBgMetal.mount(document.querySelector('.wr-bg'), {
  *     parallaxEl: document.querySelector('.wr-entry'), // 讀這個元素 inline style 的 --px / --py（-0.5～0.5）
@@ -28,6 +31,7 @@ var FS=[
 'uniform vec2 res;',
 'uniform float t;',
 'uniform vec2 par;',
+'uniform vec3 uF0,uF1,uH1,uC1,uC2,uC3,uRim,uEdge,uFloor,uBnc,uPl0,uPl1,uPlr,uShT;',
 '',
 'float gblob(vec2 q,vec2 c,vec2 r,float rot,float w){',
 ' vec2 d=q-c;',
@@ -71,9 +75,9 @@ var FS=[
 ' vec2 p=vec2(uv.x,uv.y*asp)-par*0.040;',
 '',
 ' float gp=smoothstep(0.0,1.0,uv.y*0.82+uv.x*0.18);',
-' vec3 plane=mix(vec3(0.970,0.952,0.923),vec3(0.929,0.899,0.855),gp);',
+' vec3 plane=mix(uPl0,uPl1,gp);',
 ' float rl=clamp(1.0-0.50*length(uv-vec2(0.24,0.16)),0.0,1.0);',
-' plane+=vec3(0.014,0.012,0.010)*rl;',
+' plane+=uPlr*rl;',
 '',
 ' float e=0.0030;',
 ' float f0=field(p,t);',
@@ -92,7 +96,7 @@ var FS=[
 ' vec3 R=reflect(-V,N);',
 '',
 ' float fres=pow(max(1.0-ndv,0.0001),3.8);',
-' vec3 F=mix(vec3(1.06,0.080,0.012),vec3(1.00,0.38,0.14),fres);',
+' vec3 F=mix(uF0,uF1,fres);',
 '',
 ' vec3 L1=normalize(vec3(-0.46,-0.58,0.67));',
 ' vec3 L2=normalize(vec3(0.24,-0.72,0.65));',
@@ -134,17 +138,17 @@ var FS=[
 ' float litd=smoothstep(-0.20,0.60,-(N.x*0.55+N.y*0.72));',
 ' float lrim=smoothstep(0.62,0.90,sl)*litd*otaper*1.25;',
 '',
-' vec3 hdr=(E+vec3(1.60,1.25,0.90)*sb1h)*F',
-'         +vec3(6.4,6.0,5.4)*sb1c',
-'         +vec3(3.2,2.7,2.1)*sb2c',
-'         +vec3(2.8,1.7,0.85)*sb3c',
-'         +vec3(1.6,1.15,0.72)*lrim;',
+' vec3 hdr=(E+uH1*sb1h)*F',
+'         +uC1*sb1c',
+'         +uC2*sb2c',
+'         +uC3*sb3c',
+'         +uRim*lrim;',
 ' vec3 mcol=pow(max(aces(hdr),vec3(0.0001)),vec3(1.0/2.2));',
 '',
 ' float men=(1.0-smoothstep(0.0,0.0062,-d))*(0.44+0.48*(1.0-litd));',
-' mcol=mix(mcol,vec3(0.19,0.05,0.015),men*0.60);',
+' mcol=mix(mcol,uEdge,men*0.60);',
 ' float dclamp=smoothstep(0.0,0.12,dot(mcol,vec3(0.30,0.50,0.20)));',
-' mcol=mix(vec3(0.290,0.102,0.031),mcol,dclamp);',
+' mcol=mix(uFloor,mcol,dclamp);',
 '',
 ' float fsh=field(p-vec2(0.009,0.015),t);',
 ' float dsh=(0.44-fsh)/gfl;',
@@ -152,7 +156,7 @@ var FS=[
 ' float aosh=smoothstep(0.011,0.0,d);',
 ' float sht=clamp(csh*0.30+aosh*0.24,0.0,0.42);',
 ' float bnc=smoothstep(0.045,0.0,d)*smoothstep(-0.006,0.020,dsh);',
-' vec3 pcol=plane*(1.0-vec3(0.24,0.31,0.38)*sht)+vec3(0.95,0.40,0.11)*bnc*0.048;',
+' vec3 pcol=plane*(1.0-uShT*sht)+uBnc*bnc*0.048;',
 '',
 ' float aa=1.35/res.x;',
 ' float mask=smoothstep(aa,-aa,d);',
@@ -161,6 +165,8 @@ var FS=[
 '}'
 ].join('\n');
 var T_BASE=12.6;
+var KEYS=['uF0','uF1','uH1','uC1','uC2','uC3','uRim','uEdge','uFloor','uBnc','uPl0','uPl1','uPlr','uShT'];
+var LIGHT={uF0:[1.06,0.08,0.012],uF1:[1.0,0.38,0.14],uH1:[1.6,1.25,0.9],uC1:[6.4,6.0,5.4],uC2:[3.2,2.7,2.1],uC3:[2.8,1.7,0.85],uRim:[1.6,1.15,0.72],uEdge:[0.19,0.05,0.015],uFloor:[0.29,0.102,0.031],uBnc:[0.95,0.4,0.11],uPl0:[0.97,0.952,0.923],uPl1:[0.929,0.899,0.855],uPlr:[0.014,0.012,0.01],uShT:[0.24,0.31,0.38]};
 function qp(name){var m=new RegExp('[?&]'+name+'=([^&#]+)').exec(location.search);return m?decodeURIComponent(m[1]):null;}
 
 function mount(host,opts){
@@ -195,8 +201,13 @@ function mount(host,opts){
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
     var a=gl.getAttribLocation(prog,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
     U.res=gl.getUniformLocation(prog,'res');U.t=gl.getUniformLocation(prog,'t');U.par=gl.getUniformLocation(prog,'par');
+    KEYS.forEach(function(k){U[k]=gl.getUniformLocation(prog,k);});setPal(opts.palette);
     cv.addEventListener('webglcontextlost',function(e){e.preventDefault();useFallback();});
     return true;
+  }
+  function setPal(p){
+    if(!gl)return;p=p||{};
+    KEYS.forEach(function(k){var v=p[k]||LIGHT[k];if(U[k])gl.uniform3f(U[k],v[0],v[1],v[2]);});
   }
   function syncSize(){
     if(!ok)return;
@@ -234,10 +245,11 @@ function mount(host,opts){
   var api={
     ok:function(){return ok;},
     pause:function(p){paused=!!p;if(paused){if(raf)cancelAnimationFrame(raf);raf=0;}else start();},
+    setPalette:function(p){if(ok){setPal(p);api.redraw();}},
     redraw:function(){if(ok)drawAt(reduce?T_BASE:((T0==null?0:(performance.now()-T0)/1000)+T_BASE));},
     destroy:function(){dead=true;if(raf)cancelAnimationFrame(raf);if(ro)ro.disconnect();else removeEventListener('resize',onResize);document.removeEventListener('visibilitychange',onVisibility);cv.remove();fb.remove();}
   };
   return api;
 }
-global.WRBgMetal={mount:mount,version:'1.0.0'};
+global.WRBgMetal={mount:mount,version:'1.1.0'};
 })(window);
