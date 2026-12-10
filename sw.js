@@ -2,9 +2,9 @@
 // 更新策略：網頁本體（HTML、JS、CSS、manifest）一律「先抓網路，失敗才用快取」→ 有網路時永遠是最新版；
 // 圖示等靜態檔才用快取優先。安裝時用 cache:'reload' 跳過 HTTP 快取（GitHub Pages 會快取 10 分鐘），避免把舊檔存進新快取。
 // 新版啟用後：刪掉所有舊快取（含 bm-v3/v4 時代的），接管頁面，並讓開著的舊頁面自動重新載入一次。
-var VERSION = 'v4.3.0';
+var VERSION = 'v4.4.0';
 var CACHE = 'wrbeta-' + VERSION;
-var SHELL = ['./', 'index.html', 'version.js', 'i18n/zh-TW.js', 'i18n/en.js', 'i18n/i18n.js', 'privacy-en.html', 'licenses.html', 'licenses-en.html', 'style.css', 'core.js', 'threepos.js', 'vision50.js', 'recordcode.js', 'liteflow.js', 'vision.js', 'firebase-config.js', 'cloud.js', 'member.js', 'member-friends.js', 'member-admin.js', 'press.js', 'crosshair.js', 'themes.css', 'entry.css', 'themefx.js', 'layout.js', 'dock.js', 'app-base.js', 'app-forecast.js', 'app-lite.js', 'app-photo.js', 'app-mods.js', 'app-analysis.js', 'sius.js', 'sius-x-parse.js', 'sius-x-align.js', 'sius-x-check.js', 'sius-x-img.js', 'sius-x-core.js', 'sius-arrow.js', 'sius-reread.js', 'sius-x.js', 'sius-x-img0.js', 'sius-reread0.js', 'sius-x0.js', 'sius-v3.js', 'sius-pp.js', 'sius-carbon-geom.js', 'sius-index.js', 'sius-carbon-rec.js', 'sius-carbon.js', 'sius-owner.js', 'sius-tri-lights.js', 'sius-3p.js', 'app-sius.js', 'report.js', 'app-records.js', 'precords.js', 'matchsim.js', 'app-precords.js', 'app-match.js', 'app-nav.js', 'app.js', 'app-account.js', 'app-back.js', 'bg-metal.js', 'app-entry.js', 'app-home.js', 'pdf-report.js', 'pdf-export.js', 'pdf-glyphs.js', 'pdf-target.js', 'manifest.webmanifest', 'privacy.html'];
+var SHELL = ['./', 'index.html', 'version.js', 'i18n/zh-TW.js', 'i18n/en.js', 'i18n/i18n.js', 'privacy-en.html', 'licenses.html', 'licenses-en.html', 'style.css', 'core.js', 'threepos.js', 'vision50.js', 'recordcode.js', 'liteflow.js', 'vision.js', 'firebase-config.js', 'cloud.js', 'member.js', 'member-friends.js', 'member-admin.js', 'press.js', 'crosshair.js', 'themes.css', 'entry.css', 'forum.css', 'themefx.js', 'layout.js', 'dock.js', 'app-base.js', 'app-forecast.js', 'app-lite.js', 'app-photo.js', 'app-mods.js', 'app-analysis.js', 'sius.js', 'sius-x-parse.js', 'sius-x-align.js', 'sius-x-check.js', 'sius-x-img.js', 'sius-x-core.js', 'sius-arrow.js', 'sius-reread.js', 'sius-x.js', 'sius-x-img0.js', 'sius-reread0.js', 'sius-x0.js', 'sius-v3.js', 'sius-pp.js', 'sius-carbon-geom.js', 'sius-index.js', 'sius-carbon-rec.js', 'sius-carbon.js', 'sius-owner.js', 'sius-tri-lights.js', 'sius-3p.js', 'app-sius.js', 'report.js', 'app-records.js', 'precords.js', 'matchsim.js', 'app-precords.js', 'app-match.js', 'app-nav.js', 'app.js', 'app-account.js', 'app-back.js', 'bg-metal.js', 'app-forum.js', 'app-entry.js', 'app-home.js', 'pdf-report.js', 'pdf-export.js', 'pdf-glyphs.js', 'pdf-target.js', 'manifest.webmanifest', 'privacy.html'];
 // v2.9.3 小白單 OCR 引擎（vendor/tesseract/，約 7 MB）：第一次按「小白單」才下載，存在獨立的快取，換版時不刪（檔名不變＝內容不變；換 tesseract 版本就改 OCR_CACHE）
 var OCR_CACHE = 'wrbeta-ocr-tess7.0.0';
 // v3.1.4 混合引擎的認字層（vendor/ppocr/：onnxruntime-web 1.31.1 單執行緒 WASM＋PP-OCRv6 tiny 模型，約 21 MB）：第一次掃描才下載，獨立快取、換版不刪，之後可離線；換模型或 ORT 版本就改 PP_CACHE
@@ -52,6 +52,12 @@ self.addEventListener('fetch', function (e) {
   }
   if (/\/vendor\/tesseract\//.test(new URL(req.url).pathname)) {
     e.respondWith(caches.open(OCR_CACHE).then(function (c) { return c.match(req, { ignoreSearch: true }).then(function (r) { return r || fetch(req).then(function (r2) { if (r2 && r2.ok) c.put(req, r2.clone()); return r2; }); }); }));
+    return;
+  }
+  // v4.4.0 賽程（schedule.json，每天更新）：一律先上網拿，沒網路才用上次存的
+  if (/\/schedule\.json$/.test(new URL(req.url).pathname)) {
+    e.respondWith(fetch(req, { cache: 'no-store' }).then(function (r) { if (r && r.ok) { var cp = r.clone(); caches.open(CACHE).then(function (c) { c.put('schedule.json', cp); }); } return r; })
+      .catch(function () { return caches.match('schedule.json'); }));
     return;
   }
   if (isShell(req)) {

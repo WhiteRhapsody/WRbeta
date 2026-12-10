@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f2ecdd">
 <title>WRbeta Privacy Policy</title>
-<link rel="icon" href="icon.svg?v=v4.3.0">
+<link rel="icon" href="icon.svg?v=v4.4.0">
 <style>
 :root{color-scheme:light}
 body{margin:0;background:#f2ecdd;color:#1d1d1b;font:16px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -26,7 +26,7 @@ a{color:#c24d0c}
 <main>
 <a class="lang" href="privacy.html" hreflang="zh-Hant-TW" lang="zh-Hant-TW">繁體中文</a>
 <h1>WRbeta Privacy Policy</h1>
-<p class="meta">Effective date: November 27, 2026 (v3.0 beta)</p>
+<p class="meta">Effective date: December 11, 2026 (v4.4.0 beta)</p>
 <p>WRbeta is a web app (beta) for ISSF 10m Air Pistol / Air Rifle shooters, maintained by an individual developer. This page explains what data the app stores, where it is stored, who can see it, and how to delete it.</p>
 <p class="meta">This is an English translation. If it differs from the <a href="privacy.html">Traditional Chinese version</a>, the Chinese version applies.</p>
 
@@ -40,7 +40,7 @@ a{color:#c24d0c}
 <tr><td>Account data</td><td>Name, email address and sign-in method provided by your Google account</td><td>Only you</td></tr>
 <tr><td>Records</td><td>Your calls and analyses (shot hole coordinates, scores, names, times, etc.); <b>no photos are stored</b></td><td>Only you</td></tr>
 <tr><td>Personal records</td><td>Results you save with “Add to personal records” (date, target, shot count, scores, name; match simulations also include equipment, body/mind options, a note and timings); <b>no photos are stored</b></td><td>Only you (not even admins)</td></tr>
-<tr><td>Member ID</td><td>The member ID you choose</td><td>Other signed-in members (used to add friends; it will also be shown in the forum and comments later)</td></tr>
+<tr><td>Member ID, nickname</td><td>The member ID you choose (it cannot be changed once set) and your nickname (you can change it any time)</td><td>Other signed-in members (used to add friends; also shown in the forum)</td></tr>
 <tr><td>Avatar (optional)</td><td>The photo you upload; it is first cropped to a square and reduced to about 256×256 on your phone before uploading. If you choose “No avatar”, nothing is uploaded</td><td>Other signed-in members</td></tr>
 <tr><td>Optional info (optional)</td><td>“Optional info” on the account page: shooter name, usual gun, pellets, birthday (<b>month and day only, no year</b>), gender, signature, and which fields are set to “Friends”</td><td>Only you</td></tr>
 <tr><td>Friend card (optional)</td><td>Only the optional-info fields <b>you mark as “Friends”</b> (unmarked fields are never included)</td><td>You and your friends</td></tr>
@@ -50,6 +50,19 @@ a{color:#c24d0c}
 <tr><td>Beta-test reports (optional, from v3.0 beta)</td><td>Sent only if you <b>opt in</b> (asked the first time you save a SIUS slip; you can turn it off any time in “Settings › Beta-test reports”) and are signed in: the value and light read for each shot on the SIUS slip, which fields you changed (from what to what), how many seconds each step took, the app version, the phone model (for example “Android 16; Pixel 9”, not the full browser string), and what you fill in the report form on the Analysis page (shots wrong, stars, error types, note). <b>Photos are not uploaded.</b> Used only to improve SIUS-slip reading.</td><td>You and the admin</td></tr>
 </table>
 <p>Your Google account profile picture is only displayed on your device and is not stored in WRbeta's database. The “Optional info” on the account page stays on this device while you are signed out; once you sign in it is synced to your own cloud account (only you can see it), and only the fields marked “Friends” are put on your friend card for friends to see (since v2.5.0).</p>
+
+<h2>2-1. Forum (from v4.4.0)</h2>
+<p>You must <b>sign in</b> to read or post in the forum. What you leave in the forum is stored in the same Cloud Firestore database:</p>
+<table>
+<tr><th>Data</th><th>Content</th><th>Who can see it</th></tr>
+<tr><td>Posts</td><td>Category, title, body, time posted, and your member ID and nickname at the time of posting</td><td>All signed-in members</td></tr>
+<tr><td>Post photos (optional)</td><td>Up to 2 per post; they are first resized and compressed on your phone (about 300KB or less each, plus a small thumbnail) before uploading. Please check what your photos show</td><td>All signed-in members</td></tr>
+<tr><td>Comments</td><td>Comment text, which comment it replies to, time, and your member ID and nickname at that time (no photos in comments)</td><td>All signed-in members</td></tr>
+<tr><td>Likes / dislikes</td><td>Which posts or comments you liked or disliked (stored with your account ID)</td><td>Like counts: all signed-in members; <b>dislike counts: admins only</b>; who voted is not shown to other members</td></tr>
+<tr><td>Reports</td><td>The post or comment you reported, the reason you wrote, the time and your account ID</td><td>Admins only</td></tr>
+<tr><td>Posting interval record</td><td>When you last posted and commented (used to limit one post per 60 seconds and one comment per 15 seconds)</td><td>Only you (checked by the security rules)</td></tr>
+</table>
+<p>Admins can hide or delete posts and comments that break the rules; hidden content is visible only to its author and admins. “Event disputes” on the Community screen are official announcements posted by admins and can be read without signing in.</p>
 
 <h2>3. What we don't do</h2>
 <ul>
@@ -69,6 +82,7 @@ a{color:#c24d0c}
 <ul>
 <li><b>Delete account and cloud data</b>: in the app, go to “Settings › Account”, tap “Delete account and cloud data” at the bottom, and confirm twice. This deletes your cloud records, beta-test reports, account data (including optional info), member ID, avatar, friend card, friendships, the records you shared, your name on recipient lists of others' shares, your pending or active cheat code redemptions, and your Firebase sign-in account.</li>
 <li>Exception: cheat code redemptions that the admin <b>rejected or revoked</b> (including the member ID at that time) are kept for the admin to prevent repeated requests; the admin can delete them.</li>
+<li><b>Forum posts and comments</b> are <b>not</b> deleted with your account; they stay visible with the nickname and member ID you had at the time. Your likes/dislikes, reports and posting interval record also remain (stored with your account ID only). To remove your posts or comments, delete them one by one in the forum <b>before</b> deleting your account.</li>
 <li><b>Records others shared with you</b> belong to the person who shared them, who decides whether to withdraw them; when you remove a friend, the app also withdraws the shares between the two of you.</li>
 <li><b>Delete only your avatar</b>: turn off the avatar under “Account › Member profile”, and the avatar in the cloud is deleted.</li>
 <li><b>Data on this device</b>: delete it on the “Records” page, or clear the browser's site data.</li>

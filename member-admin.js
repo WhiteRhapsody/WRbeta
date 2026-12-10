@@ -157,7 +157,7 @@
   }
   function adminRole() {
     var mid = $('admRoleMid').value.trim(), groups = checked('admR');
-    if (!midCheck(mid).ok) { toast(wrT('member.invalid_member_id_format')); return; }
+    if (!midCheck(mid, true).ok) { toast(wrT('member.invalid_member_id_format')); return; }
     MP.BE.nameOwner(mid.toLowerCase()).then(function (u) {
       if (!u) throw { message: wrT('member.member_not_found', [mid]) };
       return MP.BE.setRole(u, groups, mid);

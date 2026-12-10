@@ -41,13 +41,18 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
   // ---------- 純函式（Node 測試用） ----------
   var MID_RE = /^[A-Za-z0-9_]{3,20}$/, AV_MAX = 60000, SHARE_MAX = 5;
   var GROUPS = { referee: wrT('member.judge'), coach: wrT('member.coach'), staff: wrT('member.staff'), tester: wrT('member.tester') };
-  function midCheck(s) {
+  /* v4.4.0（White 2026-12-11 定）：新的會員 ID 4–16 字、設定後不能改；舊的 3–20 字 ID 照用（MID_RE 仍給好友 ID 解析用） */
+  var NEW_MID_RE = /^[A-Za-z0-9_]{4,16}$/, NICK_MAX = 12;
+  function midCheck(s, legacy) { // legacy＝查別人的 ID（好友、管理員找人）：舊的 3–20 字也算
     s = String(s == null ? '' : s);
-    var r = { len: s.length, lenOk: s.length >= 3 && s.length <= 20, charsOk: /^[A-Za-z0-9_]*$/.test(s) && s.length > 0 };
-    r.ok = MID_RE.test(s);
-    r.msg = !s.length ? wrT('member.please_enter_a_member_id') : !r.charsOk ? wrT('member.only_letters_numbers_and_underscores') : s.length < 3 ? wrT('member.at_least_3_characters') : s.length > 20 ? wrT('member.at_most_20_characters') : '';
+    var lo = legacy ? 3 : 4, hi = legacy ? 20 : 16;
+    var r = { len: s.length, lenOk: s.length >= lo && s.length <= hi, charsOk: /^[A-Za-z0-9_]*$/.test(s) && s.length > 0 };
+    r.ok = (legacy ? MID_RE : NEW_MID_RE).test(s);
+    r.msg = !s.length ? wrT('member.please_enter_a_member_id') : !r.charsOk ? wrT('member.only_letters_numbers_and_underscores') : s.length < lo ? wrT('member.at_least_n_characters', [lo]) : s.length > hi ? wrT('member.at_most_n_characters', [hi]) : '';
     return r;
   }
+  /* 暱稱：去頭尾空白後 1–12 字（跟 Firestore size() 一樣算 UTF-16 單位：emoji 算 2 字） */
+  function nickCheck(s) { s = String(s == null ? '' : s).trim(); return { v: s, len: s.length, ok: s.length >= 1 && s.length <= NICK_MAX }; }
   function normCode(s) { // 作弊碼正規化：全形轉半形、前後空白、連續空白變一個、小寫
     s = String(s == null ? '' : s); try { s = s.normalize('NFKC'); } catch (e) {}
     return s.replace(/[\s\u3000]+/g, ' ').trim().toLowerCase();
@@ -84,7 +89,7 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
     var recent = (tries || []).filter(function (t) { return now - t < winMs; });
     return { ok: recent.length < max, recent: recent, waitMs: recent.length < max ? 0 : winMs - (now - recent[0]) };
   }
-  var pure = { MID_RE: MID_RE, AV_MAX: AV_MAX, SHARE_MAX: SHARE_MAX, GROUPS: GROUPS, midCheck: midCheck, normCode: normCode, codeLenOk: codeLenOk, sha256: sha256, codeHash: codeHash, pairId: pairId, parsePerks: parsePerks, parseMids: parseMids, avatarOk: avatarOk, friendView: friendView, perksOf: perksOf, rateOk: rateOk };
+  var pure = { MID_RE: MID_RE, AV_MAX: AV_MAX, SHARE_MAX: SHARE_MAX, GROUPS: GROUPS, midCheck: midCheck, nickCheck: nickCheck, NEW_MID_RE: NEW_MID_RE, normCode: normCode, codeLenOk: codeLenOk, sha256: sha256, codeHash: codeHash, pairId: pairId, parsePerks: parsePerks, parseMids: parseMids, avatarOk: avatarOk, friendView: friendView, perksOf: perksOf, rateOk: rateOk };
   if (typeof module !== 'undefined' && module.exports) { module.exports = pure; return; }
 
   // ---------- 瀏覽器端 ----------
@@ -143,6 +148,7 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
           return b.commit();
         });
       },
+      setNick: function (nick) { return P(function () { return C().F.updateDoc(d('profiles', C().uid), { nick: nick, updated: ts() }); }); },
       deleteProfile: function (old) { return P(function () { var uid = C().uid, b = batch(); b.delete(d('profiles', uid)); if (old && old.midLower) b.delete(d('usernames', old.midLower)); return b.commit(); }); },
       friendships: function () { return P(function () { return q('friendships', ['users', 'array-contains', C().uid]).then(rows); }); },
       getFriendship: function (pid) { return P(function () { return one(d('friendships', pid)); }); },
@@ -268,7 +274,7 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
     var need = uids.filter(function (u, i) { return u && uids.indexOf(u) === i && !(u in S.profs); });
     return Promise.all(need.map(function (u) { return BE.getProfile(u).then(function (p) { S.profs[u] = p; }, function () { S.profs[u] = null; }); }));
   }
-  function emitChange() { applyRc(); try { var A1 = app(); if (A1.stTabs) A1.stTabs.enable('owner', ownerMe()); } catch (e) {} renderHeader(); var A0 = app(); if (A0.renderAcct) { try { A0.renderAcct(); } catch (e) { renderCards(); } } else renderCards(); renderBadges(); try { if (app().renderRecShare) app().renderRecShare(); } catch (e) {} }
+  function emitChange() { try { B.dispatchEvent(new CustomEvent('wr-member')); } catch (e) {} applyRc(); try { var A1 = app(); if (A1.stTabs) A1.stTabs.enable('owner', ownerMe()); } catch (e) {} renderHeader(); var A0 = app(); if (A0.renderAcct) { try { A0.renderAcct(); } catch (e) { renderCards(); } } else renderCards(); renderBadges(); try { if (app().renderRecShare) app().renderRecShare(); } catch (e) {} }
 
   function onCloud(st) {
     if (mocked) return;
@@ -468,7 +474,7 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
     $('suCancel').onclick = function () { closeSignup(); try { if (!mocked) root.WRCloud.signOut(); else root.WRMember._mock(BE, null); } catch (e) {} toast(wrT('member.sign_in_cancelled_records_are')); };
     function paint() {
       var v = inp.value, c = midCheck(v), box = $('suInBox'), msg = $('suMsg'), bad = !!v && (!c.ok || st.chk === 'taken');
-      $('suLen').textContent = v.length + '/20';
+      $('suLen').textContent = v.length + '/16';
       var R = { len: c.lenOk, chars: c.charsOk, uniq: st.chk === 'ok' };
       $('suRules').querySelectorAll('li').forEach(function (li) { var k = li.dataset.r; li.classList.toggle('good', !!R[k]); li.classList.toggle('bad', !!v && !R[k] && (k !== 'uniq' || st.chk === 'taken')); });
       var ok = c.ok && st.chk === 'ok';
@@ -543,8 +549,8 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
     if (m) {
       if (on) {
         var p = S.profile, avOn = !!(p.avatarOn && p.avatar);
-        m.innerHTML = wrT('member.member_profile_shown_in_forum', [esc(p.mid), ICON.chev, avOn ? wrT('member.forum_and_comments_show_avatar') : wrT('member.off_no_avatar_frame_id'), avOn ? wrT('member.change_2') : '', avOn ? wrT('member.on') : wrT('member.off'), avOn ? ' on' : '', avOn]);
-        $('mbMidRow').onclick = changeMid;
+        m.innerHTML = wrT('member.member_profile_shown_in_forum', [esc(p.mid), ICON.chev, avOn ? wrT('member.forum_and_comments_show_avatar') : wrT('member.off_no_avatar_frame_id'), avOn ? wrT('member.change_2') : '', avOn ? wrT('member.on') : wrT('member.off'), avOn ? ' on' : '', avOn, esc(p.nick || p.mid)]);
+        $('mbNickRow').onclick = changeNick; // v4.4.0：會員 ID 設定後不能改（只剩管理員能改）；這一列改成改暱稱
         $('mbAvSw').onclick = function () { toggleAvatar(!avOn); };
         if ($('mbAvRe')) $('mbAvRe').onclick = changeAvatar;
       } else {
@@ -555,26 +561,25 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
     renderFriends(on); renderShares(on); renderAdmin(on && ownerMe()); // v2.6.0 管理頁搬到「設定/說明 › 站長」分頁，只有站長看得到
   }
   function modal(html) { var bg = D.createElement('div'); bg.className = 'modal-bg mb-modal-bg'; bg.innerHTML = html; D.body.appendChild(bg); return bg; }
-  function changeMid() {
+  /* v4.4.0 改暱稱（1–12 字，可以隨時改；討論區顯示「暱稱 @ID」，舊文章跟著顯示新暱稱） */
+  function changeNick() {
     var p = S.profile; if (!p) return;
-    var bg = modal(wrT('member.change_member_id_3_20'));
-    var inp = bg.querySelector('#mbMidIn'), msg = bg.querySelector('#mbMidMsg'), yes = bg.querySelector('.yes'), seq = 0, t = 0;
-    inp.value = p.mid;
-    inp.oninput = function () {
-      var v = inp.value, c = midCheck(v), my = ++seq; yes.disabled = true; clearTimeout(t);
-      if (!c.ok) { msg.textContent = c.msg; return; }
-      if (v === p.mid) { msg.textContent = wrT('member.thats_your_current_id'); return; }
-      if (v.toLowerCase() === p.midLower) { msg.textContent = wrT('member.case_change_only'); yes.disabled = false; return; }
-      msg.textContent = wrT('member.checking');
-      t = setTimeout(function () { BE.nameOwner(v.toLowerCase()).then(function (o) { if (my !== seq) return; if (o && o !== uid()) msg.textContent = wrT('member.already_taken'); else { msg.textContent = wrT('member.available'); yes.disabled = false; } }, function (e) { msg.textContent = '⚠️ ' + errText(e); }); }, 300);
-    };
+    var bg = modal(wrT('member.change_nick'));
+    var inp = bg.querySelector('#mbNickIn'), msg = bg.querySelector('#mbNickMsg'), yes = bg.querySelector('.yes');
+    inp.value = p.nick || p.mid;
+    function paint() { var c = nickCheck(inp.value); msg.textContent = wrT('member.nick_rule', [c.len]); yes.disabled = !c.ok || c.v === (p.nick || ''); }
+    inp.oninput = paint; paint();
     bg.querySelector('.no').onclick = function () { bg.remove(); };
     yes.onclick = function () {
-      var v = inp.value; yes.disabled = true;
-      BE.updateProfile(p, { mid: v, avatarOn: p.avatarOn, avatar: p.avatar }).then(function () { bg.remove(); toast(wrT('member.member_id_changed_to', [v])); return loadAll(false); })
-        .catch(function (e) { yes.disabled = false; msg.textContent = errCode(e) === 'permission-denied' ? wrT('member.just_taken_by_someone_else') : '⚠️ ' + errText(e); });
+      var c = nickCheck(inp.value); if (!c.ok) return; yes.disabled = true;
+      setNick(c.v).then(function () { bg.remove(); toast(wrT('member.nick_changed_to', [c.v])); })
+        .catch(function (e) { yes.disabled = false; msg.textContent = '⚠️ ' + errText(e); });
     };
     setTimeout(function () { try { inp.focus(); inp.select(); } catch (e) {} }, 0);
+  }
+  function setNick(v) {
+    var c = nickCheck(v); if (!c.ok || !S.profile) return Promise.reject({ message: wrT('member.nick_rule', [c.len]) });
+    return BE.setNick(c.v).then(function () { return loadAll(false); });
   }
   function saveAvatar(on, data) {
     var p = S.profile; if (!p) return Promise.resolve();
@@ -856,7 +861,7 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
     get state() { return S; }, get profile() { return S.profile; }, get perks() { return S.perks.slice(); }, get groups() { return S.groups.slice(); }, get admin() { return S.admin; }, get owner() { return ownerMe(); }, get recordCode() { return rcAllowed(); }, badgeOf: badgeOf, pinHTML: pinHTML,
     openOwner: function () { if (ownerMe() && !S.adm) { S.adm = { codes: [], pending: [], granted: [], roles: [] }; return loadAdmin(); } return Promise.resolve(); },
     identityHTML: identityHTML, bindIdentity: bindIdentity, renderCards: renderCards, renderHeader: renderHeader, refresh: function () { return loadAll(false); }, refreshSocial: refreshSocial,
-    shareRecord: shareRecord, sharesOf: sharesOf, recordDeleted: function (id) { return MP.recordDeleted(id); }, checkShared: function (sid) { return MP.checkShared(sid); }, canShare: function () { return hasProfile(); }, syncPf: syncPf, openPrivacy: openPrivacy, openCheat: openCheat, openSignup: openSignup,
+    shareRecord: shareRecord, sharesOf: sharesOf, recordDeleted: function (id) { return MP.recordDeleted(id); }, checkShared: function (sid) { return MP.checkShared(sid); }, canShare: function () { return hasProfile(); }, syncPf: syncPf, openPrivacy: openPrivacy, openCheat: openCheat, openSignup: openSignup, setNick: setNick, nickCheck: nickCheck, midCheck: midCheck, signedIn: signedIn, get uid() { return uid(); },
     showBubble: showBubble, hideBubble: hideBubble, goAcct: goAcct, openMenu: function () { var c = $('mhChip'); if (c) openMenu(c); }, closeMenu: closeMenu, purge: purge, redeem: redeem, counts: counts, addFriend: addFriend, isHeld: function () { return BE.isHeld(); }, _pure: pure,
     /* e2e：換成假後端並模擬登入（user＝{uid,name,email}；null＝登出）；pick＝回傳 Promise<File> 的函式（代替檔案選擇器） */
     _mock: function (be, user, pick) { mocked = true; BE = be; if (pick) pickHook = pick; var was = uid(); S.status = user ? 'signed-in' : 'signed-out'; S.user = user || null; if (user) { if (user.uid !== was) S.profs = {}; return loadAll(true); } reset(); return Promise.resolve(); }

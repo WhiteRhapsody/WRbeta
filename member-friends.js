@@ -39,7 +39,7 @@
   }
   function act(p, ok) { return p.then(function () { if (ok) toast(ok); return refreshSocial(); }, function (e) { toast(wrT('member.not_completed', [errText(e)]), 3600); return refreshSocial(); }); }
   function addFriend(mid) {
-    var c = midCheck(mid); if (!c.ok) { toast(c.msg || wrT('member.invalid_member_id_format')); return Promise.resolve(); }
+    var c = midCheck(mid, true); if (!c.ok) { toast(c.msg || wrT('member.invalid_member_id_format')); return Promise.resolve(); }
     if (S.profile && mid.toLowerCase() === S.profile.midLower) { toast(wrT('member.thats_your_own_id')); return Promise.resolve(); }
     return MP.BE.nameOwner(mid.toLowerCase()).then(function (o) {
       if (!o) { toast(wrT('member.member_not_found', [mid])); return; }

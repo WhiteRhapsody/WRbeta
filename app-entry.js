@@ -9,6 +9,11 @@
  * - 背景：打開時 WRBgMetal.mount、關掉時 destroy（不在背後耗電）；?nogl=1、減少動態、低階機 0.7 倍、切到背景暫停都由 bg-metal.js 處理。
  * - v4.3.0（White 2026-12-10 19:16 指定）：四頁的顏色跟著 WRbeta 佈景主題換（body.lt-*），深色不再跟系統「深色」走、簡約亮色永遠是亮色；液態金屬的 palette 見 PALETTES（Figma仔 theme-drafts 的推色結果，tools/theme_entry/ 產生）；
  *   開著時換主題 → MutationObserver 偵測 body class → bg.setPalette＋theme-color 跟著換；樣式見 entry.css 檔尾各 body.lt-<id> #wrEntry。
+ * - v4.4.0（White 2026-12-11 定，Figma仔 forum-handoff-v1）：社群頁＝討論區大卡＋國內／國外賽事（只放賽程佈告）＋賽事爭議（官方公告，不能回覆按讚）；
+ *   裁判／教練頁加同樣的國內／國外賽程佈告（原本的分類不動）；新聞頁國際／國內卡改上下疊（B3，樣式在 forum.css）。
+ *   頁面內容放在 .wr-view（display:contents）裡：換頁（社群 ⇄ 討論區）只換 .wr-view，液態金屬背景不重建。討論區本身在 app-forum.js。
+ *   賽程：讀 App 根目錄的 schedule.json（每天由例行工作更新，只放查得到出處的賽事，沒有就顯示空狀態）。
+ *   host 上加 data-wr-theme＝目前主題 id，讓 forum.css 的 [data-wr-theme=light|luxury] 推色規則生效。
  * - 視差（滑鼠／陀螺儀／閒置自動擺動，30fps 上限）與按下回饋改寫自交付包 entry.js，只在畫面打開時跑。 */
 (function (App) {
   'use strict';
@@ -30,6 +35,10 @@
     list: '<path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.8" cy="6.5" r="1.1"/><circle cx="4.8" cy="12" r="1.1"/><circle cx="4.8" cy="17.5" r="1.1"/>',
     trophy: '<path d="M7.5 4h9v5.2a4.5 4.5 0 0 1-9 0z"/><path d="M7.5 6H4.5v1.3a3 3 0 0 0 3 3M16.5 6h3v1.3a3 3 0 0 1-3 3"/><path d="M12 13.7V17M8.5 20.2h7l-.8-3.2H9.3z"/>',
     dispute: '<path d="M4 5.5h16v10.2H11l-4.5 3.8v-3.8H4z"/><path d="M12 8.2v3.4M12 13.6v.2"/>',
+    shield: '<path d="M12 3.5 5 6.2v5.3c0 4.2 2.8 7.4 7 9 4.2-1.6 7-4.8 7-9V6.2z"/><path d="M9 12l2.2 2.2L15.2 10"/>',
+    lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.4"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5"/><path d="M12 14.6v2.2"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    x: '<path d="M6 6l12 12M18 6 6 18"/>',
     chats: '<path d="M3.8 5h11v8H9l-3.6 3v-3H3.8z"/><path d="M14.8 9h5.4v8h-1.6v3l-3.6-3h-4.8v-4"/>',
     chevron: '<path d="M9 5.5 15.5 12 9 18.5"/>',
     check: '<circle cx="12" cy="12" r="8.5"/><path d="m8 12.3 2.7 2.7L16.2 9.5"/>',
@@ -44,25 +53,26 @@
 
   // 四頁資料（文字都是 i18n key）。tile：[kind, icon, 名稱, 說明, 選項]；row：[icon, 標題, 說明, 結尾標籤]；event：[標題, 說明, chips]
   var PAGES = {
-    judge: { sub: 'entry.judge_sub',
+    judge: { sub: 'entry.judge_sub', bul: 1,
       hero: ['dark', 'rulebook', 'entry.j_rules', 'entry.j_rules_d'],
-      pair: [['glass', 'news', 'entry.j_events', 'entry.j_events_d'], ['accent', 'users', 'entry.social', 'entry.social_d']],
+      pair: [['glass', 'news', 'entry.j_events', 'entry.j_events_d'], ['accent', 'users', 'entry.social', 'entry.social_d', { act: 'go:social' }]],
       sec: 'entry.j_recent', rows: [['doc', 'entry.j_r1', 'entry.j_r1_m']],
-      tabs: [['rulebook', 'entry.tab_rules'], ['news', 'entry.j_events'], ['users', 'entry.social']] },
-    coach: { sub: 'entry.coach_sub',
+      tabs: [['rulebook', 'entry.tab_rules'], ['news', 'entry.j_events'], ['users', 'entry.social', 'go:social']] },
+    coach: { sub: 'entry.coach_sub', bul: 1,
       hero: ['accent', 'scan', 'entry.c_scan', 'entry.c_scan_d'],
-      pair: [['dark', 'target', 'entry.c_ana', 'entry.c_ana_d'], ['glass', 'users', 'entry.social', 'entry.social_d']],
+      pair: [['dark', 'target', 'entry.c_ana', 'entry.c_ana_d'], ['glass', 'users', 'entry.social', 'entry.social_d', { act: 'go:social' }]],
       sec: 'entry.c_recent', rows: [['scan', 'entry.c_r1', 'entry.c_r1_m', 'ok'], ['scan', 'entry.c_r2', 'entry.c_r2_m', 'wait']],
-      tabs: [['scan', 'entry.tab_sius'], ['target', 'entry.c_ana'], ['users', 'entry.social']] },
+      tabs: [['scan', 'entry.tab_sius'], ['target', 'entry.c_ana'], ['users', 'entry.social', 'go:social']] },
     news: { sub: 'entry.news_sub',
       pair: [['dark', 'globe', 'entry.n_intl', 'entry.n_intl_d'], ['accent', 'flag', 'entry.n_dom', 'entry.n_dom_d']],
       sec: 'entry.n_next', events: [['entry.n_e1', 'entry.n_e1_m', 3], ['entry.n_e2', 'entry.n_e2_m', 2], ['entry.n_e3', 'entry.n_e3_m', 1]],
       tabs: [['calendar', 'entry.n_sched'], ['list', 'entry.n_draw'], ['trophy', 'entry.n_result']] },
-    social: { sub: 'entry.social_sub',
-      hero: ['accent', 'dispute', 'entry.s_dispute', 'entry.s_dispute_d'],
-      pair: [['dark', 'flag', 'entry.s_dom', 'entry.s_dom_d', { fit: 1 }], ['glass', 'chats', 'entry.s_forum', 'entry.s_forum_d']],
-      sec: 'entry.s_latest', rows: [['dispute', 'entry.s_r1', 'entry.s_r1_m', 'hot'], ['chats', 'entry.s_r2', 'entry.s_r2_m', 'soft']],
-      tabs: [['dispute', 'entry.s_dispute'], ['flag', 'entry.s_dom'], ['chats', 'entry.s_forum']] }
+    // v4.4.0 社群頁（A_social_v2）：討論區大卡、國內／國外賽事（只看時程）、賽事爭議公告
+    social: { sub: 'entry.social_sub', tab4: 1, disputes: 1,
+      hero: ['accent', 'chats', 'entry.s_forum', 'entry.s_forum_d', { act: 'forum' }],
+      pair: [['dark', 'flag', 'entry.s_dom', 'entry.s_sched_d', { act: 'sched:dom' }], ['glass', 'globe', 'entry.s_intl', 'entry.s_sched_d', { act: 'sched:intl' }]],
+      sec: 'entry.s_disputes',
+      tabs: [['chats', 'entry.s_forum', 'forum'], ['flag', 'entry.s_dom', 'sched:dom'], ['globe', 'entry.s_intl', 'sched:intl'], ['dispute', 'entry.s_dispute', 'disputes']] }
   };
   var ROLES = ['judge', 'coach', 'news', 'social'];
   var CHIPS = [['calendar', 'entry.n_sched'], ['list', 'entry.n_draw'], ['trophy', 'entry.n_result']];
@@ -82,13 +92,13 @@
   function onTheme() {
     if (!host || host.hidden) return;
     var id = themeId(); if (id === themeSeen) return;
-    themeSeen = id; setMeta();
+    themeSeen = id; host.setAttribute('data-wr-theme', id); setMeta();
     if (bg && bg.setPalette) { try { bg.setPalette(pal().pal); } catch (e) {} }
   }
 
   function tile(t, wide) {
     var o = t[4] || {}, nm = T(t[2]);
-    return '<button type="button" class="wr-tile wr-tile--' + t[0] + ' wr-press' + (wide ? ' wr-tile--wide wr-tile--hero' : '') + '" data-wip="' + esc(nm) + '">' + DECO +
+    return '<button type="button" class="wr-tile wr-tile--' + t[0] + ' wr-press' + (wide ? ' wr-tile--wide wr-tile--hero' : '') + '"' + (o.act ? ' data-act="' + o.act + '"' : ' data-wip="' + esc(nm) + '"') + '>' + DECO +
       '<span class="t-ic">' + svg(t[1], wide ? 'wr-ic wr-ic--lg' : 'wr-ic') + '</span><span class="t-go">' + svg('chevron', 'wr-ic wr-ic--sm') + '</span>' +
       '<span class="t-name' + (o.fit ? ' t-name--fit' : '') + '">' + esc(nm) + '</span><span class="t-desc">' + esc(T(t[3])) + '</span>' + '</button>';
   }
@@ -100,6 +110,7 @@
     return svg('chevron', 'wr-ic wr-ic--sm');
   }
   function listHTML(P) {
+    if (P.disputes) return disputesHTML();
     if (state === 'loading') return '<ul class="wr-list" aria-busy="true"><li class="wr-skel" aria-hidden="true"><span class="sk-ic"></span><span class="sk-b"><i></i><i></i></span></li><li class="wr-skel" aria-hidden="true"><span class="sk-ic"></span><span class="sk-b"><i></i><i></i></span></li></ul><p class="wr-sr" role="status">' + esc(T('entry.loading')) + '</p>';
     if (state === 'empty') return '<div class="wr-state wr-state--empty" role="status"><span class="r-ic">' + svg('empty') + '</span><span class="r-body"><span class="r-title">' + esc(T('entry.empty')) + '</span><span class="r-meta">' + esc(T('entry.empty_d')) + '</span></span></div>';
     if (state === 'error') return '<div class="wr-state wr-state--error" role="alert"><span class="r-ic">' + svg('alert') + '</span><span class="r-body"><span class="r-title">' + esc(T('entry.error')) + '</span><span class="r-meta">' + esc(T('entry.error_d')) + '</span></span><button type="button" class="wr-chip wr-chip--primary wr-press" id="entryRetry">' + esc(T('entry.retry')) + '</button></div>';
@@ -111,21 +122,145 @@
       return '<li><button type="button" class="wr-row wr-press" data-wip="' + esc(T(r[1])) + '"><span class="r-ic">' + svg(r[0]) + '</span><span class="r-body"><span class="r-title">' + esc(T(r[1])) + '</span><span class="r-meta">' + esc(T(r[2])) + '</span></span><span class="r-end">' + badge(r[3]) + '</span></button></li>';
     }).join('') + '</ul>';
   }
-  function html(k) {
+  function viewHTML(k) {
+    if (k === 'forum') return '<div class="wr-view">' + (W.WRForum ? W.WRForum.html(api) : '') + '</div>';
     var P = PAGES[k];
     var tiles = (P.hero ? tile(P.hero, true) : '') + '<div class="wr-pair">' + P.pair.map(function (t) { return tile(t, false); }).join('') + '</div>';
-    var tabs = P.tabs.map(function (t, i) { var nm = T(t[1]); return '<button type="button" class="wr-tab wr-press' + (i === 0 ? ' is-active" aria-current="page"' : '"') + ' data-wip="' + esc(nm) + '">' + svg(t[0]) + '<span>' + esc(nm) + '</span></button>'; }).join('');
-    return '<div class="wr-bg"></div><div class="wr-frost"></div><div class="wr-grain"></div>' +
-      '<div class="wr-screen">' +
+    var tabs = P.tabs.map(function (t, i) { var nm = T(t[1]); return '<button type="button" class="wr-tab wr-press' + (i === 0 ? ' is-active" aria-current="page"' : '"') + (t[2] ? ' data-act="' + t[2] + '"' : ' data-wip="' + esc(nm) + '"') + '>' + svg(t[0]) + '<span>' + esc(nm) + '</span></button>'; }).join('');
+    var real = !!P.disputes; // 爭議公告是真資料：不標「範例資料」
+    return '<div class="wr-view"><div class="wr-screen">' +
       '<div class="wr-topbar wr-in" style="--i:0"><button type="button" class="wr-iconbtn wr-press" id="entryHome" aria-label="' + esc(T('home.go_home')) + '">' + svg('home') + '</button>' +
       '<button type="button" class="wr-pill wr-press" id="entryPlayer">' + svg('back', 'wr-ic wr-ic--sm') + esc(T('coach.to_player')) + '</button></div>' +
       '<div class="wr-head wr-in" style="--i:1"><h1 class="wr-title">' + esc(T('home.' + k)) + '</h1><p class="wr-sub">' + esc(T(P.sub)) + '</p></div>' +
       '<div class="wr-tiles wr-in" style="--i:2">' + tiles + '</div>' +
-      '<section class="wr-section wr-in" style="--i:4"><div class="wr-sec-head"><h2 class="wr-sec-title">' + esc(T(P.sec)) + '</h2><span class="wr-badge">' + esc(T('entry.sample')) + '</span></div><div class="wr-sec-body">' + listHTML(P) + '</div></section>' +
+      (P.bul ? bulHTML() : '') +
+      '<section class="wr-section wr-in" style="--i:4' + (P.bul ? ';margin-top:20px' : '') + '"' + (P.disputes ? ' id="entryDisputes"' : '') + '><div class="wr-sec-head"><h2 class="wr-sec-title">' + esc(T(P.sec)) + '</h2>' +
+      (real ? '<span class="wr-sec-act"></span>' : '<span class="wr-badge">' + esc(T('entry.sample')) + '</span>') + '</div><div class="wr-sec-body">' + listHTML(P) + '</div></section>' +
       '</div>' +
-      '<nav class="wr-tabbar wr-in" aria-label="' + esc(T('entry.tabs_aria')) + '">' + tabs + '</nav>' +
+      '<nav class="wr-tabbar' + (P.tab4 ? ' fm-tab4' : '') + ' wr-in" aria-label="' + esc(T('entry.tabs_aria')) + '">' + tabs + '</nav></div>';
+  }
+  function html(k) {
+    return '<div class="wr-bg"></div><div class="wr-frost"></div><div class="wr-grain"></div>' + viewHTML(k) +
       '<button type="button" class="wr-gyro">' + svg('gyro', 'wr-ic wr-ic--sm') + esc(T('entry.gyro')) + '</button>' +
       '<div class="wr-toast" role="status" aria-live="polite"></div>';
+  }
+
+  // ---------- v4.4.0 賽程佈告（schedule.json）----------
+  // 格式：{ updated: 'YYYY-MM-DD', dom: [ev], intl: [ev] }；ev＝{ title, start:'YYYY-MM-DD', end, place, url, src }。只顯示還沒結束的，依開始日期排。
+  var sched = { st: 'idle', data: null, scope: 'dom', p: null };
+  function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function schedLoad(force) {
+    if (sched.p && !force) return sched.p;
+    sched.st = 'loading';
+    sched.p = fetch('schedule.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+      .then(function (j) { sched.data = j && typeof j === 'object' ? j : {}; sched.st = 'ok'; }, function () { sched.st = 'error'; sched.p = null; })
+      .then(function () { paintBul(); });
+    return sched.p;
+  }
+  function schedList(scope) {
+    var a = (sched.data && Array.isArray(sched.data[scope]) ? sched.data[scope] : []).filter(function (e) { return e && typeof e.title === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.start || ''); });
+    var t = today();
+    return a.filter(function (e) { return (e.end || e.start) >= t; }).sort(function (x, y) { return x.start < y.start ? -1 : x.start > y.start ? 1 : 0; });
+  }
+  function md(d) { var p = String(d || '').split('-'); return p.length === 3 ? (+p[1]) + '/' + (+p[2]) : ''; }
+  function schedRows(scope, max) {
+    if (sched.st === 'loading' || sched.st === 'idle') return '<li class="fm-bul-st" role="status">' + esc(T('entry.loading')) + '</li>';
+    if (sched.st === 'error') return '<li class="fm-bul-st" role="alert">' + esc(T('entry.sched_err')) + ' <button type="button" class="wr-chip wr-press" data-act="sched-retry">' + esc(T('entry.retry')) + '</button></li>';
+    var a = schedList(scope); if (max) a = a.slice(0, max);
+    if (!a.length) return '<li class="fm-bul-st" role="status">' + esc(T('entry.sched_empty')) + '</li>';
+    return a.map(function (e) {
+      var p = e.start.split('-'), meta = md(e.start) + (e.end && e.end !== e.start ? '–' + md(e.end) : '') + (e.place ? T('entry.dot') + e.place : '');
+      var inner = '<span class="b-d"><i>' + esc(T('entry.month_n', [p[1]])) + '</i><b>' + esc(p[2]) + '</b></span><span class="b-body"><span class="b-t">' + esc(e.title) + '</span><span class="b-m">' + esc(meta) + '</span></span>';
+      var url = /^https:\/\//.test(e.url || '') ? e.url : '';
+      return '<li>' + (url ? '<a class="b-row" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + inner + '</a>' : '<div class="b-row">' + inner + '</div>') + '</li>';
+    }).join('');
+  }
+  function schedFoot() {
+    var u = sched.data && sched.data.updated;
+    return svg('lock') + esc(T('entry.sched_foot')) + (u ? esc(T('entry.sched_updated', [u])) : '');
+  }
+  function bulHTML() {
+    return '<section class="fm-bul wr-in" style="--i:3" aria-label="' + esc(T('entry.bul')) + '"><div class="b-head"><div class="b-ttl">' + svg('calendar') + esc(T('entry.bul')) + '</div>' +
+      '<div class="fm-toggle" role="tablist">' + ['dom', 'intl'].map(function (k) { return '<span role="tab" tabindex="0" data-act="bul:' + k + '" aria-selected="' + (sched.scope === k) + '" class="' + (sched.scope === k ? 'on' : '') + '">' + esc(T('entry.bul_' + k)) + '</span>'; }).join('') + '</div></div>' +
+      '<ul class="fm-bul-ul">' + schedRows(sched.scope, 5) + '</ul><div class="b-foot">' + schedFoot() + '</div></section>';
+  }
+  function paintBul() {
+    if (!host || host.hidden) return;
+    var b = host.querySelector('.fm-bul'); if (b) b.outerHTML = bulHTML().replace(' wr-in"', '"');
+    var sh = host.querySelector('.fm-sched-sheet ul'); if (sh) sh.innerHTML = schedRows(sh.dataset.scope, 0);
+    var sf = host.querySelector('.fm-sched-sheet .b-foot'); if (sf) sf.innerHTML = schedFoot();
+  }
+  // 社群頁點「國內賽事／國外賽事」：底部清單列出全部時程（不能互動）
+  function openSched(scope) {
+    closeSheet();
+    var el = D.createElement('div'); el.className = 'fm-sheet-wrap';
+    el.innerHTML = '<div class="fm-scrim" data-act="sheet-x"></div><section class="fm-sheet fm-sheet--form fm-sched-sheet" role="dialog" aria-modal="true" aria-label="' + esc(T('entry.s_' + scope)) + '"><div class="grab"></div>' +
+      '<div class="fm-sheet-h"><h2>' + esc(T('entry.s_' + scope)) + '</h2><button type="button" class="wr-iconbtn wr-press" data-act="sheet-x" aria-label="' + esc(T('entry.close')) + '">' + svg('x') + '</button></div>' +
+      '<div class="fm-bul fm-bul--sheet"><ul data-scope="' + scope + '">' + schedRows(scope, 0) + '</ul><div class="b-foot">' + schedFoot() + '</div></div></section>';
+    host.appendChild(el); sheetEl = el;
+    if (App.back) App.back.push('entry-sheet', closeSheet);
+    schedLoad();
+  }
+  var sheetEl = null;
+  function closeSheet() { if (sheetEl) { sheetEl.remove(); sheetEl = null; } if (App.back) App.back.drop('entry-sheet'); }
+  function openSheet(inner, onClose) { // 給 app-forum.js 用的共用底部清單
+    closeSheet();
+    var el = D.createElement('div'); el.className = 'fm-sheet-wrap';
+    el.innerHTML = '<div class="fm-scrim" data-act="sheet-x"></div>' + inner;
+    host.appendChild(el); sheetEl = el; el._onClose = onClose;
+    if (App.back) App.back.push('entry-sheet', closeSheet);
+    return el;
+  }
+
+  // ---------- v4.4.0 賽事爭議公告（Firestore disputes，公開讀；只有管理員發） ----------
+  var disp = { st: 'idle', items: [] };
+  function cloudPub() { var C = W.WRCloud; return C && C.fbPub ? C.fbPub() : null; }
+  function dispLoad() {
+    var c = cloudPub();
+    if (!c) { disp.st = W.WRCloud && W.WRCloud.enabled ? 'wait' : 'off'; return; }
+    disp.st = 'loading';
+    var F = c.F;
+    F.getDocs(F.query(F.collection(c.db, 'disputes'), F.orderBy('date', 'desc'), F.limit(20))).then(function (qs) {
+      disp.items = qs.docs.map(function (d) { var x = d.data(); x.id = d.id; return x; }); disp.st = 'ok';
+    }, function () { disp.st = 'error'; }).then(paintDisp);
+  }
+  function disputesHTML() {
+    if (disp.st === 'idle') dispLoad();
+    if (disp.st === 'loading' || disp.st === 'idle' || disp.st === 'wait') return '<ul class="wr-list" aria-busy="true"><li class="wr-skel" aria-hidden="true"><span class="sk-ic"></span><span class="sk-b"><i></i><i></i></span></li></ul><p class="wr-sr" role="status">' + esc(T('entry.loading')) + '</p>';
+    if (disp.st === 'error' || disp.st === 'off') return '<div class="wr-state wr-state--error" role="alert"><span class="r-ic">' + svg('alert') + '</span><span class="r-body"><span class="r-title">' + esc(T('entry.error')) + '</span><span class="r-meta">' + esc(T('entry.error_d')) + '</span></span><button type="button" class="wr-chip wr-chip--primary wr-press" data-act="disp-retry">' + esc(T('entry.retry')) + '</button></div>';
+    if (!disp.items.length) return '<div class="wr-state wr-state--empty" role="status"><span class="r-ic">' + svg('empty') + '</span><span class="r-body"><span class="r-title">' + esc(T('entry.disp_empty')) + '</span><span class="r-meta">' + esc(T('entry.disp_empty_d')) + '</span></span></div>';
+    return '<ul class="fm-anns">' + disp.items.map(function (x) {
+      return '<li class="fm-ann"><div class="a-top"><span class="a-off">' + svg('shield') + esc(T('entry.disp_official')) + '</span><span class="a-date">' + esc(x.date || '') + '</span></div><h3>' + esc(x.title) + '</h3>' +
+        '<div class="a-res"><b>' + esc(T('entry.disp_result')) + '</b><u>' + esc(x.result) + '</u></div><div class="a-why">' + esc(x.reason) + '</div>' +
+        '<div class="a-foot">' + svg('lock') + esc(T('entry.disp_foot')) + '</div>' +
+        (isAdm() ? '<div class="a-adm"><button type="button" class="wr-chip wr-press" data-act="disp-del" data-id="' + esc(x.id) + '">' + esc(T('entry.disp_del')) + '</button></div>' : '') + '</li>';
+    }).join('') + '</ul>';
+  }
+  function isAdm() { return !!(W.WRMember && W.WRMember.admin); }
+  function paintDisp() {
+    if (!host || host.hidden || role !== 'social') return;
+    var b = host.querySelector('#entryDisputes .wr-sec-body'); if (b) b.innerHTML = disputesHTML();
+    var a = host.querySelector('#entryDisputes .wr-sec-act'); if (a) a.innerHTML = isAdm() ? '<button type="button" class="wr-chip wr-chip--primary wr-press" data-act="disp-new">' + svg('plus', 'wr-ic wr-ic--sm') + esc(T('entry.disp_new')) + '</button>' : '';
+  }
+  function dispForm() {
+    var c = cloudPub(); if (!c || !isAdm()) return;
+    var el = openSheet('<section class="fm-sheet fm-sheet--form" role="dialog" aria-modal="true" aria-labelledby="dpH"><div class="grab"></div><h2 id="dpH">' + esc(T('entry.disp_new')) + '</h2>' +
+      '<label class="fm-lab"><span>' + esc(T('entry.disp_f_title')) + '</span></label><input class="fm-input fm-in" id="dpTitle" maxlength="60">' +
+      '<label class="fm-lab"><span>' + esc(T('entry.disp_result')) + '</span></label><input class="fm-input fm-in" id="dpRes" maxlength="30" placeholder="' + esc(T('entry.disp_f_res_ph')) + '">' +
+      '<label class="fm-lab"><span>' + esc(T('entry.disp_f_date')) + '</span></label><input class="fm-input fm-in" id="dpDate" type="date" value="' + today() + '">' +
+      '<label class="fm-lab"><span>' + esc(T('entry.disp_f_reason')) + '</span></label><textarea class="fm-input fm-in fm-ta" id="dpWhy" maxlength="1000" rows="4"></textarea>' +
+      '<div class="g-btns"><button type="button" class="wr-btn wr-press" data-act="sheet-x">' + esc(T('entry.cancel')) + '</button><button type="button" class="wr-btn wr-btn--primary wr-press" id="dpGo">' + esc(T('entry.disp_post')) + '</button></div></section>');
+    el.querySelector('#dpGo').onclick = function () {
+      var g = function (id) { return el.querySelector(id).value.trim(); }, d = { title: g('#dpTitle'), result: g('#dpRes'), reason: g('#dpWhy'), date: g('#dpDate') };
+      if (!d.title || !d.result || !d.reason || !/^\d{4}-\d{2}-\d{2}$/.test(d.date)) { toast(T('entry.disp_f_need')); return; }
+      var F = c.F, b = this; b.disabled = true;
+      F.addDoc(F.collection(c.db, 'disputes'), { title: d.title, result: d.result, reason: d.reason, date: d.date, created: F.serverTimestamp(), updated: F.serverTimestamp() })
+        .then(function () { closeSheet(); toast(T('entry.disp_posted')); dispLoad(); }, function (e) { b.disabled = false; toast(T('entry.failed', [String(e && (e.code || e.message) || e)])); });
+    };
+  }
+  function dispDel(id) {
+    var c = cloudPub(); if (!c || !isAdm() || !W.confirm(T('entry.disp_del_q'))) return;
+    c.F.deleteDoc(c.F.doc(c.db, 'disputes', id)).then(function () { toast(T('entry.disp_deleted')); dispLoad(); }, function (e) { toast(T('entry.failed', [String(e && (e.code || e.message) || e)])); });
   }
 
   // ---------- 提示 ----------
@@ -181,17 +316,32 @@
 
   // ---------- 打開／關閉 ----------
   function bind() {
+    if (role === 'forum') { if (W.WRForum) W.WRForum.bind(api); return; }
     D.getElementById('entryHome').onclick = goHome;
     D.getElementById('entryPlayer').onclick = close;
     host.querySelector('.wr-screen').addEventListener('click', onWip);
     host.querySelector('.wr-tabbar').addEventListener('click', function (e) {
       var b = e.target.closest('.wr-tab'); if (!b) return;
+      if (b.dataset.act && !b.classList.contains('is-active')) { act(b.dataset.act); return; }
       if (b.classList.contains('is-active')) { host.querySelector('.wr-screen').scrollTo({ top: 0, behavior: reduce() ? 'auto' : 'smooth' }); return; }
       toast(T('entry.wip_toast', [b.dataset.wip]));
     });
+    if (PAGES[role] && (PAGES[role].bul)) schedLoad();
+    if (role === 'social') paintDisp();
+  }
+  function act(a) {
+    if (a === 'forum') { go('forum'); return; }
+    if (a.indexOf('go:') === 0) { go(a.slice(3)); return; }
+    if (a.indexOf('sched:') === 0) { openSched(a.slice(6)); return; }
+    if (a.indexOf('bul:') === 0) { sched.scope = a.slice(4); paintBul(); return; }
+    if (a === 'sched-retry') { schedLoad(true); paintBul(); return; }
+    if (a === 'disputes') { var s = host.querySelector('#entryDisputes'); if (s) s.scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth', block: 'start' }); return; }
+    if (a === 'disp-retry') { dispLoad(); paintDisp(); return; }
+    if (a === 'disp-new') { dispForm(); return; }
   }
   function onWip(e) {
     if (e.target.closest('#entryRetry')) { setState('ok'); return; }
+    var d = e.target.closest('[data-act]'); if (d) { if (d.dataset.act === 'disp-del') dispDel(d.dataset.id); else act(d.dataset.act); return; }
     var b = e.target.closest('[data-wip]'); if (b) toast(T('entry.wip_toast', [b.dataset.wip]));
   }
   function setState(s) {
@@ -200,25 +350,54 @@
     host.querySelector('.wr-sec-body').innerHTML = listHTML(PAGES[role]);
   }
   function open(k) {
-    if (PAGES[k] == null) k = 'coach';
+    if (PAGES[k] == null && k !== 'forum') k = 'coach';
     if (host && !host.hidden) stopFx();
-    if (!host) { host = D.createElement('div'); host.id = 'wrEntry'; host.className = 'wr-entry'; host.setAttribute('role', 'region'); D.body.appendChild(host); }
-    role = k; state = 'ok';
-    host.dataset.page = k; host.setAttribute('aria-label', T('home.' + k));
+    if (!host) {
+      host = D.createElement('div'); host.id = 'wrEntry'; host.className = 'wr-entry'; host.setAttribute('role', 'region'); D.body.appendChild(host);
+      host.addEventListener('click', function (e) { var x = e.target.closest('[data-act="sheet-x"]'); if (x && sheetEl && sheetEl.contains(x)) { var f = sheetEl._onClose; closeSheet(); if (f) f(); } });
+    }
+    role = k; state = 'ok'; closeSheet();
+    host.dataset.page = k; host.setAttribute('aria-label', T(k === 'forum' ? 'entry.s_forum' : 'home.' + k));
+    themeSeen = themeId(); host.setAttribute('data-wr-theme', themeSeen);
     host.innerHTML = html(k); host.hidden = false; D.body.classList.add('entry-open'); bind();
-    themeSeen = themeId(); setMeta();
+    setMeta();
     startFx();
     if (App.back) App.back.push('entry', goHome); // 返回＝回首頁（同 v2.9.5 教練版）
   }
+  // v4.4.0 在進板畫面裡換頁（社群 ⇄ 討論區）：只換 .wr-view，背景與視差不重來；Android 返回＝回上一頁
+  var trail = [];
+  function go(k, fromBack) {
+    if (!host || host.hidden) { open(k); return; }
+    if (k === role) return;
+    if (!fromBack && role) trail.push(role);
+    if (W.WRForum && role === 'forum') W.WRForum.leave();
+    closeSheet();
+    role = k; host.dataset.page = k; host.setAttribute('aria-label', T(k === 'forum' ? 'entry.s_forum' : 'home.' + k));
+    var v = host.querySelector('.wr-view'); if (v) v.remove();
+    var gy = host.querySelector('.wr-gyro'); gy.insertAdjacentHTML('beforebegin', viewHTML(k));
+    bind();
+    if (App.back) { if (trail.length) App.back.push('entry-page', goBack); else App.back.drop('entry-page'); }
+  }
+  function goBack() { var k = trail.pop(); if (!k) { goHome(); return; } go(k, true); }
   function close() {
     if (!host || host.hidden) return;
+    if (W.WRForum && role === 'forum') W.WRForum.leave();
+    closeSheet(); trail = [];
     stopFx(); host.hidden = true; host.innerHTML = ''; role = null; D.body.classList.remove('entry-open');
     var mc = D.querySelector('meta[name=theme-color]'); if (mc && metaPrev != null) mc.setAttribute('content', metaPrev); metaPrev = null; metaSet = null; themeSeen = null;
-    if (App.back) App.back.drop('entry');
+    if (App.back) { App.back.drop('entry-page'); App.back.drop('entry'); }
   }
   function goHome() { close(); if (App.home && !App.home.on) App.home.show(); }
+  // 給 app-forum.js 的介面
+  var api = {
+    get host() { return host; }, svg: svg, esc: esc, toast: function (m) { toast(m); }, home: goHome, close: close, go: go, back: goBack,
+    openSheet: openSheet, closeSheet: closeSheet, sched: function (scope) { openSched(scope); }, reduce: reduce
+  };
+  // 雲端 SDK 載入／登入狀態改變 → 爭議公告重讀；會員狀態改變（管理員）→ 重畫按鈕
+  if (W.WRCloud && W.WRCloud.on) W.WRCloud.on(function () { if (disp.st === 'wait' || disp.st === 'off') { disp.st = 'idle'; paintDisp(); } });
+  D.addEventListener('wr-member', function () { paintDisp(); }, true);
   App.entry = {
-    open: open, close: close, home: goHome, state: setState, ROLES: ROLES,
+    open: open, close: close, home: goHome, state: setState, ROLES: ROLES, go: go, api: api, _sched: sched, _disp: function () { return disp; }, reloadDisputes: function () { disp.st = 'idle'; paintDisp(); },
     get on() { return !!host && !host.hidden; }, get role() { return host && !host.hidden ? role : null; }, get bg() { return bg; },
     freeze: function (x, y) { px.mode = 'frozen'; px.tx = px.cx = x; px.ty = px.cy = y; if (host) writePx(); if (bg) bg.redraw(); } // 截圖用：固定視差
   };

@@ -124,6 +124,8 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
   function on(f) { subs.push(f); try { f(state); } catch (e) {} }
   /* v2.0.0：給 member.js 用的 Firebase 物件（只有登入後才有） */
   function fb() { return M && db && user ? { F: M.F, U: M.U, db: db, auth: auth, user: user, uid: user.uid } : null; }
+  /* v4.4.0：公開資料（賽事爭議公告）用，不用登入也有（SDK 載入後） */
+  function fbPub() { return M && db ? { F: M.F, db: db, uid: user ? user.uid : null } : null; }
   function setErr(e) { state.error = e ? (e.code ? e.code.replace('auth/', '') : String(e.message || e)).slice(0, 80) : ''; }
   function load() {
     return Promise.all(['firebase-app', 'firebase-auth', 'firebase-firestore'].map(function (n) { return import(BASE + n + '.js'); }))
@@ -318,5 +320,5 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
     }).catch(function () {});
   }
   root.WRCloud = { enabled: !!cfg, state: state, init: init, signIn: signIn, signOut: signOut, syncNow: syncNow, markDirty: markDirty, remove: remove,
-    pending: pending, serial: serial, deleteAccount: deleteAccount, on: on, fb: fb, get lastPush() { var m = meta(); return m.lastPush || null; }, _pure: pure };
+    pending: pending, serial: serial, deleteAccount: deleteAccount, on: on, fb: fb, fbPub: fbPub, get lastPush() { var m = meta(); return m.lastPush || null; }, _pure: pure };
 })(typeof window !== 'undefined' ? window : this);
