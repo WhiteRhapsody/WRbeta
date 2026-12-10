@@ -4,7 +4,7 @@
  * - 打開 App 先看到首頁：10 米空氣手槍靶紙（尺寸照 core.js TARGETS.ap10，ISSF 6.3.4.6），準心預設對準十環的「選手」。
  * - 按住靶紙瞄準、放開開槍：打出 4.5mm 彈孔（挖空靶紙，露出主題背景），打中十環 → 1.5 秒後從彈孔圓形展開進入「選手」（＝原本一打開的畫面：Pro 分析、Lite 預報第 1 步）。
  *   沒打中十環：顯示分數，準心回到十環。
- * - 白色環區四顆軟 Q 圓鈕（裁判、教練、新聞、社群）：被打到會凹下去再彈回（果凍感）＋短震；內容都還沒有，一律「即將推出」。
+ * - 白色環區四顆軟 Q 圓鈕（裁判、教練、新聞、社群）：被打到會凹下去再彈回（果凍感）＋短震；v4.2.0 起按了打開各自的角色進板畫面（app-entry.js），標「施工中」。
  * - 左上：設定（齒輪）＝直接進「設定/說明 › 設定」；資訊（i）＝「設定/說明 › 說明」。右上：beta 與版號（APP_VERSION）。
  * - 大卡片＝版本更新紀錄（內容取自 PROGRESS.md 與 git，日期＝上線日，台北時間）。
  * - 同一個分頁（sessionStorage）只在第一次打開時出現；換語言、SW 更新造成的重新載入不會再跳出來。
@@ -44,7 +44,8 @@
   function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
 
   // v2.9.4 第 13 項：「教練」打開教練版（兩個空白分頁，施工中，app-coach.js）；其他三顆仍是即將推出
-  function soonOf(k) { return k === 'coach' && App.coach ? wrT('coach.wip') : wrT('home.soon'); }
+  // v4.2.0：四顆都打開各自的角色進板畫面（app-entry.js，Figma仔 handoff-v1）；裡面的內容還沒做，四顆都標「施工中」
+  function soonOf(k) { return App.entry ? wrT('coach.wip') : wrT('home.soon'); }
   function build() {
     host.className = 'wr-home'; host.setAttribute('role', 'region'); host.setAttribute('aria-label', wrT('home.aria'));
     var vl = VLOG.map(function (v) {
@@ -277,7 +278,7 @@
         if (busy) return;
         var k = e.dataset.k;
         if (k === 'set' || k === 'help') { busy = true; setTimeout(function () { hide(function () { openAbout(k); }); }, reduced() ? 0 : 220); return; }
-        if (k === 'coach' && App.coach) { busy = true; setTimeout(function () { hide(function () { App.coach.open(); }); }, reduced() ? 0 : 220); return; }
+        if (App.entry && App.entry.ROLES.indexOf(k) >= 0) { busy = true; setTimeout(function () { hide(function () { App.entry.open(k); }); }, reduced() ? 0 : 220); return; } // v4.2.0
         var nm = RB.filter(function (b) { return b[0] === k; })[0];
         setTimeout(function () { toast(wrT('home.soon_toast', [wrT(nm[1]), wrT(nm[3])]), 2400); }, reduced() ? 0 : 140);
       });
