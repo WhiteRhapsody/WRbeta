@@ -40,8 +40,8 @@
   if (window.WRDock) {
     WRDock.init({ enabled: prefs.dockAutoHide !== false, active: function () { return App.curTab === 'analysis'; }, toast: toast });
     $('dockAutoHide').checked = prefs.dockAutoHide !== false;
-    $('dockAutoHide').onchange = function () { prefs.dockAutoHide = this.checked; savePrefs(); WRDock.setEnabled(this.checked); if (window.WRDockXB) WRDockXB.setEnabled(this.checked); toast(this.checked ? wrT('app.camera_buttons_tuck_to_the') : wrT('app.camera_buttons_always_show')); };
-    $('dockResetSet').onclick = function () { WRDock.home(); if (window.WRDockXB) WRDockXB.home(true); };
+    $('dockAutoHide').onchange = function () { prefs.dockAutoHide = this.checked; savePrefs(); WRDock.setEnabled(this.checked); if (window.WRDockXB) WRDockXB.setEnabled(this.checked); if (window.WRDockEntry) WRDockEntry.setEnabled(this.checked); toast(this.checked ? wrT('app.camera_buttons_tuck_to_the') : wrT('app.camera_buttons_always_show')); };
+    $('dockResetSet').onclick = function () { WRDock.home(); if (window.WRDockXB) WRDockXB.home(true); if (window.WRDockEntry) WRDockEntry.home(true); };
   }
   // v3.0 beta：字型三選一（系統字／宙黑體 N／宙黑體 F；White 2026-11-27 指定）。只改 --w-sans（body.ff-zev-n／ff-zev-f）；
   // 選宙黑體才用 FontFace 下載那一套（各約 1MB，不放進 sw.js 預先快取）；單檔版（file://）讀不到字型檔就退回系統字。

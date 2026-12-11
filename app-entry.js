@@ -9,11 +9,15 @@
  * - 背景：打開時 WRBgMetal.mount、關掉時 destroy（不在背後耗電）；?nogl=1、減少動態、低階機 0.7 倍、切到背景暫停都由 bg-metal.js 處理。
  * - v4.3.0（White 2026-12-10 19:16 指定）：四頁的顏色跟著 WRbeta 佈景主題換（body.lt-*），深色不再跟系統「深色」走、簡約亮色永遠是亮色；液態金屬的 palette 見 PALETTES（Figma仔 theme-drafts 的推色結果，tools/theme_entry/ 產生）；
  *   開著時換主題 → MutationObserver 偵測 body class → bg.setPalette＋theme-color 跟著換；樣式見 entry.css 檔尾各 body.lt-<id> #wrEntry。
- * - v4.4.0（White 2026-12-11 定，Figma仔 forum-handoff-v1）：社群頁＝討論區大卡＋國內／國外賽事（只放賽程佈告）＋賽事爭議（官方公告，不能回覆按讚）；
- *   裁判／教練頁加同樣的國內／國外賽程佈告（原本的分類不動）；新聞頁國際／國內卡改上下疊（B3，樣式在 forum.css）。
+ * - v4.4.0（White 2026-12-11 定，Figma仔 forum-handoff-v1）：社群頁＝討論區大卡＋國內／國際賽事（只放賽程佈告）＋賽事爭議（官方公告，不能回覆按讚）；
+ *   裁判／教練頁加同樣的國內／國際賽程佈告（原本的分類不動）；新聞頁國際／國內卡改上下疊（B3，樣式在 forum.css）。
  *   頁面內容放在 .wr-view（display:contents）裡：換頁（社群 ⇄ 討論區）只換 .wr-view，液態金屬背景不重建。討論區本身在 app-forum.js。
  *   賽程：讀 App 根目錄的 schedule.json（每天由例行工作更新，只放查得到出處的賽事，沒有就顯示空狀態）。
  *   host 上加 data-wr-theme＝目前主題 id，讓 forum.css 的 [data-wr-theme=light|luxury] 推色規則生效。
+ * - v4.5.0（White 2026-12-11 12:07 開工）：裁判／新聞／社群三頁＋討論區列表的底部分頁列改成跟分析頁「拍下一張寶寶」同一套（dock.js WRDockMake）：
+ *   閒置收成會眨眼的小圓、點或滑出來、可拖到任一邊、設定可關自動收起；分頁列放在 .wr-view 外面（#entryDock，換頁只換按鈕，不重建 dock）。教練頁整頁不動（仍用頁內分頁列）。
+ *   國內賽事卡一律 wr-tile--accent、國際賽事卡一律 wr-tile--dark（Figma仔 sched-drafts HANDOFF）；裁判頁「各國賽事」＝上下切半卡（國內／國際）；
+ *   社群討論區大卡＝wr-tile--glass＋左邊 3px accent 細邊；賽程清單＝整塊 accent／dark 面板、按月分組、進行中／已結束標籤；新聞「接下來的賽事」接 schedule.json。
  * - 視差（滑鼠／陀螺儀／閒置自動擺動，30fps 上限）與按下回饋改寫自交付包 entry.js，只在畫面打開時跑。 */
 (function (App) {
   'use strict';
@@ -46,34 +50,38 @@
     doc: '<path d="M6.5 3.5h7.5l4 4v13h-11.5z"/><path d="M14 3.5v4h4M9.3 12h5.4M9.3 15.5h5.4"/>',
     gyro: '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M3.5 9.5c-1 1.6-1 3.4 0 5M20.5 9.5c1 1.6 1 3.4 0 5"/>',
     alert: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.6v5.2M12 15.9v.2"/>',
+    ext: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
     empty: '<rect x="4" y="5" width="16" height="14" rx="2.4"/><path d="M4 13h4.5l1.5 2h4l1.5-2H20"/>'
   };
   var DECO = '<svg class="t-deco" viewBox="0 0 200 200" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor"><circle cx="100" cy="100" r="96" stroke-width="2"/><circle cx="100" cy="100" r="74" stroke-width="2"/><circle cx="100" cy="100" r="52" stroke-width="2"/><circle cx="100" cy="100" r="30" stroke-width="2"/><circle cx="100" cy="100" r="10" fill="currentColor" stroke="none"/><path d="M100 0v40M100 160v40M0 100h40M160 100h40" stroke-width="2"/></g></svg>';
   function svg(n, cls) { return '<svg class="' + (cls || 'wr-ic') + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + ICONS[n] + '</svg>'; }
 
   // 四頁資料（文字都是 i18n key）。tile：[kind, icon, 名稱, 說明, 選項]；row：[icon, 標題, 說明, 結尾標籤]；event：[標題, 說明, chips]
+  // v4.5.0：dock＝底部分頁列改用 dock.js（可收邊）；教練頁沒有 dock（整頁不動）。split＝裁判頁國內／國際切半卡；wide＝滿寬一般卡；next＝新聞頁接 schedule.json
   var PAGES = {
-    judge: { sub: 'entry.judge_sub', bul: 1,
+    judge: { sub: 'entry.judge_sub', bul: 1, dock: 1,
       hero: ['dark', 'rulebook', 'entry.j_rules', 'entry.j_rules_d'],
-      pair: [['glass', 'news', 'entry.j_events', 'entry.j_events_d'], ['accent', 'users', 'entry.social', 'entry.social_d', { act: 'go:social' }]],
+      split: 1, wide: ['accent', 'users', 'entry.social', 'entry.social_d', { act: 'go:social' }],
       sec: 'entry.j_recent', rows: [['doc', 'entry.j_r1', 'entry.j_r1_m']],
-      tabs: [['rulebook', 'entry.tab_rules'], ['news', 'entry.j_events'], ['users', 'entry.social', 'go:social']] },
-    coach: { sub: 'entry.coach_sub', bul: 1,
+      tabs: [['rulebook', 'entry.tab_rules'], ['news', 'entry.j_events', 'sched:dom'], ['users', 'entry.social', 'go:social']] },
+    coach: { sub: 'entry.coach_sub', bul: 1, oldBul: 1,
       hero: ['accent', 'scan', 'entry.c_scan', 'entry.c_scan_d'],
       pair: [['dark', 'target', 'entry.c_ana', 'entry.c_ana_d'], ['glass', 'users', 'entry.social', 'entry.social_d', { act: 'go:social' }]],
       sec: 'entry.c_recent', rows: [['scan', 'entry.c_r1', 'entry.c_r1_m', 'ok'], ['scan', 'entry.c_r2', 'entry.c_r2_m', 'wait']],
       tabs: [['scan', 'entry.tab_sius'], ['target', 'entry.c_ana'], ['users', 'entry.social', 'go:social']] },
-    news: { sub: 'entry.news_sub',
-      pair: [['dark', 'globe', 'entry.n_intl', 'entry.n_intl_d'], ['accent', 'flag', 'entry.n_dom', 'entry.n_dom_d']],
-      sec: 'entry.n_next', events: [['entry.n_e1', 'entry.n_e1_m', 3], ['entry.n_e2', 'entry.n_e2_m', 2], ['entry.n_e3', 'entry.n_e3_m', 1]],
+    news: { sub: 'entry.news_sub', dock: 1, next: 1,
+      pair: [['dark', 'globe', 'entry.n_intl', 'entry.n_intl_d', { act: 'sched:intl' }], ['accent', 'flag', 'entry.n_dom', 'entry.n_dom_d', { act: 'sched:dom' }]],
+      sec: 'entry.n_next',
       tabs: [['calendar', 'entry.n_sched'], ['list', 'entry.n_draw'], ['trophy', 'entry.n_result']] },
-    // v4.4.0 社群頁（A_social_v2）：討論區大卡、國內／國外賽事（只看時程）、賽事爭議公告
-    social: { sub: 'entry.social_sub', tab4: 1, disputes: 1,
-      hero: ['accent', 'chats', 'entry.s_forum', 'entry.s_forum_d', { act: 'forum' }],
-      pair: [['dark', 'flag', 'entry.s_dom', 'entry.s_sched_d', { act: 'sched:dom' }], ['glass', 'globe', 'entry.s_intl', 'entry.s_sched_d', { act: 'sched:intl' }]],
+    // v4.4.0 社群頁（A_social_v2）：討論區大卡、國內／國際賽事（只看時程）、賽事爭議公告
+    social: { sub: 'entry.social_sub', tab4: 1, disputes: 1, dock: 1,
+      hero: ['glass', 'chats', 'entry.s_forum', 'entry.s_forum_d', { act: 'forum', cls: 'fm-forum' }],
+      pair: [['accent', 'flag', 'entry.s_dom', 'entry.s_sched_d', { act: 'sched:dom' }], ['dark', 'globe', 'entry.s_intl', 'entry.s_sched_d', { act: 'sched:intl' }]],
       sec: 'entry.s_disputes',
       tabs: [['chats', 'entry.s_forum', 'forum'], ['flag', 'entry.s_dom', 'sched:dom'], ['globe', 'entry.s_intl', 'sched:intl'], ['dispute', 'entry.s_dispute', 'disputes']] }
   };
+  // 討論區列表頁的分頁列（同社群頁，第一格＝討論區本身）
+  var FORUM_TABS = [['chats', 'entry.s_forum', 'ftop'], ['flag', 'entry.s_dom', 'sched:dom'], ['globe', 'entry.s_intl', 'sched:intl'], ['dispute', 'entry.s_dispute', 'disputes']];
   var ROLES = ['judge', 'coach', 'news', 'social'];
   var CHIPS = [['calendar', 'entry.n_sched'], ['list', 'entry.n_draw'], ['trophy', 'entry.n_result']];
 
@@ -81,7 +89,13 @@
   var reduce = function () { return !!(W.matchMedia && W.matchMedia('(prefers-reduced-motion: reduce)').matches); };
   // 目前的 WRbeta 佈景主題（body.lt-<id>）；沒有或不認得＝簡約亮色（跟 CSS 預設值一致）。明暗只看主題，不看系統深色。
   var themeId = function () { var c = D.body.classList; for (var i = 0; i < c.length; i++) { if (c[i].indexOf('lt-') === 0 && PALETTES[c[i].slice(3)]) return c[i].slice(3); } return 'light'; };
-  var pal = function () { return PALETTES[themeId()]; };
+  // v4.5.0（White 要的，v4.3.0 留下的）：瞄準鏡的金屬感再淡一點——高光／反射（uH1、uC1–uC3、uRim）×0.75、底下反光（uBnc）×0.8；GEN 區段（gen_theme.py 產生）不動，在這裡疊
+  var TUNE = { scope: { uH1: .75, uC1: .75, uC2: .75, uC3: .75, uRim: .75, uBnc: .8 } };
+  var pal = function () {
+    var id = themeId(), P = PALETTES[id], t = TUNE[id]; if (!t) return P;
+    var q = {}; Object.keys(P.pal).forEach(function (k) { q[k] = t[k] ? P.pal[k].map(function (v) { return Math.round(v * t[k] * 1e4) / 1e4; }) : P.pal[k]; });
+    return { dark: P.dark, meta: P.meta, pal: q };
+  };
   var themeSeen = null, metaSet = null;
   function setMeta() {
     var mc = D.querySelector('meta[name=theme-color]'); if (!mc) return;
@@ -96,11 +110,18 @@
     if (bg && bg.setPalette) { try { bg.setPalette(pal().pal); } catch (e) {} }
   }
 
-  function tile(t, wide) {
+  function tile(t, wide, cls) {
     var o = t[4] || {}, nm = T(t[2]);
-    return '<button type="button" class="wr-tile wr-tile--' + t[0] + ' wr-press' + (wide ? ' wr-tile--wide wr-tile--hero' : '') + '"' + (o.act ? ' data-act="' + o.act + '"' : ' data-wip="' + esc(nm) + '"') + '>' + DECO +
+    return '<button type="button" class="wr-tile wr-tile--' + t[0] + ' wr-press' + (wide ? ' wr-tile--wide wr-tile--hero' : '') + (cls ? ' ' + cls : '') + (o.cls ? ' ' + o.cls : '') + '"' + (o.act ? ' data-act="' + o.act + '"' : ' data-wip="' + esc(nm) + '"') + '>' + DECO +
       '<span class="t-ic">' + svg(t[1], wide ? 'wr-ic wr-ic--lg' : 'wr-ic') + '</span><span class="t-go">' + svg('chevron', 'wr-ic wr-ic--sm') + '</span>' +
       '<span class="t-name' + (o.fit ? ' t-name--fit' : '') + '">' + esc(nm) + '</span><span class="t-desc">' + esc(T(t[3])) + '</span>' + '</button>';
+  }
+  // v4.5.0 裁判頁「各國賽事」：同一張卡上下切半（上＝國內 accent、下＝國際 dark），各開國內／國際公布欄（HANDOFF 第 5 點、split.css）
+  function splitHTML() {
+    return '<div class="sp-card" role="group" aria-label="' + esc(T('entry.j_events')) + '">' + ['dom', 'intl'].map(function (k) {
+      return '<button type="button" class="sp-half wr-tile--' + (k === 'dom' ? 'accent' : 'dark') + ' wr-press" data-act="sched:' + k + '"><span class="t-ic">' + svg(k === 'dom' ? 'flag' : 'globe') + '</span>' +
+        '<span class="sp-tx"><span class="t-name">' + esc(T('entry.s_' + k)) + '</span><span class="t-desc">' + esc(T('entry.sp_' + k + '_d')) + '</span></span><span class="t-go">' + svg('chevron', 'wr-ic wr-ic--sm') + '</span></button>';
+    }).join('') + '</div>';
   }
   function badge(k) {
     if (k === 'ok') return '<span class="wr-badge wr-badge--ok">' + svg('check', 'wr-ic wr-ic--sm') + esc(T('entry.checked')) + '</span>';
@@ -111,6 +132,7 @@
   }
   function listHTML(P) {
     if (P.disputes) return disputesHTML();
+    if (P.next) return nextHTML();
     if (state === 'loading') return '<ul class="wr-list" aria-busy="true"><li class="wr-skel" aria-hidden="true"><span class="sk-ic"></span><span class="sk-b"><i></i><i></i></span></li><li class="wr-skel" aria-hidden="true"><span class="sk-ic"></span><span class="sk-b"><i></i><i></i></span></li></ul><p class="wr-sr" role="status">' + esc(T('entry.loading')) + '</p>';
     if (state === 'empty') return '<div class="wr-state wr-state--empty" role="status"><span class="r-ic">' + svg('empty') + '</span><span class="r-body"><span class="r-title">' + esc(T('entry.empty')) + '</span><span class="r-meta">' + esc(T('entry.empty_d')) + '</span></span></div>';
     if (state === 'error') return '<div class="wr-state wr-state--error" role="alert"><span class="r-ic">' + svg('alert') + '</span><span class="r-body"><span class="r-title">' + esc(T('entry.error')) + '</span><span class="r-meta">' + esc(T('entry.error_d')) + '</span></span><button type="button" class="wr-chip wr-chip--primary wr-press" id="entryRetry">' + esc(T('entry.retry')) + '</button></div>';
@@ -125,19 +147,19 @@
   function viewHTML(k) {
     if (k === 'forum') return '<div class="wr-view">' + (W.WRForum ? W.WRForum.html(api) : '') + '</div>';
     var P = PAGES[k];
-    var tiles = (P.hero ? tile(P.hero, true) : '') + '<div class="wr-pair">' + P.pair.map(function (t) { return tile(t, false); }).join('') + '</div>';
+    var tiles = (P.hero ? tile(P.hero, true) : '') + (P.split ? splitHTML() : '') + (P.wide ? tile(P.wide, false, 'wr-tile--wide') : '') + (P.pair ? '<div class="wr-pair">' + P.pair.map(function (t) { return tile(t, false); }).join('') + '</div>' : '');
     var tabs = P.tabs.map(function (t, i) { var nm = T(t[1]); return '<button type="button" class="wr-tab wr-press' + (i === 0 ? ' is-active" aria-current="page"' : '"') + (t[2] ? ' data-act="' + t[2] + '"' : ' data-wip="' + esc(nm) + '"') + '>' + svg(t[0]) + '<span>' + esc(nm) + '</span></button>'; }).join('');
-    var real = !!P.disputes; // 爭議公告是真資料：不標「範例資料」
+    var real = !!(P.disputes || P.next); // 爭議公告、新聞頁接下來的賽事是真資料：不標「範例資料」
     return '<div class="wr-view"><div class="wr-screen">' +
       '<div class="wr-topbar wr-in" style="--i:0"><button type="button" class="wr-iconbtn wr-press" id="entryHome" aria-label="' + esc(T('home.go_home')) + '">' + svg('home') + '</button>' +
       '<button type="button" class="wr-pill wr-press" id="entryPlayer">' + svg('back', 'wr-ic wr-ic--sm') + esc(T('coach.to_player')) + '</button></div>' +
       '<div class="wr-head wr-in" style="--i:1"><h1 class="wr-title">' + esc(T('home.' + k)) + '</h1><p class="wr-sub">' + esc(T(P.sub)) + '</p></div>' +
       '<div class="wr-tiles wr-in" style="--i:2">' + tiles + '</div>' +
       (P.bul ? bulHTML() : '') +
-      '<section class="wr-section wr-in" style="--i:4' + (P.bul ? ';margin-top:20px' : '') + '"' + (P.disputes ? ' id="entryDisputes"' : '') + '><div class="wr-sec-head"><h2 class="wr-sec-title">' + esc(T(P.sec)) + '</h2>' +
+      '<section class="wr-section wr-in" style="--i:4' + (P.bul ? ';margin-top:20px' : '') + '"' + (P.disputes ? ' id="entryDisputes"' : P.next ? ' id="entryNext"' : '') + '><div class="wr-sec-head"><h2 class="wr-sec-title">' + esc(T(P.sec)) + '</h2>' +
       (real ? '<span class="wr-sec-act"></span>' : '<span class="wr-badge">' + esc(T('entry.sample')) + '</span>') + '</div><div class="wr-sec-body">' + listHTML(P) + '</div></section>' +
       '</div>' +
-      '<nav class="wr-tabbar' + (P.tab4 ? ' fm-tab4' : '') + ' wr-in" aria-label="' + esc(T('entry.tabs_aria')) + '">' + tabs + '</nav></div>';
+      (P.dock ? '' : '<nav class="wr-tabbar' + (P.tab4 ? ' fm-tab4' : '') + ' wr-in" aria-label="' + esc(T('entry.tabs_aria')) + '">' + tabs + '</nav>') + '</div>'; // v4.5.0：有 dock 的頁面分頁列在 #entryDock
   }
   function html(k) {
     return '<div class="wr-bg"></div><div class="wr-frost"></div><div class="wr-grain"></div>' + viewHTML(k) +
@@ -146,7 +168,9 @@
   }
 
   // ---------- v4.4.0 賽程佈告（schedule.json）----------
-  // 格式：{ updated: 'YYYY-MM-DD', dom: [ev], intl: [ev] }；ev＝{ title, start:'YYYY-MM-DD', end, place, url, src }。只顯示還沒結束的，依開始日期排。
+  // 格式：{ updated: 'YYYY-MM-DD', dom: [ev], intl: [ev] }；ev＝{ title, start:'YYYY-MM-DD', end, place, url, src }。
+  // v4.5.0（White 2026-12-11）：已結束的也顯示——未結束的在上（開始日新的在前）、已結束的在下（最近結束的在前）；已結束灰色標籤＋整列略淡，進行中加標籤。
+  //   教練頁整頁不動（oldBul：照舊只列還沒結束的、依開始日期排）；新聞頁「接下來的賽事」只列還沒結束的、最近的在前。
   var sched = { st: 'idle', data: null, scope: 'dom', p: null };
   function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function schedLoad(force) {
@@ -157,23 +181,67 @@
       .then(function () { paintBul(); });
     return sched.p;
   }
-  function schedList(scope) {
-    var a = (sched.data && Array.isArray(sched.data[scope]) ? sched.data[scope] : []).filter(function (e) { return e && typeof e.title === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.start || ''); });
-    var t = today();
-    return a.filter(function (e) { return (e.end || e.start) >= t; }).sort(function (x, y) { return x.start < y.start ? -1 : x.start > y.start ? 1 : 0; });
+  function schedValid(scope) {
+    return (sched.data && Array.isArray(sched.data[scope]) ? sched.data[scope] : []).filter(function (e) { return e && typeof e.title === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.start || ''); });
   }
+  function endOf(e) { return /^\d{4}-\d{2}-\d{2}$/.test(e.end || '') && e.end >= e.start ? e.end : e.start; }
+  function cmp(x, y) { return x < y ? -1 : x > y ? 1 : 0; }
+  // mode：'old'＝v4.4.0 舊排法（教練頁）；'next'＝只列未結束、開始日早的在前；其他＝v4.5.0 全部（未結束在上、已結束在下）
+  function schedList(scope, mode) {
+    var a = schedValid(scope), t = today();
+    if (mode === 'old' || mode === 'next') return a.filter(function (e) { return endOf(e) >= t; }).sort(function (x, y) { return cmp(x.start, y.start); });
+    var up = a.filter(function (e) { return endOf(e) >= t; }).sort(function (x, y) { return cmp(y.start, x.start); });
+    var past = a.filter(function (e) { return endOf(e) < t; }).sort(function (x, y) { return cmp(endOf(y), endOf(x)) || cmp(y.start, x.start); });
+    return up.concat(past);
+  }
+  function stateOf(e) { var t = today(); return endOf(e) < t ? 'past' : e.start <= t ? 'live' : 'soon'; }
   function md(d) { var p = String(d || '').split('-'); return p.length === 3 ? (+p[1]) + '/' + (+p[2]) : ''; }
-  function schedRows(scope, max) {
+  function evMeta(e) { return md(e.start) + (endOf(e) !== e.start ? '–' + md(endOf(e)) : '') + (e.place ? T('entry.dot') + e.place : ''); }
+  function evTag(st) { return st === 'live' ? '<span class="b-tag b-tag--live">' + esc(T('entry.st_live')) + '</span>' : st === 'past' ? '<span class="b-tag b-tag--past">' + esc(T('entry.st_past')) + '</span>' : ''; }
+  function evUrl(e) { return /^https:\/\//.test(e.url || '') ? e.url : ''; }
+  function schedState() {
     if (sched.st === 'loading' || sched.st === 'idle') return '<li class="fm-bul-st" role="status">' + esc(T('entry.loading')) + '</li>';
     if (sched.st === 'error') return '<li class="fm-bul-st" role="alert">' + esc(T('entry.sched_err')) + ' <button type="button" class="wr-chip wr-press" data-act="sched-retry">' + esc(T('entry.retry')) + '</button></li>';
-    var a = schedList(scope); if (max) a = a.slice(0, max);
+    return '';
+  }
+  // 公布欄（裁判／教練頁）：最多 max 列
+  function schedRows(scope, max, mode) {
+    var w = schedState(); if (w) return w;
+    var a = schedList(scope, mode); if (max) a = a.slice(0, max);
     if (!a.length) return '<li class="fm-bul-st" role="status">' + esc(T('entry.sched_empty')) + '</li>';
     return a.map(function (e) {
-      var p = e.start.split('-'), meta = md(e.start) + (e.end && e.end !== e.start ? '–' + md(e.end) : '') + (e.place ? T('entry.dot') + e.place : '');
-      var inner = '<span class="b-d"><i>' + esc(T('entry.month_n', [p[1]])) + '</i><b>' + esc(p[2]) + '</b></span><span class="b-body"><span class="b-t">' + esc(e.title) + '</span><span class="b-m">' + esc(meta) + '</span></span>';
-      var url = /^https:\/\//.test(e.url || '') ? e.url : '';
-      return '<li>' + (url ? '<a class="b-row" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + inner + '</a>' : '<div class="b-row">' + inner + '</div>') + '</li>';
+      var p = e.start.split('-'), st = mode === 'old' ? 'soon' : stateOf(e);
+      var inner = '<span class="b-d"><i>' + esc(T('entry.month_n', [p[1]])) + '</i><b>' + esc(p[2]) + '</b></span><span class="b-body"><span class="b-t">' + esc(e.title) + '</span><span class="b-m">' + esc(evMeta(e)) + '</span></span>' + (mode === 'old' ? '' : evTag(st));
+      var url = evUrl(e), cls = 'b-row' + (st === 'past' ? ' is-past' : '');
+      return '<li>' + (url ? '<a class="' + cls + (mode === 'old' ? '' : ' wr-press') + '" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + inner + '</a>' : '<div class="' + cls + '">' + inner + '</div>') + '</li>';
     }).join('');
+  }
+  // 清單面板（openSched）：整份、按月分組，每列：日期塊＋標題＋日期地點＋狀態標籤＋外連鈕（sched.css .fm-sl）
+  function panelRows(scope) {
+    var w = schedState(); if (w) return w;
+    var a = schedList(scope); if (!a.length) return '<li class="fm-bul-st" role="status">' + esc(T('entry.sched_empty')) + '</li>';
+    var lastM = '', out = '';
+    a.forEach(function (e) {
+      var p = e.start.split('-'), m = p[0] + '-' + p[1], st = stateOf(e), url = evUrl(e);
+      if (m !== lastM) { lastM = m; out += '<li class="b-mon">' + esc(T('entry.ym', [p[0], +p[1]])) + '</li>'; }
+      var inner = '<span class="b-d"><i>' + esc(T('entry.month_n', [+p[1]])) + '</i><b>' + esc(+p[2]) + '</b></span><span class="b-body"><span class="b-t">' + esc(e.title) + '</span><span class="b-m">' + esc(evMeta(e)) + '</span></span>' +
+        '<span class="b-end">' + evTag(st) + (url ? '<span class="b-go">' + svg('ext') + '</span>' : '') + '</span>';
+      out += '<li>' + (url ? '<a class="b-row wr-press' + (st === 'past' ? ' is-past' : '') + '" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + inner + '</a>' : '<div class="b-row' + (st === 'past' ? ' is-past' : '') + '">' + inner + '</div>') + '</li>';
+    });
+    return out;
+  }
+  // 新聞頁「接下來的賽事」（v4.5.0 接 schedule.json）：國內＋國際未結束的，最近的在前，最多 5 筆
+  function nextHTML() {
+    var w = schedState(); if (w) return '<ul class="wr-list">' + w + '</ul>';
+    var a = schedList('dom', 'next').map(function (e) { return [e, 'dom']; }).concat(schedList('intl', 'next').map(function (e) { return [e, 'intl']; }))
+      .sort(function (x, y) { return cmp(x[0].start, y[0].start); }).slice(0, 5);
+    if (!a.length) return '<div class="wr-state wr-state--empty" role="status"><span class="r-ic">' + svg('empty') + '</span><span class="r-body"><span class="r-title">' + esc(T('entry.sched_empty')) + '</span></span></div>';
+    return '<ul class="wr-list">' + a.map(function (x) {
+      var e = x[0], st = stateOf(e), url = evUrl(e);
+      var inner = '<span class="r-ic">' + svg(x[1] === 'dom' ? 'flag' : 'globe') + '</span><span class="r-body"><span class="r-title">' + esc(e.title) + '</span><span class="r-meta">' + esc(evMeta(e)) + '</span></span>' +
+        '<span class="r-end"><span class="wr-badge' + (st === 'live' ? ' wr-badge--hot' : '') + '">' + esc(st === 'live' ? T('entry.st_live') : T('entry.tag_' + x[1])) + '</span>' + (url ? svg('ext', 'wr-ic wr-ic--sm') : '') + '</span>';
+      return '<li>' + (url ? '<a class="wr-row wr-press" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + inner + '</a>' : '<div class="wr-row">' + inner + '</div>') + '</li>';
+    }).join('') + '</ul>';
   }
   function schedFoot() {
     var u = sched.data && sched.data.updated;
@@ -182,27 +250,33 @@
   function bulHTML() {
     return '<section class="fm-bul wr-in" style="--i:3" aria-label="' + esc(T('entry.bul')) + '"><div class="b-head"><div class="b-ttl">' + svg('calendar') + esc(T('entry.bul')) + '</div>' +
       '<div class="fm-toggle" role="tablist">' + ['dom', 'intl'].map(function (k) { return '<span role="tab" tabindex="0" data-act="bul:' + k + '" aria-selected="' + (sched.scope === k) + '" class="' + (sched.scope === k ? 'on' : '') + '">' + esc(T('entry.bul_' + k)) + '</span>'; }).join('') + '</div></div>' +
-      '<ul class="fm-bul-ul">' + schedRows(sched.scope, 5) + '</ul><div class="b-foot">' + schedFoot() + '</div></section>';
+      '<ul class="fm-bul-ul">' + schedRows(sched.scope, 5, PAGES[role] && PAGES[role].oldBul ? 'old' : '') + '</ul><div class="b-foot">' + schedFoot() + '</div></section>';
   }
   function paintBul() {
     if (!host || host.hidden) return;
     var b = host.querySelector('.fm-bul'); if (b) b.outerHTML = bulHTML().replace(' wr-in"', '"');
-    var sh = host.querySelector('.fm-sched-sheet ul'); if (sh) sh.innerHTML = schedRows(sh.dataset.scope, 0);
+    var sh = host.querySelector('.fm-sched-sheet .fm-sl ul'); if (sh) sh.innerHTML = panelRows(sh.dataset.scope);
+    var nx = host.querySelector('#entryNext .wr-sec-body'); if (nx) nx.innerHTML = nextHTML();
     var sf = host.querySelector('.fm-sched-sheet .b-foot'); if (sf) sf.innerHTML = schedFoot();
   }
-  // 社群頁點「國內賽事／國外賽事」：底部清單列出全部時程（不能互動）
+  // 點「國內賽事／國際賽事」：底部清單列出全部時程（不能互動；v4.5.0 整塊 accent／dark 面板、可切換國內／國際）
   function openSched(scope) {
+    scope = scope === 'intl' ? 'intl' : 'dom';
     closeSheet();
     var el = D.createElement('div'); el.className = 'fm-sheet-wrap';
-    el.innerHTML = '<div class="fm-scrim" data-act="sheet-x"></div><section class="fm-sheet fm-sheet--form fm-sched-sheet" role="dialog" aria-modal="true" aria-label="' + esc(T('entry.s_' + scope)) + '"><div class="grab"></div>' +
-      '<div class="fm-sheet-h"><h2>' + esc(T('entry.s_' + scope)) + '</h2><button type="button" class="wr-iconbtn wr-press" data-act="sheet-x" aria-label="' + esc(T('entry.close')) + '">' + svg('x') + '</button></div>' +
-      '<div class="fm-bul fm-bul--sheet"><ul data-scope="' + scope + '">' + schedRows(scope, 0) + '</ul><div class="b-foot">' + schedFoot() + '</div></div></section>';
+    el.innerHTML = '<div class="fm-scrim" data-act="sheet-x"></div><section class="fm-sheet fm-sheet--form fm-sched-sheet" role="dialog" aria-modal="true" aria-label="' + esc(T('entry.s_' + scope)) + '">' + schedSheetInner(scope) + '</section>';
     host.appendChild(el); sheetEl = el;
     if (App.back) App.back.push('entry-sheet', closeSheet);
     schedLoad();
   }
+  function schedSheetInner(scope) {
+    return '<div class="grab"></div>' +
+      '<div class="fm-sheet-h"><h2>' + esc(T('entry.s_' + scope)) + '</h2><button type="button" class="wr-iconbtn wr-press" data-act="sheet-x" aria-label="' + esc(T('entry.close')) + '">' + svg('x') + '</button></div>' +
+      '<div class="fm-toggle fm-toggle--sheet" role="tablist">' + ['dom', 'intl'].map(function (k) { return '<span role="tab" tabindex="0" data-act="ss:' + k + '" aria-selected="' + (scope === k) + '" class="wr-press' + (scope === k ? ' on' : '') + '">' + esc(T('entry.s_' + k)) + '</span>'; }).join('') + '</div>' +
+      '<div class="fm-sl wr-tile--' + (scope === 'dom' ? 'accent' : 'dark') + '"><div class="b-in"><ul data-scope="' + scope + '">' + panelRows(scope) + '</ul><div class="b-foot">' + schedFoot() + '</div></div></div>';
+  }
   var sheetEl = null;
-  function closeSheet() { if (sheetEl) { sheetEl.remove(); sheetEl = null; } if (App.back) App.back.drop('entry-sheet'); }
+  function closeSheet() { if (sheetEl) { sheetEl.remove(); sheetEl = null; if (dock && host && !host.hidden && dockRole(role)) try { dock.arm(); } catch (e) {} } if (App.back) App.back.drop('entry-sheet'); }
   function openSheet(inner, onClose) { // 給 app-forum.js 用的共用底部清單
     closeSheet();
     var el = D.createElement('div'); el.className = 'fm-sheet-wrap';
@@ -320,20 +394,66 @@
     D.getElementById('entryHome').onclick = goHome;
     D.getElementById('entryPlayer').onclick = close;
     host.querySelector('.wr-screen').addEventListener('click', onWip);
-    host.querySelector('.wr-tabbar').addEventListener('click', function (e) {
+    var vt = host.querySelector('.wr-view .wr-tabbar'); // 教練頁（沒有 dock）：頁內分頁列
+    if (vt) vt.addEventListener('click', function (e) {
       var b = e.target.closest('.wr-tab'); if (!b) return;
       if (b.dataset.act && !b.classList.contains('is-active')) { act(b.dataset.act); return; }
       if (b.classList.contains('is-active')) { host.querySelector('.wr-screen').scrollTo({ top: 0, behavior: reduce() ? 'auto' : 'smooth' }); return; }
       toast(T('entry.wip_toast', [b.dataset.wip]));
     });
-    if (PAGES[role] && (PAGES[role].bul)) schedLoad();
+    if (PAGES[role] && (PAGES[role].bul || PAGES[role].next)) schedLoad();
     if (role === 'social') paintDisp();
+  }
+  // ---------- v4.5.0 底部分頁列＝dock（同分析頁「拍下一張寶寶」的 dock.js WRDockMake） ----------
+  // #entryDock（.dk-it 裡是 .wr-tabbar）＋#entryEye（會眨眼的小圓）只建一次，放在 .wr-view 外面；換頁只換分頁按鈕，不重建 dock（dock.js 綁在 document 上的事件不會越積越多）。
+  var dock = null, dockEl = null, eyeEl = null;
+  function dockRole(k) { return k === 'forum' || !!(PAGES[k] && PAGES[k].dock); }
+  function dockLines() { // 可用範圍：頁首（首頁鈕列）下面到畫面底；不看 App 本身的標題列／功能列（被進板畫面蓋住）
+    var top = 56, tb = host && host.querySelector('.wr-view .wr-topbar'); if (tb) top = Math.max(top, tb.getBoundingClientRect().bottom);
+    return { top: top, bot: W.innerHeight || D.documentElement.clientHeight || 800 };
+  }
+  function dockTabsHTML(k) {
+    var tabs = k === 'forum' ? FORUM_TABS : PAGES[k].tabs, on = k === 'social' ? -1 : 0; // 社群頁是總入口：4 個分頁都是「去別處」，沒有哪顆代表社群頁本身，所以不標亮（標亮的那顆按了只會捲回頂端）
+    return tabs.map(function (t, i) { var nm = T(t[1]); return '<button type="button" class="wr-tab wr-press' + (i === on ? ' is-active" aria-current="page"' : '"') + (t[2] ? ' data-act="' + t[2] + '"' : ' data-wip="' + esc(nm) + '"') + '>' + svg(t[0]) + '<span>' + esc(nm) + '</span></button>'; }).join('');
+  }
+  function dockAttach() {
+    if (!dockEl) {
+      dockEl = D.createElement('div'); dockEl.className = 'wr-edock'; dockEl.id = 'entryDock'; dockEl.dataset.edge = 'home';
+      dockEl.innerHTML = '<button type="button" class="dk-home" aria-label="' + esc(T('entry.dock_home')) + '" title="' + esc(T('entry.dock_home')) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5"/><path d="M6.5 10v9h11v-9"/></svg></button>' +
+        '<div class="dk-it wr-edock-it"><nav class="wr-tabbar" aria-label="' + esc(T('entry.tabs_aria')) + '"></nav></div>';
+      eyeEl = D.createElement('button'); eyeEl.type = 'button'; eyeEl.className = 'dk-eye wr-eeye'; eyeEl.id = 'entryEye'; eyeEl.dataset.edge = 'left'; eyeEl.hidden = true;
+      eyeEl.setAttribute('aria-label', T('entry.dock_show')); eyeEl.innerHTML = '<span class="dk-face"><i class="dk-e"></i><i class="dk-e"></i></span>';
+      dockEl.querySelector('.wr-tabbar').addEventListener('click', onDockTab);
+    }
+    host.appendChild(dockEl); host.appendChild(eyeEl);
+    if (!dock && W.WRDockMake) {
+      try {
+        dock = W.WRDockMake({ key: 'wr_dock_entry_v1', idle: 1800, dock: dockEl, eye: eyeEl, home: dockEl.querySelector('.dk-home'), lines: dockLines, homeMsg: function () { return T('entry.dock_home_msg'); } });
+        if (dock) { dock.init({ enabled: !(App.prefs && App.prefs.dockAutoHide === false), active: function () { return !!host && !host.hidden && dockRole(role) && !host.classList.contains('fm-is-open') && !sheetEl; }, toast: toast }); W.WRDockEntry = dock; }
+      } catch (e) { dock = null; }
+    }
+  }
+  function dockSet(k) {
+    if (!dockEl) return;
+    var on = dockRole(k); host.dataset.dock = on ? 'on' : 'off';
+    var nav = dockEl.querySelector('.wr-tabbar'); nav.className = 'wr-tabbar' + ((k === 'forum' ? FORUM_TABS : (PAGES[k] || {}).tabs || []).length === 4 ? ' fm-tab4' : '');
+    nav.innerHTML = on ? dockTabsHTML(k) : '';
+    if (dock) { if (on) { try { dock.shown(); } catch (e) {} } else { try { dock.left(); } catch (e) {} } }
+  }
+  function onDockTab(e) {
+    var b = e.target.closest('.wr-tab'); if (!b) return;
+    if (b.classList.contains('is-active')) { var sc = host.querySelector(role === 'forum' ? '#fmScreen' : '.wr-view .wr-screen'); if (sc) sc.scrollTo({ top: 0, behavior: reduce() ? 'auto' : 'smooth' }); return; }
+    var a = b.dataset.act;
+    if (a === 'disputes' && role === 'forum') { goBack(); setTimeout(function () { var s = host && host.querySelector('#entryDisputes'); if (s) s.scrollIntoView({ block: 'start' }); }, 60); return; }
+    if (a) { act(a); return; }
+    toast(T('entry.wip_toast', [b.dataset.wip]));
   }
   function act(a) {
     if (a === 'forum') { go('forum'); return; }
     if (a.indexOf('go:') === 0) { go(a.slice(3)); return; }
     if (a.indexOf('sched:') === 0) { openSched(a.slice(6)); return; }
     if (a.indexOf('bul:') === 0) { sched.scope = a.slice(4); paintBul(); return; }
+    if (a.indexOf('ss:') === 0) { var sc = sheetEl && sheetEl.querySelector('.fm-sched-sheet'); if (sc) { sc.innerHTML = schedSheetInner(a.slice(3)); sc.setAttribute('aria-label', T('entry.s_' + a.slice(3))); } return; }
     if (a === 'sched-retry') { schedLoad(true); paintBul(); return; }
     if (a === 'disputes') { var s = host.querySelector('#entryDisputes'); if (s) s.scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth', block: 'start' }); return; }
     if (a === 'disp-retry') { dispLoad(); paintDisp(); return; }
@@ -354,12 +474,15 @@
     if (host && !host.hidden) stopFx();
     if (!host) {
       host = D.createElement('div'); host.id = 'wrEntry'; host.className = 'wr-entry'; host.setAttribute('role', 'region'); D.body.appendChild(host);
-      host.addEventListener('click', function (e) { var x = e.target.closest('[data-act="sheet-x"]'); if (x && sheetEl && sheetEl.contains(x)) { var f = sheetEl._onClose; closeSheet(); if (f) f(); } });
+      host.addEventListener('click', function (e) {
+        var x = e.target.closest('[data-act="sheet-x"]'); if (x && sheetEl && sheetEl.contains(x)) { var f = sheetEl._onClose; closeSheet(); if (f) f(); return; }
+        var y = e.target.closest('[data-act]'); if (y && sheetEl && sheetEl.contains(y) && /^(ss:|sched-retry$)/.test(y.dataset.act)) act(y.dataset.act); // 賽程清單裡的國內／國際切換、重試
+      });
     }
     role = k; state = 'ok'; closeSheet();
     host.dataset.page = k; host.setAttribute('aria-label', T(k === 'forum' ? 'entry.s_forum' : 'home.' + k));
     themeSeen = themeId(); host.setAttribute('data-wr-theme', themeSeen);
-    host.innerHTML = html(k); host.hidden = false; D.body.classList.add('entry-open'); bind();
+    host.innerHTML = html(k); host.hidden = false; D.body.classList.add('entry-open'); dockAttach(); bind(); dockSet(k);
     setMeta();
     startFx();
     if (App.back) App.back.push('entry', goHome); // 返回＝回首頁（同 v2.9.5 教練版）
@@ -375,7 +498,7 @@
     role = k; host.dataset.page = k; host.setAttribute('aria-label', T(k === 'forum' ? 'entry.s_forum' : 'home.' + k));
     var v = host.querySelector('.wr-view'); if (v) v.remove();
     var gy = host.querySelector('.wr-gyro'); gy.insertAdjacentHTML('beforebegin', viewHTML(k));
-    bind();
+    bind(); dockSet(k);
     if (App.back) { if (trail.length) App.back.push('entry-page', goBack); else App.back.drop('entry-page'); }
   }
   function goBack() { var k = trail.pop(); if (!k) { goHome(); return; } go(k, true); }
@@ -383,6 +506,7 @@
     if (!host || host.hidden) return;
     if (W.WRForum && role === 'forum') W.WRForum.leave();
     closeSheet(); trail = [];
+    if (dock) try { dock.left(); } catch (e) {}
     stopFx(); host.hidden = true; host.innerHTML = ''; role = null; D.body.classList.remove('entry-open');
     var mc = D.querySelector('meta[name=theme-color]'); if (mc && metaPrev != null) mc.setAttribute('content', metaPrev); metaPrev = null; metaSet = null; themeSeen = null;
     if (App.back) { App.back.drop('entry-page'); App.back.drop('entry'); }
@@ -398,6 +522,7 @@
   D.addEventListener('wr-member', function () { paintDisp(); }, true);
   App.entry = {
     open: open, close: close, home: goHome, state: setState, ROLES: ROLES, go: go, api: api, _sched: sched, _disp: function () { return disp; }, reloadDisputes: function () { disp.st = 'idle'; paintDisp(); },
+    get dock() { return dock; },
     get on() { return !!host && !host.hidden; }, get role() { return host && !host.hidden ? role : null; }, get bg() { return bg; },
     freeze: function (x, y) { px.mode = 'frozen'; px.tx = px.cx = x; px.ty = px.cy = y; if (host) writePx(); if (bg) bg.redraw(); } // 截圖用：固定視差
   };

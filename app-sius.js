@@ -1281,22 +1281,14 @@
     get view() { return view; }, get dir8() { return dir8; }, cards: function () { return st && st.model ? cardList() : []; },
     keepScan: ownKeep, openScan: openScan, scanList: ownList, reviewPack: function (base) { var O = window.WRSiusOwner; return O && st && st.model ? reviewPack(O, base || 'rvtest') : null; } };
 
-  /* ---------- 小白單三寶寶：自動收邊（跟分析頁寶寶同一套 dock.js；FIG-19 收合動畫） ---------- */
-  var XD = null, xbHold = false; // v3.2.0：打開小白單 → 寶寶回預設位置、保持展開（拍照／選檔都不縮），按「開始分析」才縮
-  if (window.WRDockMake) {
-    XD = window.WRDockMake({ key: 'wr_dock_sius_v1', idle: 1800, dock: $('xbDock'), eye: $('xbEye'), home: $('xbHome'), morph: 'xb',
-      main: function () { return $('siusPickBtn'); }, base: function () { return D.querySelector('#xbDock .tr-base'); },
-      acc: '.tr-bub, .tr-tag, .tr-arm',
-      busy: function () { return xbHold || !!(st && (st.sel || st.busy)) || !!$('siusAsk'); },
-      homeMsg: function () { return wrT('sius.dock_home'); } });
-    window.WRDockXB = XD;
-    // v3.2.0（White 2026-11-28）：跟分析頁不一樣——每次打開小白單都回到預設位置、展開，直到按下「開始分析」（先包 shown 再 init；Carbon 審查）
-    if (XD) { var shown0 = XD.shown; XD.shown = function () { xbHold = true; try { XD.home(true); } catch (e) {} shown0(); }; }
-    if (XD) XD.init({ enabled: !(App.prefs && App.prefs.dockAutoHide === false), active: function () { return App.curTab === 'sius'; }, toast: toast });
-    if (XD && App.curTab === 'sius') try { XD.shown(); } catch (e) {}
-  }
-  function xbHoldOn() { if (XD && App.curTab === 'sius') xbHold = true; } // 排了照片還沒分析／清空 → 保持展開
-  function xbGo() { if (!XD) return; xbHold = false; if (!(App.prefs && App.prefs.dockAutoHide === false)) try { XD.hide(); } catch (e) {} }
+  /* ---------- 小白單三寶寶：自動收邊（跟分析頁寶寶同一套 dock.js；FIG-19 收合動畫）；v4.5.0 抽成獨立模組 xbabies.js（window.WRThreeBabies），行為不變 ---------- */
+  var XB = window.WRThreeBabies ? window.WRThreeBabies.make({
+    busy: function () { return !!(st && (st.sel || st.busy)) || !!$('siusAsk'); },
+    active: function () { return App.curTab === 'sius'; },
+    enabled: function () { return !(App.prefs && App.prefs.dockAutoHide === false); },
+    toast: toast }) : null;
+  function xbHoldOn() { if (XB) XB.holdOn(); } // 排了照片還沒分析／清空 → 保持展開
+  function xbGo() { if (XB) XB.go(); } // 按「開始分析」才縮
   /* ---------- 分析頁：小白單核對卡＋射擊節奏卡（App.siusCards 由 app-analysis.js 的 anaExtraHTML 呼叫） ---------- */
   App.siusCards = function (t, set, single, sh, part) { // part：'rhythm'＝只回射擊節奏卡、'check'＝只回核對卡、其他＝兩張都回（v3.4.2：分析頁把節奏卡排到每10發小計正下方）
     var M = App.mods, acur = App.acur, h = '', card = function (title, body, cls, id) { return '<div class="ana-card ' + (cls || '') + '" data-mod="' + id + '" data-mod-name="' + esc(M.plain(title)) + '"><div class="ana-ct">' + M.plain(title) + '</div>' + body + '</div>'; };

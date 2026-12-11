@@ -1,4 +1,5 @@
 /* WRbeta v1.7.0 分析頁拍照按鈕（相簿／拍下一張／檔案）自動收邊（window.WRDock）；v3.0 beta 起同一套也給小白單三寶寶用（window.WRDockMake）
+ * v4.5.0：進板畫面（裁判／新聞／社群／討論區列表）的底部分頁列也用 WRDockMake（app-entry.js）；cfg.lines()＝自訂可用範圍（選填，其他頁不受影響）
  * - 閒置 1.8 秒（v3.0 beta，White 2026-11-27 指定；原本 3 秒）：收到邊緣（預設往左）。有主題動畫時跑美術仔的收合動畫（FIG-18／FIG-19），否則單純滑動
  * - 收起後留下半顆小圓（主題色）＋兩隻黑眼睛：每隔幾秒眨眼、偶爾往畫面內瞄一下；點它或從它往內滑＝叫回來
  * - 按住任一顆按鈕拖曳／甩到任何一邊（左右上下）＝改停在那一邊、那個位置（存在 localStorage：分析頁 'wr_dock_v1'、小白單 'wr_dock_sius_v1'）
@@ -30,6 +31,7 @@
   function vis(el) { if (!el) return false; var r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).display !== 'none'; }
   // 可用區域：標題列（C 的小圓點列）下面、功能列（A 圖示列／Lite 步驟列）上面
   function lines() {
+    if (cfg.lines) return cfg.lines(); // v4.5.0：進板畫面的分頁列自己給範圍（App 的標題列／功能列被蓋在下面，不算）
     var top = 0, bot = H(), hd = document.querySelector('header'), nc = document.getElementById('wrNavC'), nv = document.getElementById('wrNav'), ls = document.getElementById('liteSteps');
     if (hd) top = Math.max(top, hd.getBoundingClientRect().bottom);
     if (nc && vis(nc)) top = Math.max(top, nc.getBoundingClientRect().bottom);

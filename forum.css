@@ -613,3 +613,114 @@ body #wrEntry[data-wr-theme=light] .th-title:active{background:rgba(29,29,27,.05
 #wrEntry[data-page=news] .wr-tile .t-desc{font-size:15px;margin-top:6px}
 #wrEntry[data-page=news] .wr-tile .t-go{top:50%;margin-top:-16px;right:16px}
 #wrEntry[data-page=news] .wr-tile .t-deco{width:220px;height:220px;right:-52px;top:50%;margin-top:-110px}
+
+/* ===================== v4.5.0（White 2026-12-11）===================== */
+/* --- 1. 底部分頁列＝dock（同分析頁「拍下一張寶寶」的 dock.js）：#entryDock 包 .dk-it > .wr-tabbar；收起時留 #entryEye 會眨眼的小圓 --- */
+#wrEntry .wr-edock{position:absolute;z-index:6;left:max(16px,calc((100% - var(--wr-maxw)) / 2 + 16px));right:max(16px,calc((100% - var(--wr-maxw)) / 2 + 16px));bottom:calc(18px + var(--wr-safe-b));height:70px}
+#wrEntry .wr-edock .dk-it{position:relative;height:100%;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#wrEntry .wr-edock .wr-tabbar{position:relative;left:auto;right:auto;bottom:auto;inset:auto;height:100%}
+#wrEntry .wr-edock.dk-free{position:fixed;right:auto;bottom:auto;width:min(398px,calc(100% - 32px))}
+#wrEntry .wr-edock.dk-col{width:84px;height:auto}
+#wrEntry .wr-edock.dk-col .dk-it{height:auto}
+#wrEntry .wr-edock.dk-col .wr-tabbar{height:auto;grid-auto-flow:row;grid-auto-rows:64px;grid-auto-columns:auto}
+#wrEntry .wr-edock .dk-home{z-index:3}
+#wrEntry .wr-edock.dk-free .dk-home{display:flex}
+#wrEntry .wr-eeye{z-index:6;visibility:visible;background:radial-gradient(circle at 36% 24%,rgba(255,255,255,.26),transparent 36%),var(--wr-metal-grad);border:1.5px solid var(--wr-w16,rgba(255,190,140,.30));box-shadow:0 4px 14px rgba(0,0,0,.34),0 0 0 4px var(--wr-glass-bd)}
+#wrEntry .wr-eeye .dk-e{background:var(--wr-on)}
+#wrEntry[data-dock=off] :is(.wr-edock,.wr-eeye){display:none!important}
+#wrEntry.fm-is-open :is(.wr-edock,.wr-eeye){visibility:hidden}
+/* 簡約亮色沒有 --wr-on → 預設白字（第 9 項：官方公告徽章對比 2.56 → 白字約 5.2） */
+#wrEntry{--wr-on:#fff}
+body #wrEntry[data-wr-theme=light] .fm-ann .a-off{color:#fff}
+
+/* --- 4／6. 裁判頁「各國賽事」上下切半卡（Figma仔 split.css） --- */
+#wrEntry .sp-card{grid-column:1/-1;border-radius:var(--wr-r-xl);overflow:hidden;display:grid;grid-template-rows:1fr 1fr;box-shadow:var(--wr-sh-2)}
+#wrEntry .sp-half{position:relative;display:flex;align-items:center;gap:14px;width:100%;min-height:88px;padding:14px 18px;overflow:hidden;isolation:isolate;border-radius:0!important}
+#wrEntry .sp-half .t-ic{position:static!important;width:46px;height:46px;border-radius:15px;display:grid;place-items:center;flex:none}
+#wrEntry .sp-half .sp-tx{flex:1;min-width:0;display:block}
+#wrEntry .sp-half .t-name{display:block;font:900 22px/1.2 var(--wr-font);letter-spacing:.04em}
+#wrEntry .sp-half .t-desc{display:block;margin-top:3px;font:600 13px/1.4 var(--wr-font)}
+#wrEntry .sp-half:first-child{border-bottom:0}
+#wrEntry .sp-half.wr-tile--dark{border-top:0}
+#wrEntry .sp-half .t-go{position:static!important;width:32px!important;height:32px!important;border-radius:50%!important;display:grid!important;place-items:center;flex:none}
+#wrEntry .sp-half .t-go .wr-ic{width:16px;height:16px}
+
+/* --- 4. 國內／國際賽事清單面板（Figma仔 sched.css；國內＝accent 金屬、國際＝dark 深色） --- */
+#wrEntry .fm-sheet-wrap .fm-toggle--sheet{margin-top:12px}
+#wrEntry .fm-sl{position:relative;margin-top:14px;padding:12px 14px 12px;border-radius:var(--wr-r-xl);overflow:hidden;isolation:isolate;text-align:left}
+#wrEntry .fm-sl .b-in{position:relative;z-index:2}
+#wrEntry .fm-sl ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+#wrEntry .fm-sl .b-mon{margin:6px 0 -2px;font:800 12.5px/1 var(--wr-font);letter-spacing:.08em}
+#wrEntry .fm-sl .b-row{display:flex;align-items:center;gap:12px;padding:9px 10px 9px 9px;border-radius:18px;color:inherit;text-decoration:none;background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.26)}
+#wrEntry .fm-sl .b-d{width:46px;height:50px;border-radius:14px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+#wrEntry .fm-sl .b-d i{font:700 11px/1 var(--wr-font);font-style:normal}
+#wrEntry .fm-sl .b-d b{font:900 20px/1 var(--wr-font)}
+#wrEntry .fm-sl .b-body{flex:1;min-width:0}
+#wrEntry .fm-sl .b-t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font:800 15px/1.35 var(--wr-font)}
+#wrEntry .fm-sl .b-m{display:block;margin-top:2px;font:600 12.5px/1.35 var(--wr-font)}
+#wrEntry .fm-sl .b-end{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+#wrEntry .fm-sl .b-go{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--wr-cream);color:var(--wr-orange-deeper)}
+#wrEntry .fm-sl .b-go .wr-ic{width:17px;height:17px}
+#wrEntry .fm-sl .b-foot{display:flex;align-items:center;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid color-mix(in srgb,currentColor 24%,transparent);font:600 12.5px/1.25 var(--wr-font)}
+#wrEntry .fm-sl .b-foot .wr-ic{width:15px;height:15px}
+#wrEntry .fm-sl .fm-bul-st{padding:10px 2px;font:600 13.5px/1.4 var(--wr-font)}
+#wrEntry .fm-sl.wr-tile--accent .b-d{background:rgba(255,255,255,.24);box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 34%,transparent)}
+body #wrEntry[data-wr-theme=light] .fm-sl.wr-tile--accent .b-d{background:rgba(0,0,0,.20)}
+#wrEntry .fm-sl.wr-tile--dark :is(.b-m,.b-mon,.b-foot){color:var(--wr-cream-2)}
+#wrEntry .fm-sl.wr-tile--dark .b-d i{color:var(--wr-cream)}
+#wrEntry .fm-sl.wr-tile--dark .b-foot{border-top-color:rgba(255,255,255,.14)}
+#wrEntry .fm-sl.wr-tile--dark .b-row{background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.12)}
+#wrEntry .fm-sl.wr-tile--dark .b-d{background:color-mix(in srgb,var(--wr-orange-hi) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--wr-orange-hi) 38%,transparent)}
+/* 狀態標籤：進行中／已結束（第 10 項）；公布欄（.fm-bul）、清單面板（.fm-sl）共用 */
+#wrEntry .b-tag{flex:none;display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;font:800 11.5px/1 var(--wr-font);white-space:nowrap}
+#wrEntry .b-tag--live{color:var(--wr-on);background:var(--wr-metal-grad)}
+#wrEntry .fm-sl.wr-tile--accent .b-tag--live{color:inherit;background:transparent;border:1.5px solid currentColor}
+#wrEntry .b-tag--past{color:inherit;background:color-mix(in srgb,currentColor 16%,transparent);border:1px solid color-mix(in srgb,currentColor 40%,transparent)}
+#wrEntry .fm-bul .b-tag--past{color:var(--wr-ink-2)}
+#wrEntry .b-row.is-past :is(.b-d,.b-body){opacity:.72}
+#wrEntry .fm-bul .b-row{color:inherit;text-decoration:none}
+
+/* --- 5. 社群頁討論區大卡：一般入口卡底 wr-tile--glass＋左側 3px 主題 accent 細邊（疊兩層同色卡面，對比 ≥4.5） --- */
+#wrEntry .wr-tile--glass.fm-forum::after{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;z-index:3;pointer-events:none;background:var(--wr-metal-grad)}
+#wrEntry .wr-tile--glass.fm-forum{background-image:linear-gradient(var(--wr-glass),var(--wr-glass)),linear-gradient(var(--wr-glass),var(--wr-glass))}
+body #wrEntry[data-wr-theme]:not([data-wr-theme=light]) .wr-tile--glass.fm-forum .t-ic{color:color-mix(in srgb,var(--wr-orange-hi) 50%,#fff)}
+/* 深色卡圖示（國際賽事卡）、亮色金屬卡圖示底（Figma仔 對比修正，White 同意入口卡小圖示調亮） */
+body #wrEntry[data-wr-theme] .wr-tile--dark .t-ic{color:color-mix(in srgb,var(--wr-orange-hi) 50%,#fff)}
+body #wrEntry[data-wr-theme]:not([data-wr-theme=light]) .wr-tile--accent :is(.t-ic,.t-go){background:rgba(255,255,255,.26);box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}
+
+/* --- 3. 圓潤厚實按鈕（只學手感：圓潤、底下一層深色厚邊＋柔和陰影、按下往下沉再彈回；沒有任何商標）。
+ *     只改形狀與按壓回饋，顏色沿用各主題現有色（不調鮮豔）。教練頁整頁不動，分析頁不在這裡。 --- */
+#wrEntry{--nin-edge:color-mix(in srgb,var(--wr-glass-strong) 50%,#000);--nin-sh:rgba(0,0,0,.30);--nin-acc:color-mix(in srgb,var(--wr-orange-deeper) 60%,#000);--nin-dark:color-mix(in srgb,var(--wr-dark-b) 55%,#000);--nin-glow:0 0 0 transparent;--nin-ease:cubic-bezier(.3,1.5,.5,1)}
+body #wrEntry[data-wr-theme=light]{--nin-edge:#cdbb9f;--nin-sh:rgba(74,45,20,.24);--nin-acc:#6e2606;--nin-dark:#0e0c0b}
+body.lt-cyberpunk #wrEntry{--nin-glow:0 0 0 .5px rgba(242,255,61,.45),0 0 14px rgba(242,255,58,.16)}
+html body #wrEntry:not([data-page=coach]) :is(.wr-iconbtn,.wr-pill,.wr-chip,.wr-btn,.fm-btn,.fm-send,.th-back,.fm-fab,.ac-bar,.wr-row.wr-press,a.b-row,.fm-post,.wr-tile.wr-press,.sp-card,.wr-edock .wr-tabbar,.wr-tab.is-active,.fm-sl .b-go){
+  --nin-e:var(--nin-edge);--nin-d:4px;--nin-i:var(--wr-hl);
+  box-shadow:var(--nin-i),var(--nin-glow),0 var(--nin-d) 0 var(--nin-e),0 calc(var(--nin-d) * 2) 14px var(--nin-sh);
+  transition:transform .12s var(--nin-ease),box-shadow .12s var(--nin-ease),background-color .12s,color .12s}
+html body #wrEntry:not([data-page=coach]) :is(.wr-row.wr-press,a.b-row,.fm-post){--nin-d:5px}
+html body #wrEntry:not([data-page=coach]) .wr-pill{border-radius:999px}
+html body #wrEntry:not([data-page=coach]) :is(.wr-tile.wr-press,.sp-card){--nin-d:7px;--nin-i:inset 0 1px 0 rgba(255,255,255,.28)}
+html body #wrEntry:not([data-page=coach]) .wr-tiles{gap:16px}
+html body #wrEntry:not([data-page=coach]) :is(.wr-tile--accent.wr-press,.wr-btn--primary,.wr-chip--primary,.fm-fab,.fm-send,.wr-tab.is-active){--nin-e:var(--nin-acc);--nin-i:inset 0 1px 0 rgba(255,255,255,.28)}
+html body #wrEntry:not([data-page=coach]) :is(.wr-tile--dark.wr-press,.sp-card){--nin-e:var(--nin-dark)}
+html body #wrEntry:not([data-page=coach]) .wr-edock .wr-tabbar{--nin-d:6px;border-radius:30px}
+html body #wrEntry:not([data-page=coach]) .wr-edock .wr-tab{border-radius:22px}
+html body #wrEntry:not([data-page=coach]) .wr-tab.is-active{--nin-d:5px;transform:translateY(-2px)}
+html body #wrEntry:not([data-page=coach]) a.b-row{--nin-e:rgba(0,0,0,.42)}
+html body #wrEntry:not([data-page=coach]) .fm-bul a.b-row{--nin-d:0px;box-shadow:none}
+html body #wrEntry:not([data-page=coach]) .fm-sl .b-go{--nin-e:rgba(0,0,0,.45);--nin-i:inset 0 0 0 transparent}
+/* 按下：往下沉，厚邊剩 1px（卡片剩 2px）、陰影縮小；放開彈回 */
+html body #wrEntry:not([data-page=coach]) :is(.wr-iconbtn,.wr-pill,.wr-chip,.wr-btn,.fm-btn,.fm-send,.th-back,.fm-fab,.ac-bar,.wr-row.wr-press,.fm-sl a.b-row,.fm-post,.wr-tile.wr-press):is(:active,.is-pressed){
+  transform:translateY(calc(var(--nin-d) - 1px));filter:none;box-shadow:var(--nin-i),var(--nin-glow),0 1px 0 var(--nin-e),0 3px 5px var(--nin-sh);transition:transform .06s ease-out,box-shadow .06s ease-out}
+html body #wrEntry:not([data-page=coach]) .wr-tile.wr-press:is(:active,.is-pressed){transform:translateY(5px);box-shadow:var(--nin-i),var(--nin-glow),0 2px 0 var(--nin-e),0 4px 7px var(--nin-sh)}
+html body #wrEntry:not([data-page=coach]) .fm-sl a.b-row:is(:active,.is-pressed) .b-go{transform:translateY(3px);box-shadow:0 1px 0 var(--nin-e),0 2px 3px var(--nin-sh)}
+html body #wrEntry:not([data-page=coach]) .wr-edock .wr-tab:is(:active,.is-pressed){transform:translateY(2px);filter:none}
+html body #wrEntry:not([data-page=coach]) .wr-edock .wr-tab.is-active:is(:active,.is-pressed){box-shadow:var(--nin-i),0 1px 0 var(--nin-e),0 2px 3px var(--nin-sh)}
+html body #wrEntry:not([data-page=coach]) .sp-half:is(:active,.is-pressed){transform:translateY(3px);filter:brightness(.97)}
+html body #wrEntry:not([data-page=coach]) .fm-toggle span.wr-press:is(:active,.is-pressed){transform:translateY(2px);filter:none}
+@media (prefers-reduced-motion:reduce){html body #wrEntry:not([data-page=coach]) .wr-press{transition:none}}
+/* --- 15. 舊項目：沒有 WebGL（CSS 備援金屬球）時精品、賽博龐克偏亮 → 降亮度與高光；瞄準鏡備援的高光也一起淡一點（WebGL 版在 app-entry.js TUNE） --- */
+body.lt-luxury #wrEntry .wr-metal-fb i,body.lt-cyberpunk #wrEntry .wr-metal-fb i{filter:brightness(.7) saturate(.92)}
+body.lt-luxury #wrEntry .wr-metal-fb i::before,body.lt-cyberpunk #wrEntry .wr-metal-fb i::before{opacity:.55}
+body.lt-scope #wrEntry .wr-metal-fb i{filter:brightness(.85) saturate(.8)}
+body.lt-scope #wrEntry .wr-metal-fb i::before{opacity:.6}

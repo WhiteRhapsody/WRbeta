@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1b2a3a">
 <title>WRbeta</title>
-<link rel="manifest" href="manifest.webmanifest?v=v4.4.1">
-<link rel="icon" href="icon.svg?v=v4.4.1">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=v4.4.1">
+<link rel="manifest" href="manifest.webmanifest?v=v4.5.0">
+<link rel="icon" href="icon.svg?v=v4.5.0">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=v4.5.0">
 <script>/* v2.9.0 首頁：同一個分頁第一次打開才顯示（app-home.js） */try{if(!sessionStorage.getItem('wr_home_seen'))document.documentElement.classList.add('wr-home');}catch(e){document.documentElement.classList.add('wr-home');}</script>
-<!--STYLE--><link rel="stylesheet" href="style.css?v=v4.4.1"><link rel="stylesheet" href="themes.css?v=v4.4.1"><link rel="stylesheet" href="entry.css?v=v4.4.1"><link rel="stylesheet" href="forum.css?v=v4.4.1"><!--/STYLE-->
+<!--STYLE--><link rel="stylesheet" href="style.css?v=v4.5.0"><link rel="stylesheet" href="themes.css?v=v4.5.0"><link rel="stylesheet" href="entry.css?v=v4.5.0"><link rel="stylesheet" href="forum.css?v=v4.5.0"><!--/STYLE-->
 </head>
 <body>
 <!-- v2.5.0 分析模塊圖示（White 2026-11-20「超讚」；24×24 單線條，顏色跟著 currentColor，所有主題通用） -->
@@ -466,7 +466,7 @@
     <label class="chk set-chk pro-only" id="navAutoHideRow"><input type="checkbox" id="navAutoHide" checked> 底部圖示列閒置 3 秒自動隱藏（在靶面以外輕輕一滑就出現）</label>
     <label class="chk set-chk"><input type="checkbox" id="liftCursor"> 按壓靶面時落點上移 60px（避免手指擋住）</label>
     <label class="chk set-chk" id="fxAnimRow"><input type="checkbox" id="fxAnimTg" checked> 主題動畫（賽博龐克、電子世界的靶面、卡片與按鈕會動；按靶面時自動暫停 1.5 秒；系統設定「減少動態效果」時一律不動）</label>
-    <label class="chk set-chk" id="dockAutoHideRow"><input type="checkbox" id="dockAutoHide" checked> 分析頁「相簿／拍下一張／檔案」和小白單的三隻寶寶，閒置 1.8 秒自動收到螢幕邊緣（留下會眨眼的小圓，點它或從它往內滑就出來）</label>
+    <label class="chk set-chk" id="dockAutoHideRow"><input type="checkbox" id="dockAutoHide" checked> 分析頁「相簿／拍下一張／檔案」、小白單的三隻寶寶，和裁判／新聞／社群／討論區的底部分頁列，閒置 1.8 秒自動收到螢幕邊緣（留下會眨眼的小圓，點它或從它往內滑就出來）</label>
     <div class="set-row" id="dockResetRow"><button type="button" id="dockResetSet" class="set-btn">拍照按鈕回到預設位置（下方中間）</button></div>
   </div>
   <!-- v3.0 beta：字型三選一（White 2026-11-27 指定；方向稿 wrbeta-font-compare/settings_switch）。只改 --w-sans；選宙黑體才下載那一套（約 1MB）；自己輸入的文字維持系統字 -->
@@ -547,22 +547,22 @@
 </div>
 <div id="toast"></div>
 <div id="wrHome" hidden></div>
-<!--VERSION--><script src="version.js?v=v4.4.1"></script><!--/VERSION-->
-<!--I18N--><script src="i18n/zh-TW.js?v=v4.4.1"></script><script src="i18n/en.js?v=v4.4.1"></script><script src="i18n/i18n.js?v=v4.4.1"></script><!--/I18N-->
-<!--CORE--><script src="core.js?v=v4.4.1"></script><!--/CORE-->
-<!--CODEC--><script src="recordcode.js?v=v4.4.1"></script><!--/CODEC-->
-<!--LITEFLOW--><script src="liteflow.js?v=v4.4.1"></script><!--/LITEFLOW-->
-<!--VISION--><script src="vision.js?v=v4.4.1"></script><!--/VISION-->
-<!--FBCFG--><script src="firebase-config.js?v=v4.4.1"></script><!--/FBCFG-->
-<!--CLOUD--><script src="cloud.js?v=v4.4.1"></script><!--/CLOUD-->
-<!--MEMBER--><script src="member.js?v=v4.4.1"></script><script src="member-friends.js?v=v4.4.1"></script><script src="member-admin.js?v=v4.4.1"></script><!--/MEMBER-->
-<!--PRESS--><script src="press.js?v=v4.4.1"></script><!--/PRESS-->
-<!--XHAIR--><script src="crosshair.js?v=v4.4.1"></script><!--/XHAIR-->
-<!--THEMEFX--><script src="themefx.js?v=v4.4.1"></script><!--/THEMEFX-->
-<!--LAYOUT--><script src="layout.js?v=v4.4.1"></script><!--/LAYOUT-->
-<!--DOCK--><script src="dock.js?v=v4.4.1"></script><!--/DOCK-->
-<!--APP--><script src="threepos.js?v=v4.4.1"></script><script src="vision50.js?v=v4.4.1"></script><script src="app-base.js?v=v4.4.1"></script><script src="app-forecast.js?v=v4.4.1"></script><script src="app-lite.js?v=v4.4.1"></script><script src="app-photo.js?v=v4.4.1"></script><script src="app-mods.js?v=v4.4.1"></script>
-<script src="app-analysis.js?v=v4.4.1"></script><script src="sius.js?v=v4.4.1"></script><script src="sius-x-parse.js?v=v4.4.1"></script><script src="sius-x-align.js?v=v4.4.1"></script><script src="sius-x-check.js?v=v4.4.1"></script><script src="sius-x-img.js?v=v4.4.1"></script><script src="sius-x-core.js?v=v4.4.1"></script><script src="sius-arrow.js?v=v4.4.1"></script><script src="sius-reread.js?v=v4.4.1"></script><script src="sius-x.js?v=v4.4.1"></script><script src="sius-x-img0.js?v=v4.4.1"></script><script src="sius-reread0.js?v=v4.4.1"></script><script src="sius-x0.js?v=v4.4.1"></script><script src="sius-v3.js?v=v4.4.1"></script><script src="sius-pp.js?v=v4.4.1"></script><script src="sius-carbon-geom.js?v=v4.4.1"></script><script src="sius-index.js?v=v4.4.1"></script><script src="sius-carbon-rec.js?v=v4.4.1"></script><script src="sius-carbon.js?v=v4.4.1"></script><script src="sius-owner.js?v=v4.4.1"></script><script src="sius-tri-lights.js?v=v4.4.1"></script><script src="sius-3p.js?v=v4.4.1"></script><script src="app-sius.js?v=v4.4.1"></script><script src="report.js?v=v4.4.1"></script><script src="app-records.js?v=v4.4.1"></script><script src="precords.js?v=v4.4.1"></script><script src="matchsim.js?v=v4.4.1"></script><script src="app-precords.js?v=v4.4.1"></script><script src="app-match.js?v=v4.4.1"></script><script src="app-nav.js?v=v4.4.1"></script><script src="app.js?v=v4.4.1"></script><script src="app-account.js?v=v4.4.1"></script><script src="app-back.js?v=v4.4.1"></script><script src="bg-metal.js?v=v4.4.1"></script><script src="app-forum.js?v=v4.4.1"></script><script src="app-entry.js?v=v4.4.1"></script><script src="app-home.js?v=v4.4.1"></script><script src="pdf-report.js?v=v4.4.1"></script><script src="pdf-export.js?v=v4.4.1"></script><script src="pdf-glyphs.js?v=v4.4.1"></script><script src="pdf-target.js?v=v4.4.1"></script><!--/APP-->
+<!--VERSION--><script src="version.js?v=v4.5.0"></script><!--/VERSION-->
+<!--I18N--><script src="i18n/zh-TW.js?v=v4.5.0"></script><script src="i18n/en.js?v=v4.5.0"></script><script src="i18n/i18n.js?v=v4.5.0"></script><!--/I18N-->
+<!--CORE--><script src="core.js?v=v4.5.0"></script><!--/CORE-->
+<!--CODEC--><script src="recordcode.js?v=v4.5.0"></script><!--/CODEC-->
+<!--LITEFLOW--><script src="liteflow.js?v=v4.5.0"></script><!--/LITEFLOW-->
+<!--VISION--><script src="vision.js?v=v4.5.0"></script><!--/VISION-->
+<!--FBCFG--><script src="firebase-config.js?v=v4.5.0"></script><!--/FBCFG-->
+<!--CLOUD--><script src="cloud.js?v=v4.5.0"></script><!--/CLOUD-->
+<!--MEMBER--><script src="member.js?v=v4.5.0"></script><script src="member-friends.js?v=v4.5.0"></script><script src="member-admin.js?v=v4.5.0"></script><!--/MEMBER-->
+<!--PRESS--><script src="press.js?v=v4.5.0"></script><!--/PRESS-->
+<!--XHAIR--><script src="crosshair.js?v=v4.5.0"></script><!--/XHAIR-->
+<!--THEMEFX--><script src="themefx.js?v=v4.5.0"></script><!--/THEMEFX-->
+<!--LAYOUT--><script src="layout.js?v=v4.5.0"></script><!--/LAYOUT-->
+<!--DOCK--><script src="dock.js?v=v4.5.0"></script><!--/DOCK-->
+<!--APP--><script src="threepos.js?v=v4.5.0"></script><script src="vision50.js?v=v4.5.0"></script><script src="app-base.js?v=v4.5.0"></script><script src="app-forecast.js?v=v4.5.0"></script><script src="app-lite.js?v=v4.5.0"></script><script src="app-photo.js?v=v4.5.0"></script><script src="app-mods.js?v=v4.5.0"></script>
+<script src="app-analysis.js?v=v4.5.0"></script><script src="sius.js?v=v4.5.0"></script><script src="sius-x-parse.js?v=v4.5.0"></script><script src="sius-x-align.js?v=v4.5.0"></script><script src="sius-x-check.js?v=v4.5.0"></script><script src="sius-x-img.js?v=v4.5.0"></script><script src="sius-x-core.js?v=v4.5.0"></script><script src="sius-arrow.js?v=v4.5.0"></script><script src="sius-reread.js?v=v4.5.0"></script><script src="sius-x.js?v=v4.5.0"></script><script src="sius-x-img0.js?v=v4.5.0"></script><script src="sius-reread0.js?v=v4.5.0"></script><script src="sius-x0.js?v=v4.5.0"></script><script src="sius-v3.js?v=v4.5.0"></script><script src="sius-pp.js?v=v4.5.0"></script><script src="sius-carbon-geom.js?v=v4.5.0"></script><script src="sius-index.js?v=v4.5.0"></script><script src="sius-carbon-rec.js?v=v4.5.0"></script><script src="sius-carbon.js?v=v4.5.0"></script><script src="sius-owner.js?v=v4.5.0"></script><script src="sius-tri-lights.js?v=v4.5.0"></script><script src="sius-3p.js?v=v4.5.0"></script><script src="xbabies.js?v=v4.5.0"></script><script src="app-sius.js?v=v4.5.0"></script><script src="report.js?v=v4.5.0"></script><script src="app-records.js?v=v4.5.0"></script><script src="precords.js?v=v4.5.0"></script><script src="matchsim.js?v=v4.5.0"></script><script src="app-precords.js?v=v4.5.0"></script><script src="app-match.js?v=v4.5.0"></script><script src="app-nav.js?v=v4.5.0"></script><script src="app.js?v=v4.5.0"></script><script src="app-account.js?v=v4.5.0"></script><script src="app-back.js?v=v4.5.0"></script><script src="bg-metal.js?v=v4.5.0"></script><script src="app-forum.js?v=v4.5.0"></script><script src="app-entry.js?v=v4.5.0"></script><script src="app-home.js?v=v4.5.0"></script><script src="pdf-report.js?v=v4.5.0"></script><script src="pdf-export.js?v=v4.5.0"></script><script src="pdf-glyphs.js?v=v4.5.0"></script><script src="pdf-target.js?v=v4.5.0"></script><!--/APP-->
 <script>
 (function () {
   var need = [['wrT','i18n'],['BMCore','core.js'],['BMCode','recordcode.js'],['BMLite','liteflow.js'],['BMVision','vision.js'],['WRCloud','cloud.js'],['WRMember','member.js'],['WRMemberParts','member.js'],['WRPress','press.js'],['WRCrosshair','crosshair.js'],['WRFx','themefx.js'],['WRLayout','layout.js'],['WRDock','dock.js'],['WRPrec','precords.js'],['WRMatch','matchsim.js'],['WRApp','app-base.js'],['BMApp','app.js']];

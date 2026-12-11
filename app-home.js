@@ -45,7 +45,7 @@
 
   // v2.9.4 第 13 項：「教練」打開教練版（兩個空白分頁，施工中，app-coach.js）；其他三顆仍是即將推出
   // v4.2.0：四顆都打開各自的角色進板畫面（app-entry.js，Figma仔 handoff-v1）；裡面的內容還沒做，四顆都標「施工中」
-  function soonOf(k) { return App.entry ? wrT('coach.wip') : wrT('home.soon'); }
+  // v4.5.0（White 2026-12-11）：首頁四顆角色鈕都拿掉「施工中」（真的沒做完的只在裡面的頁面標）
   function build() {
     host.className = 'wr-home'; host.setAttribute('role', 'region'); host.setAttribute('aria-label', wrT('home.aria'));
     var vl = VLOG.map(function (v) {
@@ -56,7 +56,7 @@
     host.innerHTML = '<div class="hm-stage"><svg class="hm-tg" aria-hidden="true" focusable="false"></svg><svg class="hm-tg hm-xtop" aria-hidden="true" focusable="false"></svg>' +
       '<div class="hm-hit" data-xh="off" role="button" tabindex="0" aria-label="' + esc(wrT('home.player_aria')) + '"></div>' +
       '<div class="hm-plbl" aria-hidden="true">' + esc(wrT('home.player')) + '</div><div class="hm-ahint" aria-hidden="true">' + esc(wrT('home.aim_hint')) + '</div>' +
-      RB.map(function (b) { return '<button type="button" class="hm-rb hm-jelly" data-xh="off" data-k="' + b[0] + '" aria-label="' + esc(wrT(b[1]) + ' · ' + soonOf(b[0])) + '"><span class="hm-skin"><i class="hm-dent"></i></span><span class="hm-in">' + ic(b[0]) + '<b>' + esc(wrT(b[1])) + '</b><span class="hm-soon">' + esc(soonOf(b[0])) + '</span></span></button>'; }).join('') +
+      RB.map(function (b) { return '<button type="button" class="hm-rb hm-jelly" data-xh="off" data-k="' + b[0] + '" aria-label="' + esc(wrT(b[1])) + '"><span class="hm-skin"><i class="hm-dent"></i></span><span class="hm-in">' + ic(b[0]) + '<b>' + esc(wrT(b[1])) + '</b></span></button>'; }).join('') +
       '</div>' +
       '<div class="hm-band" aria-hidden="true"></div><div class="hm-top"><div class="hm-bar"><button type="button" class="hm-gear hm-jelly" data-k="set" aria-label="' + esc(wrT('home.settings')) + '"><span class="hm-skin"><i class="hm-dent"></i></span><span class="hm-in">' + ic('gear') + '</span></button>' +
       '<button type="button" class="hm-gear hm-jelly" data-k="help" aria-label="' + esc(wrT('home.help')) + '"><span class="hm-skin"><i class="hm-dent"></i></span><span class="hm-in">' + ic('info') + '</span></button>' +

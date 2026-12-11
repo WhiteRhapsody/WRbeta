@@ -1,9 +1,10 @@
 /* WRbeta v4.4.0 討論區（White 2026-12-11 定案；美術：Figma仔 forum-handoff-v1，樣式 src/forum.css）
  * - 一個共用討論區：要登入才能看、才能發；會員 ID 登入時取（4–16 字、不能改），暱稱可以改；顯示「暱稱 @ID」。
  * - 列表＝收合的標題條（C_list_v4），點一條就從那條原地撐開成全頁（C_open_v5）；再點標題／左上返回／Android 返回＝縮回，保留捲動位置。
- * - 讚／倒讚（文章、留言都有）；倒讚人數只有管理員看得到（Firestore 不存倒讚數，管理員用 count() 算）；不能讚自己的文章。
+ * - 讚／倒讚（文章、留言都有）；倒讚人數只有站長看得到（v4.5.0 起；Firestore 不存倒讚數，站長用 count() 算）；不能讚自己的文章、留言。
  * - 留言無限層（Threads 式細線）；畫面上直接顯示 3 層，更深的用「查看更多回覆（N）」打開同一套樣式的留言串頁。
- * - 發文間隔 60 秒、留言 15 秒；標題 30、內文 500、留言 500 字（字數跟 Firestore size() 一樣算 UTF-16：emoji 算 2 字）。
+ * - 發文間隔 60 秒、留言 15 秒；標題 30、內文 500、留言 500、分類 12 字（v4.5.0：一個 emoji 算 1 字，glen() 跟 firestore.rules glen() 同一個式子；暱稱、檢舉理由照舊算 UTF-16）。
+ * - v4.5.0：管理員也能刪別人的文章、留言；打開文章時文章和留言分片同時讀，文章的 cmN 比較大才補讀；展開頁頁首不寫「討論區」。
  * - 照片每篇最多 2 張：壓縮到 300KB 內（上限 700KB），每張一個文件＋約 20KB 縮圖文件；留言不能放照片。
  * - 管理員隱藏的文章：作者和管理員看得到（標「已被管理員隱藏」）；刪除帳號後文章、留言保留，名字用發文當時的快照。
  * - 檢舉理由自由填寫；不先審後發。沿用既有 Google 登入、管理員名單（admins）與停權（suspended）。
@@ -14,12 +15,25 @@
   var CFG = {
     titleMax: 30, bodyMax: 500, cmMax: 500, catMax: 12, nickMax: 12, photosMax: 2, postGap: 60, cmGap: 15, pageSize: 20, cmLimit: 100, cmShard: 200,
     imgTarget: 300 * 1024, imgHard: 700 * 1024, thumbTarget: 20 * 1024, imgSide: 1600, thumbSide: 360,
-    inlineDepth: 3,          // 待確認：畫面上直接顯示幾層，更深的走「查看更多回覆」（同一套樣式）
-    likeOwnComment: false,   // 待確認：SPEC 只禁止讚自己的文章；這版留言也禁止
-    needNick: true,          // 待確認：舊會員（沒有暱稱）第一次進討論區先補設暱稱
-    headerLabel: 'forum'     // 待確認：展開頁頁首寫「討論區」（'forum'）或該文分類（'cat'）
+    inlineDepth: 3,          // White 2026-12-11 確認：畫面上直接顯示 3 層，更深的走「查看更多回覆」（同一套樣式，最多 3 層）
+    likeOwnComment: false,   // White 2026-12-11 確認：不能讚自己的留言（規則也擋）
+    needNick: true,          // White 2026-12-11 確認：舊會員（沒有暱稱）要先補設暱稱
+    headerLabel: 'none'      // White 2026-12-11：展開頁頁首不寫「討論區」（'none'）；'forum'＝寫討論區、'cat'＝寫分類
   };
-  function len(s) { return String(s == null ? '' : s).length; } // ＝Firestore size()（UTF-16）：emoji 算 2
+  function len(s) { return String(s == null ? '' : s).length; } // ＝Firestore size()（UTF-16）：emoji 算 2（暱稱、檢舉理由用）
+  // v4.5.0：一個 emoji 算 1 字＝一個字＋後面黏著的變體符號／膚色／組合（ZWJ）／旗幟兩碼算一個；跟 firestore.rules 的 glen() 同一個式子
+  var GRX = /[\u{1F1E6}-\u{1F1FF}][\u{1F1E6}-\u{1F1FF}]|[^\u200D\uFE0E\uFE0F\u20E3][\uFE0E\uFE0F\u20E3\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}]*(?:\u200D[^\u200D\uFE0E\uFE0F\u20E3][\uFE0E\uFE0F\u20E3\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}]*)*/gu;
+  function glen(s) { s = String(s == null ? '' : s); return s.replace(GRX, '_').length; }
+  function gok(s, n) { return glen(s) <= n && len(s) <= n * 4; } // 規則另外限制原始長度 ≤ 4 倍
+  var GTK = new RegExp(GRX.source + '|[\\s\\S]', 'gu');
+  function gcut(el, n) { // 輸入框超過 n 字（emoji 算 1）就切到 n 字（maxlength 是 UTF-16 的 4 倍，只當保險）
+    var v = el.value; if (gok(v, n)) return;
+    var s0 = el.selectionStart, s1 = el.selectionEnd; // 雙子 PR #30：切字後游標留在原處，不跳到最後
+    var t = v.match(GTK) || [], out = '', c = 0;
+    for (var i = 0; i < t.length && c < n && (out + t[i]).length <= n * 4; i++, c++) out += t[i];
+    el.value = out;
+    if (el.setSelectionRange && s0 != null) try { el.setSelectionRange(Math.min(s0, out.length), Math.min(s1, out.length)); } catch (e) {}
+  }
 
   var A = null, active = false, BE = null, mocked = false, pickHook = null;
   var st = { cat: '', posts: [], hidden: [], cursor: null, more: false, loading: false, err: '', cats: [], profs: {}, rate: {}, gen: 0 };
@@ -52,6 +66,7 @@
   function me() { var m = M(); return mocked ? (BE.uid && BE.uid()) : (m.uid || null); }
   function prof() { return M().profile; }
   function admin() { return !!M().admin; }
+  function owner() { var P0 = W.WRMemberParts; return !!(P0 && P0.ownerMe && P0.ownerMe()); } // v4.5.0：站長（倒讚數只有站長看得到）
   function myNick(p) { p = p || prof() || {}; return p.nick || p.mid || ''; }
   function errOf(e) { return String((e && (e.code || e.message)) || e || '').replace(/^firestore\//, ''); }
   function fail(e) { var c = errOf(e); toast(c === 'permission-denied' ? wrT('forum.err_denied') : c === 'unavailable' ? wrT('forum.err_offline') : wrT('forum.err_any', [c])); }
@@ -102,12 +117,7 @@
     return '<div class="wr-topbar wr-in" style="--i:0"><button type="button" class="wr-iconbtn wr-press" data-f="social" aria-label="' + esc(wrT('forum.back_social')) + '">' + ic('left') + '</button>' +
       '<button type="button" class="wr-pill wr-press" data-f="player">' + A.svg('back', 'wr-ic wr-ic--sm') + esc(wrT('coach.to_player')) + '</button></div>';
   }
-  function tabbar() {
-    var t = [['chats', 'entry.s_forum', 'top'], ['flag', 'entry.s_dom', 'sched:dom'], ['globe', 'entry.s_intl', 'sched:intl'], ['dispute', 'entry.s_dispute', 'disputes']];
-    return '<nav class="wr-tabbar fm-tab4 wr-in" aria-label="' + esc(wrT('entry.tabs_aria')) + '">' + t.map(function (x, i) {
-      return '<button type="button" class="wr-tab wr-press' + (i === 0 ? ' is-active" aria-current="page"' : '"') + ' data-f="' + x[2] + '">' + A.svg(x[0]) + '<span>' + esc(wrT(x[1])) + '</span></button>';
-    }).join('') + '</nav>';
-  }
+  // v4.5.0：討論區列表頁的分頁列改由進板畫面的 dock（#entryDock，app-entry.js FORUM_TABS）顯示
   function html(api) {
     if (api) A = api; if (!A) return '';
     var g = gate();
@@ -115,7 +125,7 @@
     var head = '<div class="wr-head wr-head--row wr-in" style="--i:1"><h1 class="wr-title fm-h1">' + esc(wrT('entry.s_forum')) + '</h1>' +
       (!g && admin() ? '<button type="button" class="wr-chip wr-press fm-adm-chip" data-f="reports">' + ic('shield', 'wr-ic wr-ic--sm') + esc(wrT('forum.reports')) + '</button>' : '') + '</div>';
     return '<div class="wr-screen" id="fmScreen">' + topbar() + head + (g ? '' : '<div class="fm-seg fm-seg--auto wr-in" style="--i:2;margin-bottom:14px" id="fmSeg">' + segHTML() + '</div><div class="wr-in" style="--i:3" id="fmListBox">' + listHTML() + '</div>') + '</div>' +
-      (g ? gateHTML(g) : '') + tabbar() + (g ? '' : '<button type="button" class="fm-fab wr-press wr-in" data-f="compose" aria-label="' + esc(wrT('forum.post')) + '">' + ic('pen') + esc(wrT('forum.post')) + '</button>');
+      (g ? gateHTML(g) : '') + (g ? '' : '<button type="button" class="fm-fab wr-press wr-in" data-f="compose" aria-label="' + esc(wrT('forum.post')) + '">' + ic('pen') + esc(wrT('forum.post')) + '</button>');
   }
   function gateHTML(g) {
     var t = { login: ['forum.g_login_h', 'forum.g_login_p', 'forum.g_login_btn'], signup: ['forum.g_signup_h', 'forum.g_signup_p', 'forum.g_signup_btn'], wait: ['forum.g_wait_h', 'forum.g_wait_p', ''], off: ['forum.g_off_h', 'forum.g_off_p', ''] }[g];
@@ -280,7 +290,7 @@
     bindOv(o);
     loadPost();
   }
-  function headLabel(p) { return CFG.headerLabel === 'cat' && p && p.cat ? p.cat : wrT('entry.s_forum'); }
+  function headLabel(p) { return CFG.headerLabel === 'cat' && p && p.cat ? p.cat : CFG.headerLabel === 'forum' ? wrT('entry.s_forum') : ''; }
   function postHTML() {
     var p = cur.post;
     return '<div class="wr-screen fm-oscreen"><div class="th-top"><button type="button" class="th-back wr-press" data-o="close" aria-label="' + esc(wrT('forum.back_list')) + '">' + ic('left') + '</button><span class="th-name">' + esc(headLabel(p)) + '</span><span class="th-sp"></span>' +
@@ -298,14 +308,14 @@
       photos = '<div class="fm-two' + (p.photos === 1 ? ' fm-two--1' : '') + '"><button type="button" class="m" data-o="zoom" data-i="0" aria-label="' + esc(wrT('forum.zoom')) + '">' + im(t0) + '<span class="cnt">1 / ' + p.photos + '</span><span class="zoom">' + ic('zoom') + esc(wrT('forum.zoom')) + '</span></button>' +
         (p.photos > 1 ? '<button type="button" class="s" data-o="zoom" data-i="1" aria-label="' + esc(wrT('forum.zoom')) + '">' + im(t1) + '<span class="n2">2 / 2</span></button>' : '') + '</div>';
     }
-    var dn = cur.dis.p, hint = admin() ? '<div class="hint">' + wrT('forum.hint_adm') + '</div>' : v === -1 ? '<div class="hint">' + wrT('forum.hint_down') + '</div>' : '';
+    var dn = cur.dis.p, hint = owner() ? '<div class="hint">' + wrT('forum.hint_adm') + '</div>' : v === -1 ? '<div class="hint">' + wrT('forum.hint_down') + '</div>' : '';
     var off = p.status !== 'visible';
     return notes + '<div class="th-post"><h1 class="th-title" role="button" tabindex="0" data-o="close" title="' + esc(wrT('forum.tap_collapse')) + '">' + esc(p.title) + '</h1>' +
       '<div class="th-by">' + avHTML(w) + '<div><span class="nm">' + esc(w.nick) + (mine ? esc(wrT('forum.you')) : '') + '</span><span class="sub"><span>@' + esc(w.mid) + '</span><span>' + esc(wrT('entry.dot').trim()) + '</span><span>' + esc(ago(p.created)) + '</span><span class="ac-cat">' + esc(p.cat) + '</span></span></div></div>' +
       '<div class="th-body">' + paras(p.body) + '</div>' + photos +
       '<div class="th-react"><button type="button" class="fm-btn wr-press' + (v === 1 ? ' is-on' : '') + (off ? ' is-off' : '') + '" data-o="like" aria-pressed="' + (v === 1) + '">' + ic('thumb') + '<span>' + esc(wrT('forum.like')) + '</span><span class="n">' + (p.likeCount || 0) + '</span></button>' +
       '<button type="button" class="fm-btn fm-btn--down wr-press' + (v === -1 ? ' is-on' : '') + (off ? ' is-off' : '') + '" data-o="dislike" aria-pressed="' + (v === -1) + '">' + ic('thumb') + '<span>' + esc(wrT('forum.dislike')) + '</span>' +
-      (admin() ? '<span class="n">' + (dn == null ? '…' : dn) + '</span><span class="adm">' + ic('shield') + esc(wrT('forum.admin')) + '</span>' : '') + '</button>' +
+      (owner() ? '<span class="n">' + (dn == null ? '…' : dn) + '</span><span class="adm">' + ic('shield') + esc(wrT('forum.owner_only')) + '</span>' : '') + '</button>' +
       '<button type="button" class="fm-btn wr-press" data-o="focus">' + ic('cm') + '<span>' + esc(wrT('forum.comment')) + '</span><span class="n">' + (p.commentCount || 0) + '</span></button>' + hint + '</div></div>' +
       '<div class="th-cmhead"><span>' + esc(wrT('forum.cm_n', [p.commentCount || 0])) + '</span></div><ul class="fm-thlist" id="fmCms">' + cmsHTML(null) + '</ul>';
   }
@@ -336,7 +346,7 @@
       (orphan ? '<div class="fm-cm-orphan">' + esc(wrT('forum.cm_orphan')) + '</div>' : '') +
       '<div class="cm-name">' + esc(w.nick) + (c.uid === cur.post.uid ? '<span class="au">' + esc(wrT('forum.author')) + '</span>' : '') + '<i>' + esc(ago(c.created)) + '</i>' + flag + '</div>' + body +
       '<div class="cm-act"><button type="button" class="a' + (v === 1 ? ' on' : '') + '" data-o="clike" aria-pressed="' + (v === 1) + '" aria-label="' + esc(wrT('forum.like')) + '">' + ic('thumb') + (c.likeCount || 0) + '</button>' +
-      '<button type="button" class="a dn' + (v === -1 ? ' on' : '') + '" data-o="cdislike" aria-pressed="' + (v === -1) + '" aria-label="' + esc(wrT('forum.dislike')) + '">' + ic('thumb') + (admin() ? '<span class="adm">' + (cur.dis[c.id] == null ? '…' : cur.dis[c.id]) + ic('shield') + '</span>' : '') + '</button>' +
+      '<button type="button" class="a dn' + (v === -1 ? ' on' : '') + '" data-o="cdislike" aria-pressed="' + (v === -1) + '" aria-label="' + esc(wrT('forum.dislike')) + '">' + ic('thumb') + (owner() ? '<span class="adm">' + (cur.dis[c.id] == null ? '…' : cur.dis[c.id]) + ic('shield') + '</span>' : '') + '</button>' +
       '<button type="button" class="a rp" data-o="creply">' + ic('reply') + '<span class="t">' + esc(wrT('forum.reply')) + '</span></button>' +
       '<button type="button" class="a more" data-o="cmore" aria-label="' + esc(wrT('forum.more')) + '">' + ic('more') + '</button></div>';
     if (kids.length) {
@@ -352,7 +362,7 @@
     var toW = to ? who(to) : null;
     return '<nav class="wr-tabbar fm-bar th-reply' + (to ? ' has-to' : '') + '" aria-label="' + esc(wrT('forum.reply')) + '">' +
       (to ? '<div class="fm-reply-to"><span>' + esc(wrT('forum.reply_to')) + ' <b>' + esc(toW.nick) + '</b></span><button type="button" class="x" data-o="noto" aria-label="' + esc(wrT('forum.reply_cancel')) + '">' + ic('x') + '</button></div>' : '') +
-      avHTML(w) + '<div class="fm-field"><textarea id="fmReply" rows="1" maxlength="' + CFG.cmMax + '"' + (off ? ' disabled' : '') + ' placeholder="' + esc(off ? wrT('forum.reply_off') : wrT('forum.reply_ph', [(toW || who(p)).mid])) + '" aria-label="' + esc(wrT('forum.reply')) + '"></textarea><em id="fmReplyN">0 / ' + CFG.cmMax + '</em></div>' +
+      avHTML(w) + '<div class="fm-field"><textarea id="fmReply" rows="1" maxlength="' + CFG.cmMax * 4 + '"' + (off ? ' disabled' : '') + ' placeholder="' + esc(off ? wrT('forum.reply_off') : wrT('forum.reply_ph', [(toW || who(p)).mid])) + '" aria-label="' + esc(wrT('forum.reply')) + '"></textarea><em id="fmReplyN">0 / ' + CFG.cmMax + '</em></div>' +
       '<button type="button" class="fm-send wr-press' + (off ? ' fm-send--off' : '') + '" data-o="send" aria-label="' + esc(wrT('forum.send')) + '"' + (off ? ' disabled' : '') + '>' + ic('send') + '</button></nav>';
   }
   function paintPost(keepReply) {
@@ -366,20 +376,29 @@
     });
   }
   // v4.4.1：留言放在分片（每份最多 200 則），打開文章＝文章 1＋分片 cmN 份＋自己的投票 2 份；不再逐則讀投票
+  // v4.5.0：文章和留言分片同時讀（用列表上的 cmN）；讀回來的文章 cmN 比較大（剛好有人開了新分片）或留言數變多，才用新的文章再讀一次留言
   function loadPost() {
-    var p = cur.post, c0 = cur, dm = null;
+    var p = cur.post, c0 = cur, dm = null, p0 = Object.assign({}, p, { cmN: p.cmN || 0 });
+    var opt = function (post) { return { admin: admin(), uid: me(), post: post }; };
+    var pj = BE.post(p.id).then(function (x) { if (x && c0 === cur) { cur.post = x; syncList(x); } return x; }, function () { return null; });
+    var cj = BE.comments(p.id, opt(p0)).then(function (a) { return { a: a }; }, function (e) { return { e: e }; });
     var jobs = [
-      BE.post(p.id).then(function (x) { if (x && c0 === cur) { cur.post = x; syncList(x); } return x; }, function () { return null; }).then(function (x) {
-        return BE.comments(p.id, { admin: admin(), uid: me(), post: x || p }).then(function (a) { if (c0 === cur) cur.cms = a; }, function (e) { if (c0 === cur) { cur.cms = []; fail(e); } });
+      Promise.all([pj, cj]).then(function (r) {
+        var x = r[0], got = r[1];
+        var again = x && ((x.cmN || 0) > p0.cmN || ((x.commentCount || 0) > (p0.commentCount || 0) && (!got.a || got.a.length < (x.commentCount || 0))));
+        return (again ? BE.comments(p.id, opt(Object.assign({}, x, { cmN: x.cmN || 0 }))).then(function (a) { return { a: a }; }, function (e) { return { e: e }; }) : Promise.resolve(got)).then(function (g) {
+          if (c0 !== cur) return;
+          if (g.a) cur.cms = g.a; else { cur.cms = []; fail(g.e); }
+        });
       }),
       BE.myVotes(p.id).then(function (v) { if (c0 !== cur) return; cur.votes.p = v.p || 0; Object.keys(v.c || {}).forEach(function (k) { cur.votes[k] = v.c[k]; }); }, function () {})
     ];
     if (p.photos > 0) jobs.push(BE.imgs(p.id, p.photos > 1 ? ['t0', 't1'] : ['t0']).then(function (m) { if (c0 === cur) cur.thumbs = m; }, function () {}));
-    if (admin()) {
+    if (owner()) { // v4.5.0：倒讚數只有站長
       jobs.push(BE.dislikes(p.id, '').then(function (n) { if (c0 === cur) cur.dis.p = n; }, function () {}));
       jobs.push(BE.cmDislikes(p.id).then(function (m) { dm = m || {}; }, function () {}));
-      jobs.push(BE.reportCount(p.id).then(function (n) { if (c0 === cur) cur.rep = n; }, function () {}));
     }
+    if (admin()) jobs.push(BE.reportCount(p.id).then(function (n) { if (c0 === cur) cur.rep = n; }, function () {}));
     Promise.all(jobs).then(function () {
       if (c0 !== cur) return;
       cur.loaded = true;
@@ -390,7 +409,7 @@
         var ids = cur.cms.filter(function (c) { return c._L && c.status === 'visible'; }).map(function (c) { return c.id; });
         if (!ids.length) return;
         return Promise.all(ids.map(function (id) {
-          return Promise.all([BE.myVote(p.id, id).then(function (v) { cur.votes[id] = v; }, function () {}), admin() ? BE.dislikes(p.id, id).then(function (n) { cur.dis[id] = n; }, function () {}) : null]);
+          return Promise.all([BE.myVote(p.id, id).then(function (v) { cur.votes[id] = v; }, function () {}), owner() ? BE.dislikes(p.id, id).then(function (n) { cur.dis[id] = n; }, function () {}) : null]);
         })).then(function () { if (c0 === cur) paintPost(true); });
       });
     });
@@ -418,7 +437,7 @@
       }
     });
     o.el.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('th-title')) { e.preventDefault(); closeOv(); } });
-    o.el.addEventListener('input', function (e) { if (e.target.id === 'fmReply') { grow(e.target); var n = o.el.querySelector('#fmReplyN'); if (n) n.textContent = len(e.target.value) + ' / ' + CFG.cmMax; } });
+    o.el.addEventListener('input', function (e) { if (e.target.id === 'fmReply') { gcut(e.target, CFG.cmMax); grow(e.target); var n = o.el.querySelector('#fmReplyN'); if (n) n.textContent = glen(e.target.value) + ' / ' + CFG.cmMax; } });
   }
   function grow(ta) { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 110) + 'px'; }
   function setTo(cid) {
@@ -441,8 +460,8 @@
     cur.votes[key] = to; tgt.likeCount = (tgt.likeCount || 0) + delta; paintPost(true);
     BE.vote(p.id, cid, from, to, cid && !tgt._L ? tgt._s : '').then(function () {
       if (!cid) syncList(p);
-      if (admin() && cid && !tgt._L) { cur.dis[key] = Math.max(0, (cur.dis[key] || 0) + (to === -1 ? 1 : 0) - (from === -1 ? 1 : 0)); paintPost(true); }
-      else if (admin()) BE.dislikes(p.id, cid).then(function (n) { cur.dis[key] = n; paintPost(true); }, function () {});
+      if (owner() && cid && !tgt._L) { cur.dis[key] = Math.max(0, (cur.dis[key] || 0) + (to === -1 ? 1 : 0) - (from === -1 ? 1 : 0)); paintPost(true); }
+      else if (owner()) BE.dislikes(p.id, cid).then(function (n) { cur.dis[key] = n; paintPost(true); }, function () {});
     }, function (e) { cur.votes[key] = from; tgt.likeCount -= delta; paintPost(true); fail(e); });
   }
 
@@ -451,7 +470,7 @@
     var ta = o.el.querySelector('#fmReply'); if (!ta) return;
     var body = ta.value.trim(), p = cur.post;
     if (!body) { ta.focus(); return; }
-    if (len(body) > CFG.cmMax) { toast(wrT('forum.too_long', [CFG.cmMax])); return; }
+    if (!gok(body, CFG.cmMax)) { toast(wrT('forum.too_long', [CFG.cmMax])); return; }
     var w = waitLeft('lastCm', CFG.cmGap); if (w > 0) { toast(wrT('forum.wait_cm', [w])); return; }
     var parentId = cur.to || (o.kind === 'thread' ? o.cid : ''), parent = parentId ? cur.cms.filter(function (c) { return c.id === parentId; })[0] : null;
     if (parentId && (!parent || parent.status !== 'visible')) { toast(wrT('forum.cm_parent_gone')); return; }
@@ -470,6 +489,7 @@
     var mine = t.uid === me(), btns = [];
     if (!mine) btns.push(['report', 'forum.m_report']);
     if (mine && t.status !== 'deleted') btns.push(['del', cid ? 'forum.m_del_cm' : 'forum.m_del']);
+    else if (admin() && t.status !== 'deleted') btns.push(['del', cid ? 'forum.m_adel_cm' : 'forum.m_adel']); // v4.5.0：管理員刪別人的
     if (admin() && t.status === 'visible') btns.push(['hide', 'forum.m_hide']);
     if (admin() && t.status === 'hidden') btns.push(['unhide', 'forum.m_unhide']);
     if (!btns.length) return;
@@ -480,7 +500,7 @@
       var b = e.target.closest('[data-m]'); if (!b) return;
       var m = b.dataset.m; A.closeSheet();
       if (m === 'report') report(cid);
-      else if (m === 'del') { if (W.confirm(wrT(cid ? 'forum.del_cm_q' : 'forum.del_q'))) setStatus(cid, t, 'deleted'); }
+      else if (m === 'del') { if (W.confirm(wrT(mine ? (cid ? 'forum.del_cm_q' : 'forum.del_q') : (cid ? 'forum.adel_cm_q' : 'forum.adel_q')))) setStatus(cid, t, 'deleted'); }
       else setStatus(cid, t, m === 'hide' ? 'hidden' : 'visible');
     });
   }
@@ -520,9 +540,9 @@
     cmp = { photos: [], busy: false };
     var o = openOv('compose', '<div class="wr-screen fm-oscreen"><div class="wr-topbar"><button type="button" class="wr-iconbtn wr-press" data-c="x" aria-label="' + esc(wrT('entry.cancel')) + '">' + ic('x') + '</button></div>' +
       '<div class="wr-head wr-head--row"><h1 class="wr-title fm-h1">' + esc(wrT('forum.post')) + '</h1></div><section class="fm-panel">' +
-      '<div class="fm-grp"><div class="fm-lab"><label for="fmCat">' + esc(wrT('forum.cat')) + '</label><small>' + esc(wrT('forum.cat_rule')) + '</small></div><input class="fm-input fm-in" id="fmCat" maxlength="' + CFG.catMax + '" autocomplete="off"><div class="fm-suggest" id="fmSug" role="listbox" hidden></div></div>' +
-      '<div class="fm-grp"><div class="fm-lab"><label for="fmTitle">' + esc(wrT('forum.title')) + '</label><small id="fmTitleN">0 / ' + CFG.titleMax + '</small></div><input class="fm-input fm-in" id="fmTitle" maxlength="' + CFG.titleMax + '" autocomplete="off" placeholder="' + esc(wrT('forum.title_ph')) + '"></div>' +
-      '<div class="fm-grp"><div class="fm-lab"><label for="fmBody">' + esc(wrT('forum.body')) + '</label><small id="fmBodyN">0 / ' + CFG.bodyMax + '</small></div><textarea class="fm-input fm-in fm-ta" id="fmBody" maxlength="' + CFG.bodyMax + '" rows="6" placeholder="' + esc(wrT('forum.body_ph')) + '"></textarea></div>' +
+      '<div class="fm-grp"><div class="fm-lab"><label for="fmCat">' + esc(wrT('forum.cat')) + '</label><small>' + esc(wrT('forum.cat_rule')) + '</small></div><input class="fm-input fm-in" id="fmCat" maxlength="' + CFG.catMax * 4 + '" autocomplete="off"><div class="fm-suggest" id="fmSug" role="listbox" hidden></div></div>' +
+      '<div class="fm-grp"><div class="fm-lab"><label for="fmTitle">' + esc(wrT('forum.title')) + '</label><small id="fmTitleN">0 / ' + CFG.titleMax + '</small></div><input class="fm-input fm-in" id="fmTitle" maxlength="' + CFG.titleMax * 4 + '" autocomplete="off" placeholder="' + esc(wrT('forum.title_ph')) + '"></div>' +
+      '<div class="fm-grp"><div class="fm-lab"><label for="fmBody">' + esc(wrT('forum.body')) + '</label><small id="fmBodyN">0 / ' + CFG.bodyMax + '</small></div><textarea class="fm-input fm-in fm-ta" id="fmBody" maxlength="' + CFG.bodyMax * 4 + '" rows="6" placeholder="' + esc(wrT('forum.body_ph')) + '"></textarea></div>' +
       '<div class="fm-grp"><div class="fm-lab"><span>' + esc(wrT('forum.photos')) + '</span><small id="fmPhN">' + esc(wrT('forum.photos_n', [0, CFG.photosMax])) + '</small></div><div class="fm-photos" id="fmPhotos"></div>' +
       '<div class="fm-hint">' + ic('img') + esc(wrT('forum.photo_hint')) + '</div><input type="file" id="fmFile" accept="image/*" multiple hidden></div></section></div>' +
       '<nav class="wr-tabbar fm-bar" aria-label="' + esc(wrT('forum.actions')) + '" style="padding:8px"><button type="button" class="wr-btn wr-press" data-c="x">' + esc(wrT('entry.cancel')) + '</button><button type="button" class="wr-btn wr-btn--primary wr-press" data-c="go" style="flex:1.5">' + ic('send') + esc(wrT('forum.send')) + '</button></nav>', null, function () { cmp = null; });
@@ -538,9 +558,11 @@
     });
     o.el.addEventListener('input', function (e) {
       var id = e.target.id;
-      if (id === 'fmCat') sugg(o);
-      if (id === 'fmTitle') o.el.querySelector('#fmTitleN').textContent = len(e.target.value) + ' / ' + CFG.titleMax;
-      if (id === 'fmBody') o.el.querySelector('#fmBodyN').textContent = len(e.target.value) + ' / ' + CFG.bodyMax;
+      if (id === 'fmCat') { gcut(e.target, CFG.catMax); sugg(o); }
+      if (id === 'fmTitle') gcut(e.target, CFG.titleMax);
+      if (id === 'fmBody') gcut(e.target, CFG.bodyMax);
+      if (id === 'fmTitle') o.el.querySelector('#fmTitleN').textContent = glen(e.target.value) + ' / ' + CFG.titleMax;
+      if (id === 'fmBody') o.el.querySelector('#fmBodyN').textContent = glen(e.target.value) + ' / ' + CFG.bodyMax;
     });
     o.el.querySelector('#fmFile').addEventListener('change', function (e) { takeFiles(o, [].slice.call(e.target.files || [])); e.target.value = ''; });
     loadCats();
@@ -604,9 +626,9 @@
     var g = function (s) { return o.el.querySelector(s).value.trim(); }, cat = g('#fmCat'), title = g('#fmTitle'), body = g('#fmBody');
     var ex = st.cats.filter(function (c) { return c.k === cat.toLowerCase(); })[0]; if (ex) cat = ex.name; // 已有的分類用原本的寫法
     if (!cat) { toast(wrT('forum.need_cat')); o.el.querySelector('#fmCat').focus(); return; }
-    if (len(cat) > CFG.catMax || !/^[^/.\s][^/]*$/.test(cat.toLowerCase()) || /^__.*__$/.test(cat)) { toast(wrT('forum.bad_cat')); return; }
+    if (!gok(cat, CFG.catMax) || !/^[^/.\s][^/]*$/.test(cat.toLowerCase()) || /^__.*__$/.test(cat)) { toast(wrT('forum.bad_cat')); return; }
     if (!title) { toast(wrT('forum.need_title')); o.el.querySelector('#fmTitle').focus(); return; }
-    if (len(title) > CFG.titleMax || len(body) > CFG.bodyMax) { toast(wrT('forum.too_long', [len(title) > CFG.titleMax ? CFG.titleMax : CFG.bodyMax])); return; }
+    if (!gok(title, CFG.titleMax) || !gok(body, CFG.bodyMax)) { toast(wrT('forum.too_long', [!gok(title, CFG.titleMax) ? CFG.titleMax : CFG.bodyMax])); return; }
     var w = waitLeft('lastPost', CFG.postGap); if (w > 0) { toast(wrT('forum.wait_post', [w])); return; }
     var pf = prof() || {};
     cmp.busy = true; btn.disabled = true;
@@ -786,7 +808,7 @@
   }
 
   W.WRForum = {
-    html: html, bind: bind, leave: leave, CFG: CFG, len: len, _FB: FB,
+    html: html, bind: bind, leave: leave, CFG: CFG, len: len, glen: glen, _FB: FB,
     get state() { return st; }, get open() { return cur; },
     /* e2e：換成假後端（be＝同 FB() 介面，另加 uid()、profile()、admin、setNick）；pick＝回傳 Promise<File[]> 的函式 */
     _mock: function (be, pick) { mocked = true; BE = be; pickHook = pick || null; st.profs = {}; st.cats = []; st.posts = []; st.hidden = []; }
@@ -795,4 +817,6 @@
   var realProf = prof, realAdmin = admin;
   prof = function () { return mocked && BE.profile ? BE.profile() : realProf(); };
   admin = function () { return mocked && 'admin' in BE ? !!BE.admin : realAdmin(); };
+  var realOwner = owner;
+  owner = function () { return mocked ? ('owner' in BE ? !!BE.owner : 'admin' in BE && !!BE.admin) : realOwner(); };
 })(window);
