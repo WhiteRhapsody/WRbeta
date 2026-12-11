@@ -207,7 +207,8 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
             return chain.then(function () { return refs.length; });
           });
         };
-        return wipe('precords').then(function () { return wipe('records'); });
+        var cpP = root.WRApp && root.WRApp.cplayersPurge; // v4.6.0：教練「我的選手」（users/{uid}/cplayers/*/recs/*）也一起刪
+        return (cpP ? cpP() : Promise.resolve()).then(function () { return wipe('precords'); }).then(function () { return wipe('records'); });
       }).then(function (n) {
         return M.F.deleteDoc(M.F.doc(db, 'users', uid)).then(function () { return M.U.deleteUser(u); }).then(function () {
           try { localStorage.removeItem(LS_META); localStorage.removeItem(LS_TOMB); localStorage.removeItem('wr_prec_meta_v1:' + uid); localStorage.removeItem('wr_prec_tomb_v1:' + uid); } catch (e) {}

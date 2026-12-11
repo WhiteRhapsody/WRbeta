@@ -16,7 +16,7 @@
     sync();
   };
   // 其他模組可以登記自己的關閉方式（例如說明泡泡）：最後登記的先關
-  var extra = [];
+  var extra = [], base = null;
   function push(id, closer) { drop(id); extra.push({ id: id, close: closer }); sync(); }
   function drop(id) { extra = extra.filter(function (x) { return x.id !== id; }); sync(); }
   function vis(el) { return !!el && !el.hidden && el.getClientRects().length > 0; }
@@ -42,6 +42,8 @@
     if (liteBackStep()) return function () { App.setLiteStep(App.liteStep() - 1); };
     while (tabs.length && tabs[tabs.length - 1] === App.curTab) tabs.pop();
     if (tabs.length) return function () { var t = tabs.pop(); fromBack = true; try { App.showTab(t); window.scrollTo(0, 0); } finally { fromBack = false; } };
+    // v4.6.0：教練幫選手記錄時，分頁都退完了＝回到進板畫面的選手詳情（app-pages.js App.coachCtx 設的）
+    if (base) return function () { var f = base; base = null; f(); };
     // v2.9.0：都退完了 → 回首頁（只給返回鍵／返回手勢；左上角「‹」按鈕不因此出現）
     if (hw && App.home) return function () { App.home.show(); };
     return null;
@@ -117,6 +119,6 @@
   D.addEventListener('wheel', wake, { passive: true, capture: true });
   window.addEventListener('resize', placeSoon);
   window.addEventListener('scroll', placeSoon, true);
-  App.back = { push: push, drop: drop, back: back, can: function () { return !!nextStep(); }, sync: sync, get tabs() { return tabs.slice(); }, get depth() { return depth; } };
+  App.back = { push: push, drop: drop, back: back, base: function (f) { base = typeof f === 'function' ? f : null; sync(); }, resetTabs: function () { tabs = []; sync(); }, can: function () { return !!nextStep(); }, sync: sync, get tabs() { return tabs.slice(); }, get depth() { return depth; } };
   sync();
 })(window.WRApp = window.WRApp || {});

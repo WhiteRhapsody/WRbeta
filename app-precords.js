@@ -73,6 +73,7 @@
   }
   /* 加一筆（entry 由 precords.js 的 fromAnalysis／fromSius／fromMatch 做好）；回傳 true＝加進去了 */
   function add(entry) {
+    if (App.coachCtx && App.coachCtx.on()) return App.coachCtx.add(entry); // v4.6.0 教練幫選手記錄：存到那位選手（不進自己的個人紀錄）
     var u = uid(); if (!u) { needLogin(); return false; }
     if (!entry) { App.toast(wrT('prec.nothing')); return false; }
     var r = P.add(load(u), entry, Date.now());
@@ -87,9 +88,10 @@
   /* 按鈕狀態：已加入＝灰掉並寫「已加入」；沒登入照樣可以按（按了跳登入提示） */
   function btnState(b, entry) {
     if (!b) return;
-    var inn = isIn(entry);
+    var cc = App.coachCtx && App.coachCtx.on() ? App.coachCtx : null; // v4.6.0：教練幫選手記錄時，按鈕寫「新增至 ○○ 的紀錄」
+    var inn = cc ? !!(entry && cc.has(entry.key)) : isIn(entry);
     b.disabled = !entry || inn; b.classList.toggle('done', inn);
-    var tx = b.querySelector('.pr-tx') || b; tx.textContent = inn ? wrT('prec.added_short') : wrT('prec.add');
+    var tx = b.querySelector('.pr-tx') || b; tx.textContent = inn ? wrT('prec.added_short') : cc ? wrT('pg.rec_add_for', [cc.player.name]) : wrT('prec.add');
   }
   function anaEntry() { var s = App.anaSummary && App.anaSummary(); return s ? P.fromAnalysis(s) : null; }
   function syncButtons() {

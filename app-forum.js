@@ -251,9 +251,9 @@
     el.innerHTML = inner; A.host.appendChild(el);
     var o = { el: el, kind: kind, from: from || null, onClose: onClose };
     ov.push(o); A.host.classList.add('fm-is-open');
-    if (from && !A.reduce() && el.animate) {
-      var c0 = clipOf(from.getBoundingClientRect());
-      try { el.animate([{ clipPath: c0, opacity: 0.6 }, { clipPath: 'inset(0px 0px 0px 0px round 0px)', opacity: 1 }], { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' }); } catch (er) {}
+    // v4.6.0（White 2026-12-11）：頁面切換不用淡入淡出 → 約 0.15 秒從右滑入；減少動態效果／主題動畫關閉時直接切換
+    if (!(A.motionOff ? A.motionOff() : A.reduce()) && el.animate) {
+      try { el.animate([{ transform: 'translateX(100%)' }, { transform: 'none' }], { duration: 150, easing: 'cubic-bezier(.2,.8,.2,1)' }); } catch (er) {}
     }
     if (App.back) App.back.push('forum-ov', function () { closeOv(); });
     kbOn();
@@ -264,8 +264,8 @@
     if (o.onClose) { try { o.onClose(); } catch (e) {} }
     if (!ov.length) A.host.classList.remove('fm-is-open');
     var from = o.from && D.body.contains(o.from) ? o.from : null;
-    if (!quiet && from && !A.reduce() && o.el.animate) {
-      try { var an = o.el.animate([{ clipPath: 'inset(0px 0px 0px 0px round 0px)', opacity: 1 }, { clipPath: clipOf(from.getBoundingClientRect()), opacity: 0.4 }], { duration: 240, easing: 'cubic-bezier(.4,0,.2,1)' }); an.onfinish = function () { o.el.remove(); }; setTimeout(function () { o.el.remove(); }, 400); } catch (er) { o.el.remove(); }
+    if (!quiet && !(A.motionOff ? A.motionOff() : A.reduce()) && o.el.animate) { // v4.6.0：上一頁＝往右滑出（約 0.15 秒）
+      try { var an = o.el.animate([{ transform: 'none' }, { transform: 'translateX(100%)' }], { duration: 150, easing: 'cubic-bezier(.4,0,.2,1)' }); an.onfinish = function () { o.el.remove(); }; setTimeout(function () { o.el.remove(); }, 400); } catch (er) { o.el.remove(); }
     } else o.el.remove();
     if (App.back) { App.back.drop('forum-ov'); if (ov.length) App.back.push('forum-ov', function () { closeOv(); }); }
     if (!ov.length) kbOff();
