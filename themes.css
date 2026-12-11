@@ -1910,9 +1910,9 @@ html.wr-home,html.wr-home body{overflow:hidden}
 .wr-home .hm-stage.hm-shake{animation:hmShake .17s linear}
 @keyframes hmShake{0%{transform:translate(0,0)}20%{transform:translate(1.6px,-1.2px)}40%{transform:translate(-1.4px,1px)}60%{transform:translate(1px,.8px)}80%{transform:translate(-.6px,-.5px)}100%{transform:translate(0,0)}}
 .wr-home .hm-tg{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
-.wr-home .hm-card{fill:var(--w-paper);stroke:var(--w-stageBd);stroke-width:1;filter:drop-shadow(0 6px 18px rgba(0,0,0,.16))}
+.wr-home .hm-card{fill:url(#hmPaperG);stroke:var(--w-stageBd);stroke-width:1;filter:drop-shadow(0 6px 18px rgba(0,0,0,.16))} /* v4.6.1 發亮漸層（--w-paper 沒變，現在是漸層的中段 Mid）；卡片 1px 邊框與外陰影照 v4.6.0 保留 */
 .wr-home .hm-rw{fill:none;stroke:var(--w-ringW)}
-.wr-home .hm-rw.hm-r1{fill:var(--w-paper)}
+.wr-home .hm-rw.hm-r1{fill:url(#hmPaperG)}
 .wr-home .hm-black{fill:var(--w-black)}
 .wr-home .hm-rb2{fill:none;stroke:var(--w-ringB)}
 .wr-home .hm-num{fill:var(--w-ringW);font-weight:600;font-family:Roboto,Arial,sans-serif}
@@ -1927,6 +1927,22 @@ html.wr-home,html.wr-home body{overflow:hidden}
 .wr-home .hm-ahint{position:absolute;z-index:2;pointer-events:none;text-align:center;color:var(--w-ringB);opacity:.72;font-weight:700;line-height:1.1;white-space:nowrap}
 .wr-home .gone{animation:hmLblOut .3s ease-out forwards}
 @keyframes hmLblOut{to{opacity:0;transform:translateY(-6px) scale(.9)}}
+/* ---------- v4.6.1 首頁裝飾靶：11 款主題都用瞄準鏡式發亮漸層（White 2026-12-12 01:49 開工；規格 wr-theme-fade/home-themes/spec.md）----------
+ * 只改首頁裝飾靶（.wr-home 的 .hm-card／.hm-r1／暗角 .hm-svig）。紙面 Hi→Mid（原紙色，不變）→Edge 放射漸層＋邊緣暗角；
+ * --w-paper／--w-black／--w-ringW／--w-ringB 與環、數字、準心都不動；分析頁、小白單的正式靶面不受影響。
+ * 戰術 HUD／賽博龐克／電子世界的暗角帶各自邊框色相的青光；賽車中性灰；簡約亮色暗角較淡。漸層 stop 在 app-home.js draw() 建立，顏色讀這裡的變數（body 一份簡約亮色預設，各主題覆蓋）。 */
+body{--hm-hi:#FDFAF1;--hm-mid:#f6f3ea;--hm-edge:#D4D0C5;--hm-vm:#595549;--hm-vma:0.16;--hm-ve:#363327;--hm-vea:0.42}
+body.lt-light{--hm-hi:#FDFAF1;--hm-mid:#f6f3ea;--hm-edge:#D4D0C5;--hm-vm:#595549;--hm-vma:0.16;--hm-ve:#363327;--hm-vea:0.42}
+body.lt-sport{--hm-hi:#FDFAF1;--hm-mid:#f4f1e8;--hm-edge:#A3B0C5;--hm-vm:#041335;--hm-vma:0.35;--hm-ve:#01030C;--hm-vea:0.72}
+body.lt-hud{--hm-hi:#FCF9F0;--hm-mid:#f2efe6;--hm-edge:#9AADB0;--hm-vm:#001D28;--hm-vma:0.35;--hm-ve:#010405;--hm-vea:0.72}
+body.lt-glass{--hm-hi:#FDF9F2;--hm-mid:#f3efe8;--hm-edge:#ACACC4;--hm-vm:#130F34;--hm-vma:0.35;--hm-ve:#03020C;--hm-vea:0.72}
+body.lt-cyberpunk{--hm-hi:#F9F6F0;--hm-mid:#efece6;--hm-edge:#98ACB0;--hm-vm:#001D27;--hm-vma:0.35;--hm-ve:#000406;--hm-vea:0.72}
+body.lt-tron{--hm-hi:#F6F8F8;--hm-mid:#eceeee;--hm-edge:#95ACBA;--hm-vm:#001B2D;--hm-vma:0.35;--hm-ve:#000406;--hm-vea:0.72}
+body.lt-piano{--hm-hi:#FCFAF5;--hm-mid:#f2f0eb;--hm-edge:#B2AFA6;--hm-vm:#19160E;--hm-vma:0.35;--hm-ve:#030303;--hm-vea:0.72}
+body.lt-racing{--hm-hi:#FCF9F1;--hm-mid:#f2efe7;--hm-edge:#ADAEAF;--hm-vm:#13161D;--hm-vma:0.35;--hm-ve:#030304;--hm-vea:0.72}
+body.lt-appliance{--hm-hi:#F8FAFA;--hm-mid:#eef0f0;--hm-edge:#AAAFB6;--hm-vm:#111620;--hm-vma:0.35;--hm-ve:#020307;--hm-vea:0.72}
+body.lt-luxury{--hm-hi:#FBF6EB;--hm-mid:#f1ece1;--hm-edge:#ABACB1;--hm-vm:#101526;--hm-vma:0.35;--hm-ve:#02030A;--hm-vea:0.72}
+body.lt-scope{--hm-hi:#e8f2ea;--hm-mid:#c5d8c8;--hm-edge:#8fb8b0;--hm-vm:#022136;--hm-vma:0.35;--hm-ve:#000000;--hm-vea:0.72}
 /* 開槍特效 */
 .wr-home .hm-shock{animation:hmShock .38s cubic-bezier(.15,.7,.3,1) forwards}
 @keyframes hmShock{from{r:var(--r0);opacity:.95;stroke-width:3px}to{r:var(--r1);opacity:0;stroke-width:.5px}}
@@ -2045,7 +2061,7 @@ header .beta{white-space:nowrap} /* v2.9.1：「beta v2.9.1」不拆成兩行（
 
 /* ===================== v2.9.2（White 2026-11-24 10:27「好 做吧」） ===================== */
 /* §7 第 19 項【White 指定】首頁上方深色區塊整個往下延伸到 2 環線（可以蓋到一點靶紙）：高度由 app-home.js draw() 設定；下緣 1px 邊＋陰影（APP製作仔照 19_*.png） */
-.wr-home .hm-band{position:absolute;left:0;right:0;top:0;z-index:3;pointer-events:auto;background:var(--w-page0,#ecebe6);background:var(--w-page);background-attachment:fixed;border-bottom:1px solid var(--w-cardBd);box-shadow:0 6px 14px -6px rgba(0,0,0,.35)}
+.wr-home .hm-band{position:absolute;left:0;right:0;top:0;z-index:3;pointer-events:auto;background:var(--w-page0,#ecebe6);background:var(--w-page);background-attachment:fixed;border-bottom:0;box-shadow:none;-webkit-mask-image:linear-gradient(180deg,#000 0,#000 calc(100% - 56px),transparent 100%);mask-image:linear-gradient(180deg,#000 0,#000 calc(100% - 56px),transparent 100%)} /* v4.6.1 拿掉硬線與陰影，最後 56px 柔柔淡進靶紙 */
 
 /* §7 第 20 項（White 選方案 B）標題列一排：首頁鈕＋頭像＋Pro／Lite＋槍種下拉；名字、WRbeta、版本收進頭像選單。只在登入會員（有頭像鈕）時改，登出時照舊。 */
 body.has-member header{gap:8px}
@@ -2867,13 +2883,11 @@ body.lt-cyberpunk #tab-analysis #anaMods .ana-card.has-ic,body.lt-cyberpunk #tab
 /* ---------- v3.5.0 正式靶面外圈淡出（瞄準鏡、鋼琴烤漆與霧面、精密精品；規格 wr-theme-fade/spec.md）----------
  * 紙已在 SVG 裡淡進背景（app-base.js drawTarget），這裡拿掉主題原本的靶紙硬邊框、陰影和框底色，不用 overflow 硬裁出方框邊。 */
 #tab-analysis .ana-box:has(>svg.target.tg-fade),.svgwrap:has(>svg.target.tg-fade){background:transparent;border-color:transparent;box-shadow:none}
-/* v3.5.0 瞄準鏡首頁：裝飾靶冰青發亮（v1）＋靶心後方冰青光暈；上方黑底照舊在 2 環線附近淡出 */
-.wr-home .hm-svig{display:none;pointer-events:none}
-body.lt-scope .wr-home .hm-svig{display:inline;fill:url(#hmScopeV)}
-body.lt-scope .wr-home .hm-card,body.lt-scope .wr-home .hm-rw.hm-r1{fill:url(#hmScopeG)}
+/* v3.5.0 瞄準鏡首頁：裝飾靶冰青發亮（v1）＋靶心後方冰青光暈；v4.6.1 起漸層與暗角改成全主題共用（見下面 --hm-* 變數），這裡只留瞄準鏡自己的冰青光暈、數字字重和上方黑底 */
+.wr-home .hm-svig{display:inline;pointer-events:none;fill:url(#hmPaperV)}
 body.lt-scope .wr-home .hm-card{stroke:none;filter:drop-shadow(0 0 22px rgba(139,224,226,.35))}
 body.lt-scope .wr-home .hm-num{font-weight:600}
-body.lt-scope .wr-home .hm-band{background:linear-gradient(180deg,#000 0,#000 calc(100% - 56px),rgba(0,0,0,0) 100%);border-bottom:0;box-shadow:none}
+body.lt-scope .wr-home .hm-band{background:#000;border-bottom:0;box-shadow:none} /* v4.6.1 雙子 PR #34：黑色底＋沿用基底 .hm-band 的 mask，最後 56px 柔和淡出 */
 /* ---------- v3.5.0 十字線配色（White 2026-12-05 14:18 確認「各主題用自己的十字線專屬色」；規格 wr-crosshair-colors/spec.md）----------
  * 首頁按住瞄準（.hm-xh）、全域按壓十字線（.wr-xh）、分析／預報／對照拖曳預覽（previewMark）三處共用 --xh-*；每套主題一色＋深色細描邊（--xh-halo／--xh-halo-w）。
  * 主色按鈕上的備用色 .wr-xh.alt 維持現狀；精簡版（Lite）沿用原本的設定（:not(.lite)）。 */

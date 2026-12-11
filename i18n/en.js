@@ -2285,7 +2285,9 @@
   "home.v460_2": "New My athletes page for coaches: add athletes by WR member ID or by name, and save analysis and score slip records for them.",
   "home.v460_3": "Judge page gets Rules in effect (under construction); News page gets Domestic news and International news.",
   "home.v460_4": "Back always returns to the page you came from — the on-screen button, the phone back key and the back gesture all behave the same and never exit the app.",
-  "home.v460_5": "Page changes now slide quickly instead of fading; long titles wrap instead of being cut off."
+  "home.v460_5": "Page changes now slide quickly instead of fading; long titles wrap instead of being cut off.",
+  "home.v461_1": "The home-screen target now glows: bright in the middle, fading darker toward the edges with a soft vignette, in all 11 themes.",
+  "home.v461_2": "The hard line and shadow under the home header area are gone; the header now fades softly into the target."
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = D["en"];
 })(typeof globalThis !== 'undefined' ? globalThis : this);
