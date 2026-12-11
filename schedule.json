@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-11",
+ "updated": "2026-12-12",
  "note": "WRbeta 賽程佈告（v4.4.0 起；v4.5.0 排名賽各站分開、讀 PDF 補日期）。只放查得到官方出處的賽事；每天由例行工作更新。欄位：title, start(YYYY-MM-DD), end, place, url(https), src。",
  "dom": [
   {"title": "115年1月份全國射擊排名賽－東區", "start": "2026-01-16", "end": "2026-01-16", "place": "臺東體中", "url": "https://www.shootingsport.org.tw/m/404-1713-124681.php?Lang=zh-tw", "src": "CTSA"},
@@ -159,7 +159,7 @@
   {"title": "ISSF World Cup Shotgun", "start": "2027-03-11", "end": "2027-03-20", "place": "Acapulco, Mexico", "url": "https://www.issf-sports.org/competitions/3463", "src": "ISSF"},
   {"title": "European Qualification Tournament 25m/50m", "start": "2027-03-13", "end": "2027-03-20", "place": "Granada, Spain", "url": "https://www.esc-shooting.org/events/european-qualification-tournament-25m50m-893", "src": "ESC"},
   {"title": "European Qualification Tournament Shotgun", "start": "2027-03-27", "end": "2027-04-04", "place": "Malakasa, Greece", "url": "https://www.esc-shooting.org/events/european-qualification-tournament-shotgun-897", "src": "ESC"},
-  {"title": "ISSF Grand Prix Shotgun", "start": "2027-04-01", "end": "2027-04-09", "place": "Izmir, Türkiye", "url": "https://www.issf-sports.org/competitions/3464", "src": "ISSF"},
+  {"title": "ISSF Grand Prix Shotgun", "start": "2027-04-01", "end": "2027-04-09", "place": "Fethiye, TUR", "url": "https://www.asia-shooting.org/event/issf-grand-prix-shotgun-3/", "src": "ASC"},
   {"title": "19th APRIL 6th International Shooting Competition", "start": "2027-04-02", "end": "2027-04-04", "place": "Sarajevo, Bosnia and Herzegovina", "url": "https://www.issf-sports.org/competitions/3601", "src": "ISSF"},
   {"title": "2027 European Youth League Championship | West Region", "start": "2027-04-08", "end": "2027-04-11", "place": "Ljubljana, Slovenia", "url": "https://www.esc-shooting.org/events/2027-european-youth-league-championship-west-region", "src": "ESC"},
   {"title": "ISSF Junior World Cup Shotgun", "start": "2027-04-10", "end": "2027-04-19", "place": "Athens, Greece", "url": "https://www.issf-sports.org/competitions/3465", "src": "ISSF"},
@@ -177,9 +177,11 @@
   {"title": "25th Aarhus MASTERS", "start": "2027-06-17", "end": "2027-06-20", "place": "Aarhus, Denmark", "url": "https://www.issf-sports.org/competitions/3617", "src": "ISSF"},
   {"title": "ISSF Junior World Cup Rifle / Pistol / Shotgun", "start": "2027-06-19", "end": "2027-06-27", "place": "Suhl, Germany", "url": "https://www.issf-sports.org/competitions/3470", "src": "ISSF"},
   {"title": "2027 European Championship Shotgun U18", "start": "2027-06-28", "end": "2027-07-04", "place": "Brno, Czechia", "url": "https://www.esc-shooting.org/events/2027-european-championship-shotgun-u18", "src": "ESC"},
+  {"title": "ISSF Grand Prix Shotgun", "start": "2027-07-01", "end": "2027-07-09", "place": "Izmir, Türkiye", "url": "https://www.issf-sports.org/competitions/3464", "src": "ISSF"},
   {"title": "2027 European Championship Moving Target 10/50m", "start": "2027-07-05", "end": "2027-07-11", "place": "Inkoo, Finland", "url": "https://www.esc-shooting.org/events/2027-european-championship-moving-target-25-50m", "src": "ESC"},
   {"title": "Kuwait Emir Cup Shotgun", "start": "2027-07-05", "end": "2027-07-18", "place": "Todi, Italy", "url": "https://www.issf-sports.org/competitions/3600", "src": "ISSF"},
   {"title": "ISSF World Cup Rifle / Pistol", "start": "2027-07-15", "end": "2027-07-23", "place": "Baku, Azerbaijan", "url": "https://www.issf-sports.org/competitions/3471", "src": "ISSF"},
+  {"title": "ISSF World Tour Target Sprint", "start": "2027-07-16", "end": "2027-07-18", "place": "Ashbourne, Great Britain", "url": "https://www.issf-sports.org/competitions/3619", "src": "ISSF"},
   {"title": "XX Pan American Games", "start": "2027-07-23", "end": "2027-08-08", "place": "Lima, Peru", "url": "https://www.issf-sports.org/competitions/3525", "src": "ISSF"},
   {"title": "2027 European Youth Olympic Festival Rifle/Pistol/Shotgun", "start": "2027-07-24", "end": "2027-08-01", "place": "Porpetto, Italy", "url": "https://www.esc-shooting.org/events/2027-european-youth-olympic-festival-rifle-pistol-shotgun", "src": "ESC"},
   {"title": "2027 25m Lapua European Cup | Third Qualification Round", "start": "2027-07-30", "end": "2027-08-01", "place": "Tallinn, Estonia", "url": "https://www.esc-shooting.org/events/2027-25m-lapua-european-cup-third-qualification-round", "src": "ESC"},
