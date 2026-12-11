@@ -12,7 +12,7 @@
   'use strict';
   var D = document, App = W.WRApp = W.WRApp || {};
   var CFG = {
-    titleMax: 30, bodyMax: 500, cmMax: 500, catMax: 12, nickMax: 12, photosMax: 2, postGap: 60, cmGap: 15, pageSize: 20, cmLimit: 100,
+    titleMax: 30, bodyMax: 500, cmMax: 500, catMax: 12, nickMax: 12, photosMax: 2, postGap: 60, cmGap: 15, pageSize: 20, cmLimit: 100, cmShard: 200,
     imgTarget: 300 * 1024, imgHard: 700 * 1024, thumbTarget: 20 * 1024, imgSide: 1600, thumbSide: 360,
     inlineDepth: 3,          // 待確認：畫面上直接顯示幾層，更深的走「查看更多回覆」（同一套樣式）
     likeOwnComment: false,   // 待確認：SPEC 只禁止讚自己的文章；這版留言也禁止
@@ -365,24 +365,30 @@
       }
     });
   }
+  // v4.4.1：留言放在分片（每份最多 200 則），打開文章＝文章 1＋分片 cmN 份＋自己的投票 2 份；不再逐則讀投票
   function loadPost() {
-    var p = cur.post, c0 = cur;
+    var p = cur.post, c0 = cur, dm = null;
     var jobs = [
-      BE.post(p.id).then(function (x) { if (x && c0 === cur) { cur.post = x; syncList(x); } }, function () {}),
-      BE.comments(p.id, { admin: admin(), uid: me() }).then(function (a) { if (c0 === cur) cur.cms = a; }, function (e) { if (c0 === cur) { cur.cms = []; fail(e); } }),
-      BE.myVote(p.id, '').then(function (v) { if (c0 === cur) cur.votes.p = v; }, function () {})
+      BE.post(p.id).then(function (x) { if (x && c0 === cur) { cur.post = x; syncList(x); } return x; }, function () { return null; }).then(function (x) {
+        return BE.comments(p.id, { admin: admin(), uid: me(), post: x || p }).then(function (a) { if (c0 === cur) cur.cms = a; }, function (e) { if (c0 === cur) { cur.cms = []; fail(e); } });
+      }),
+      BE.myVotes(p.id).then(function (v) { if (c0 !== cur) return; cur.votes.p = v.p || 0; Object.keys(v.c || {}).forEach(function (k) { cur.votes[k] = v.c[k]; }); }, function () {})
     ];
     if (p.photos > 0) jobs.push(BE.imgs(p.id, p.photos > 1 ? ['t0', 't1'] : ['t0']).then(function (m) { if (c0 === cur) cur.thumbs = m; }, function () {}));
     if (admin()) {
       jobs.push(BE.dislikes(p.id, '').then(function (n) { if (c0 === cur) cur.dis.p = n; }, function () {}));
+      jobs.push(BE.cmDislikes(p.id).then(function (m) { dm = m || {}; }, function () {}));
       jobs.push(BE.reportCount(p.id).then(function (n) { if (c0 === cur) cur.rep = n; }, function () {}));
     }
     Promise.all(jobs).then(function () {
       if (c0 !== cur) return;
       cur.loaded = true;
+      if (dm) cur.cms.forEach(function (c) { if (!c._L) cur.dis[c.id] = dm[c.id] || 0; });
       return loadProfs([p.uid, me()].concat(cur.cms.map(function (c) { return c.uid; }))).then(function () {
         if (c0 !== cur) return; paintPost();
-        var ids = cur.cms.filter(function (c) { return c.status === 'visible'; }).map(function (c) { return c.id; });
+        // 只有 v4.4.0 舊留言（子集合）才需要逐則讀自己的票、倒讚數
+        var ids = cur.cms.filter(function (c) { return c._L && c.status === 'visible'; }).map(function (c) { return c.id; });
+        if (!ids.length) return;
         return Promise.all(ids.map(function (id) {
           return Promise.all([BE.myVote(p.id, id).then(function (v) { cur.votes[id] = v; }, function () {}), admin() ? BE.dislikes(p.id, id).then(function (n) { cur.dis[id] = n; }, function () {}) : null]);
         })).then(function () { if (c0 === cur) paintPost(true); });
@@ -433,9 +439,10 @@
     if (to === 1 && tgt.uid === me() && (!cid || !CFG.likeOwnComment)) { toast(wrT(cid ? 'forum.no_self_like_cm' : 'forum.no_self_like')); return; }
     var delta = (to === 1 ? 1 : 0) - (from === 1 ? 1 : 0);
     cur.votes[key] = to; tgt.likeCount = (tgt.likeCount || 0) + delta; paintPost(true);
-    BE.vote(p.id, cid, from, to).then(function () {
+    BE.vote(p.id, cid, from, to, cid && !tgt._L ? tgt._s : '').then(function () {
       if (!cid) syncList(p);
-      if (admin()) BE.dislikes(p.id, cid).then(function (n) { cur.dis[key] = n; paintPost(true); }, function () {});
+      if (admin() && cid && !tgt._L) { cur.dis[key] = Math.max(0, (cur.dis[key] || 0) + (to === -1 ? 1 : 0) - (from === -1 ? 1 : 0)); paintPost(true); }
+      else if (admin()) BE.dislikes(p.id, cid).then(function (n) { cur.dis[key] = n; paintPost(true); }, function () {});
     }, function (e) { cur.votes[key] = from; tgt.likeCount -= delta; paintPost(true); fail(e); });
   }
 
@@ -450,7 +457,7 @@
     if (parentId && (!parent || parent.status !== 'visible')) { toast(wrT('forum.cm_parent_gone')); return; }
     var pf = prof() || {};
     btn.disabled = true;
-    BE.addComment(p.id, { body: body, parent: parentId, depth: parent ? (parent.depth || 0) + 1 : 0, mid: pf.mid, nick: myNick(pf) }).then(function (c) {
+    BE.addComment(p.id, { body: body, parent: parentId, depth: parent ? (parent.depth || 0) + 1 : 0, ps: parent ? (parent._L ? 'L' : parent._s) : '', mid: pf.mid, nick: myNick(pf) }).then(function (c) {
       st.rate.lastCm = Date.now();
       cur.cms.push(c); p.commentCount = (p.commentCount || 0) + 1; if (parent) parent.replyCount = (parent.replyCount || 0) + 1;
       cur.to = null; ta.value = ''; syncList(p); paintPost(); toast(wrT('forum.cm_sent'));
@@ -479,7 +486,7 @@
   }
   function setStatus(cid, t, s) {
     var p = cur.post;
-    BE.setStatus(p.id, cid, s).then(function () {
+    BE.setStatus(p.id, cid, s, cid ? t : null).then(function () {
       t.status = s; toast(wrT({ deleted: 'forum.st_deleted', hidden: 'forum.st_hidden', visible: 'forum.st_visible' }[s]));
       if (!cid) { syncList(p); if (s === 'deleted') closeOv(); else paintPost(); } else paintPost();
     }, fail);
@@ -638,8 +645,17 @@
     function norm(d) { var x = d.data(); x.id = d.id; x.created = ms(x.created); return x; }
     function q(c, cs) { return F().getDocs(F().query.apply(null, [c].concat(cs))); }
     function cnt(c, cs) { return F().getCountFromServer(F().query.apply(null, [c].concat(cs))).then(function (s) { return s.data().count; }); }
+    function legacyCms(pid, o) { // v4.4.0 舊留言（子集合）：沿用舊查詢，標 _L
+      var f = F(), c = col('forumPosts', pid, 'comments');
+      var mk = function (d) { var x = norm(d); x._L = true; return x; };
+      if (o.admin) return q(c, [f.orderBy('created'), f.limit(CFG.cmLimit)]).then(function (s) { return s.docs.map(mk); });
+      return Promise.all([q(c, [f.where('status', '==', 'visible'), f.orderBy('created'), f.limit(CFG.cmLimit)]), q(c, [f.where('uid', '==', o.uid), f.limit(CFG.cmLimit)])]).then(function (r) {
+        var m = {}; r[0].docs.concat(r[1].docs).forEach(function (d) { var x = mk(d); if (x.status !== 'deleted') m[x.id] = x; });
+        return Object.keys(m).map(function (k) { return m[k]; });
+      });
+    }
     function vref(pid, cid) { return cid ? dr('forumPosts', pid, 'comments', cid, 'votes', C().uid) : dr('forumPosts', pid, 'votes', C().uid); }
-    return {
+    var this0 = {
       uid: function () { var c = W.WRCloud && W.WRCloud.fb(); return c ? c.uid : null; },
       cats: function () { return P(function () { return q(col('forumCats'), [F().orderBy('n', 'desc'), F().limit(50)]).then(function (s) { return s.docs.map(function (d) { var x = d.data(); return { k: d.id, name: x.name, n: x.n || 0 }; }); }); }); },
       list: function (o) {
@@ -654,32 +670,73 @@
       post: function (pid) { return P(function () { return F().getDoc(dr('forumPosts', pid)).then(function (d) { return d.exists() ? norm(d) : null; }); }); },
       imgs: function (pid, ids) { return P(function () { var m = {}; return Promise.all(ids.map(function (i) { return F().getDoc(dr('forumPosts', pid, 'img', i)).then(function (d) { if (d.exists()) m[i] = d.data().d; }); })).then(function () { return m; }); }); },
       myVote: function (pid, cid) { return P(function () { return F().getDoc(vref(pid, cid)).then(function (d) { return d.exists() ? d.data().v : 0; }); }); },
-      vote: function (pid, cid, from, to) {
+      // 文章的票＋本篇全部留言的票（cmv 一份）＝2 次讀取
+      myVotes: function (pid) {
         return P(function () {
-          var f = F(), b = f.writeBatch(C().db), v = vref(pid, cid), delta = (to === 1 ? 1 : 0) - (from === 1 ? 1 : 0);
+          return Promise.all([F().getDoc(vref(pid, '')), F().getDoc(dr('forumPosts', pid, 'cmv', C().uid))]).then(function (r) {
+            return { p: r[0].exists() ? r[0].data().v : 0, c: r[1].exists() ? (r[1].data().c || {}) : {} };
+          });
+        });
+      },
+      // s＝留言所在分片（空字串＝文章或 v4.4.0 舊留言）
+      vote: function (pid, cid, from, to, s) {
+        return P(function () {
+          var f = F(), b = f.writeBatch(C().db), delta = (to === 1 ? 1 : 0) - (from === 1 ? 1 : 0);
+          if (cid && s) {
+            var cv = {}; cv[cid] = to === 0 ? f.deleteField() : to;
+            b.set(dr('forumPosts', pid, 'cmv', C().uid), { c: cv, op: { cid: cid, s: s }, at: f.serverTimestamp() }, { merge: true });
+            if (delta) { var u = { op: { k: 'vote', cid: cid } }; u['c.' + cid + '.likeCount'] = f.increment(delta); b.update(dr('forumPosts', pid, 'cm', s), u); }
+            return b.commit();
+          }
+          var v = vref(pid, cid);
           if (to === 0) b.delete(v); else b.set(v, { v: to, at: f.serverTimestamp() });
           if (delta) b.update(cid ? dr('forumPosts', pid, 'comments', cid) : dr('forumPosts', pid), { likeCount: f.increment(delta) });
           return b.commit();
         });
       },
+      // 分片 s0…s(cmN-1) 一次讀完；隱藏／刪除的內文另外從 cmOff 補（只有作者、管理員讀得到）；
+      // commentCount 比分片裡的則數多 → 還有 v4.4.0 舊留言（子集合），照舊查詢一起顯示（標 _L）
       comments: function (pid, o) {
         return P(function () {
-          var f = F(), c = col('forumPosts', pid, 'comments');
-          if (o.admin) return q(c, [f.orderBy('created'), f.limit(CFG.cmLimit)]).then(function (s) { return s.docs.map(norm); });
-          return Promise.all([q(c, [f.where('status', '==', 'visible'), f.orderBy('created'), f.limit(CFG.cmLimit)]), q(c, [f.where('uid', '==', o.uid), f.limit(CFG.cmLimit)])]).then(function (r) {
-            var m = {}; r[0].docs.concat(r[1].docs).forEach(function (d) { var x = norm(d); if (x.status !== 'deleted') m[x.id] = x; });
-            return Object.keys(m).map(function (k) { return m[k]; });
+          var f = F();
+          return (o.post && o.post.cmN != null ? Promise.resolve(o.post) : this0.post(pid)).then(function (post) {
+            post = post || {};
+            var n = post.cmN || 0, ids = []; for (var i = 0; i < n; i++) ids.push('s' + i);
+            return Promise.all(ids.map(function (sid) { return f.getDoc(dr('forumPosts', pid, 'cm', sid)); })).then(function (ds) {
+              var all = [];
+              ds.forEach(function (d, i) { if (!d.exists()) return; var c = d.data().c || {}; Object.keys(c).forEach(function (k) { var x = Object.assign({}, c[k]); x.id = k; x._s = ids[i]; x.created = ms(x.created); all.push(x); }); });
+              var keep = all.filter(function (x) { return x.status === 'visible' || o.admin || (x.uid === o.uid && x.status === 'hidden'); });
+              var offs = keep.filter(function (x) { return x.status !== 'visible'; }).map(function (x) {
+                return f.getDoc(dr('forumPosts', pid, 'cmOff', x.id)).then(function (d) { if (d.exists()) x.body = d.data().body; }, function () {});
+              });
+              var legacy = (post.commentCount || 0) > all.length ? legacyCms(pid, o) : Promise.resolve([]);
+              return Promise.all([legacy].concat(offs)).then(function (r) { return keep.concat(r[0]).sort(function (a, b) { return a.created - b.created; }); });
+            });
           });
         });
       },
+      // 新增：transaction 讀文章 cmN＋最後一份分片；滿 200 則（或還沒有分片）就開新的一份並 cmN +1；同時有人寫會自動重試
       addComment: function (pid, d) {
         return P(function () {
-          var f = F(), b = f.writeBatch(C().db), r = f.doc(col('forumPosts', pid, 'comments')), me0 = C().uid;
-          var c = { uid: me0, mid: d.mid, nick: d.nick, body: d.body, parent: d.parent || '', depth: d.depth || 0, likeCount: 0, replyCount: 0, status: 'visible', created: f.serverTimestamp() };
-          b.set(r, c); b.set(dr('forumRate', me0), { lastCm: f.serverTimestamp() }, { merge: true });
-          b.update(dr('forumPosts', pid), { commentCount: f.increment(1) });
-          if (d.parent) b.update(dr('forumPosts', pid, 'comments', d.parent), { replyCount: f.increment(1) });
-          return b.commit().then(function () { var x = Object.assign({}, c); x.id = r.id; x.created = Date.now(); return x; });
+          var f = F(), me0 = C().uid, cid = f.doc(col('forumPosts', pid, 'cm')).id, pr = dr('forumPosts', pid);
+          var e = { uid: me0, mid: d.mid, nick: d.nick, body: d.body, parent: d.parent || '', depth: d.depth || 0, likeCount: 0, status: 'visible', created: f.serverTimestamp() };
+          var op = { k: 'add', cid: cid, ps: d.parent ? (d.ps || '') : '' }, sid = '';
+          return f.runTransaction(C().db, function (tx) {
+            return tx.get(pr).then(function (ps) {
+              if (!ps.exists()) throw { code: 'not-found' };
+              var n = ps.data().cmN || 0;
+              return (n > 0 ? tx.get(dr('forumPosts', pid, 'cm', 's' + (n - 1))) : Promise.resolve(null)).then(function (last) {
+                var pu = { commentCount: f.increment(1) };
+                if (last && last.exists() && Object.keys(last.data().c || {}).length < CFG.cmShard) {
+                  sid = 's' + (n - 1); var u = { op: op }; u['c.' + cid] = e; tx.update(dr('forumPosts', pid, 'cm', sid), u);
+                } else {
+                  sid = 's' + n; var cc = {}; cc[cid] = e; tx.set(dr('forumPosts', pid, 'cm', sid), { c: cc, op: op }); pu.cmN = f.increment(1);
+                }
+                tx.update(pr, pu);
+                tx.set(dr('forumRate', me0), { lastCm: f.serverTimestamp() }, { merge: true });
+              });
+            });
+          }).then(function () { var x = Object.assign({}, e); x.id = cid; x._s = sid; x.created = Date.now(); return x; });
         });
       },
       addPost: function (d) {
@@ -687,7 +744,7 @@
           var f = F(), me0 = C().uid, k = d.cat.toLowerCase();
           var go = function (exists) {
             var b = f.writeBatch(C().db), r = f.doc(col('forumPosts'));
-            b.set(r, { uid: me0, mid: d.mid, nick: d.nick, cat: d.cat, catKey: k, title: d.title, body: d.body, photos: d.photos.length, status: 'visible', likeCount: 0, commentCount: 0, created: f.serverTimestamp() });
+            b.set(r, { uid: me0, mid: d.mid, nick: d.nick, cat: d.cat, catKey: k, title: d.title, body: d.body, photos: d.photos.length, status: 'visible', likeCount: 0, commentCount: 0, cmN: 0, created: f.serverTimestamp() });
             d.photos.forEach(function (ph, i) { b.set(dr('forumPosts', r.id, 'img', 'p' + i), { d: ph.full }); b.set(dr('forumPosts', r.id, 'img', 't' + i), { d: ph.thumb }); });
             b.set(dr('forumRate', me0), { lastPost: f.serverTimestamp() }, { merge: true });
             if (exists) b.update(dr('forumCats', k), { n: f.increment(1) }); else b.set(dr('forumCats', k), { name: d.cat, n: 1 });
@@ -696,8 +753,28 @@
           return f.getDoc(dr('forumCats', k)).then(function (s) { return go(s.exists()).catch(function (e) { if (!s.exists() && errOf(e) === 'permission-denied') return go(true); throw e; }); }); // 同時有人建同一個新分類 → 改成 +1 再試一次
         });
       },
-      setStatus: function (pid, cid, s) { return P(function () { return F().updateDoc(cid ? dr('forumPosts', pid, 'comments', cid) : dr('forumPosts', pid), { status: s }); }); },
+      // 分片留言：隱藏（管理員）／刪除（作者）時把內文搬進 cmOff、分片裡清空；恢復時搬回來、刪掉 cmOff
+      setStatus: function (pid, cid, s, c) {
+        return P(function () {
+          var f = F();
+          if (!cid || !c || c._L || !c._s) return f.updateDoc(cid ? dr('forumPosts', pid, 'comments', cid) : dr('forumPosts', pid), { status: s });
+          var b = f.writeBatch(C().db), sh = dr('forumPosts', pid, 'cm', c._s), off = dr('forumPosts', pid, 'cmOff', cid), u = { op: { k: 'st', cid: cid } };
+          u['c.' + cid + '.status'] = s;
+          if (c.status === 'visible') { b.set(off, { uid: c.uid, body: c.body, s: c._s }); u['c.' + cid + '.body'] = ''; }
+          else if (s === 'visible') { u['c.' + cid + '.body'] = c.body; b.delete(off); }
+          b.update(sh, u);
+          return b.commit();
+        });
+      },
       report: function (pid, cid, reason) { return P(function () { var u = C().uid; return F().setDoc(dr('forumReports', pid + '_' + (cid || 'p') + '_' + u), { uid: u, pid: pid, cid: cid || '', reason: reason, created: F().serverTimestamp() }); }); },
+      // 管理員：列出本篇全部 cmv（每位投過票的人一份），算各則留言的倒讚數；倒讚數不存在任何地方
+      cmDislikes: function (pid) {
+        return P(function () {
+          return q(col('forumPosts', pid, 'cmv'), [F().limit(500)]).then(function (sn) {
+            var m = {}; sn.docs.forEach(function (d) { var c = d.data().c || {}; Object.keys(c).forEach(function (k) { if (c[k] === -1) m[k] = (m[k] || 0) + 1; }); }); return m;
+          });
+        });
+      },
       dislikes: function (pid, cid) { return P(function () { return cnt(cid ? col('forumPosts', pid, 'comments', cid, 'votes') : col('forumPosts', pid, 'votes'), [F().where('v', '==', -1)]); }); },
       reportCount: function (pid) { return P(function () { return cnt(col('forumReports'), [F().where('pid', '==', pid)]); }); },
       reports: function () { return P(function () { return q(col('forumReports'), [F().orderBy('created', 'desc'), F().limit(50)]).then(function (s) { return s.docs.map(norm); }); }); },
@@ -705,10 +782,11 @@
       profiles: function (uids) { return P(function () { var m = {}; return Promise.all(uids.map(function (u) { return F().getDoc(dr('profiles', u)).then(function (d) { m[u] = d.exists() ? d.data() : null; }, function () {}); })).then(function () { return m; }); }); },
       rate: function () { return P(function () { return F().getDoc(dr('forumRate', C().uid)).then(function (d) { var x = d.exists() ? d.data() : {}; return { lastPost: ms(x.lastPost), lastCm: ms(x.lastCm) }; }); }); }
     };
+    return this0;
   }
 
   W.WRForum = {
-    html: html, bind: bind, leave: leave, CFG: CFG, len: len,
+    html: html, bind: bind, leave: leave, CFG: CFG, len: len, _FB: FB,
     get state() { return st; }, get open() { return cur; },
     /* e2e：換成假後端（be＝同 FB() 介面，另加 uid()、profile()、admin、setNick）；pick＝回傳 Promise<File[]> 的函式 */
     _mock: function (be, pick) { mocked = true; BE = be; pickHook = pick || null; st.profs = {}; st.cats = []; st.posts = []; st.hidden = []; }

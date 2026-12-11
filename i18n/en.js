@@ -2176,6 +2176,8 @@
   "home.v420_1": "The Judge, Coach, News and Community buttons on the home screen now open their own new entry screens (liquid-metal background), replacing “Coming soon” and the empty coach tabs.",
   "home.v420_2": "Judge has three sections: ISSF rules, competitions worldwide and community; Coach has score-slip scanning, analysis and community; News shows all three competition cards on one screen.",
   "home.v420_3": "The content inside these four screens is still under construction (tapping shows a notice) and the lists are sample data. With the phone in dark mode, these screens turn dark too.",
+  "home.v441_1": "Forum posts open faster: all comments now load at once instead of one by one, using less data.",
+  "home.v441_2": "Comments, replies, likes and dislikes, hiding and deleting work as before; earlier comments are still shown.",
   "home.v440_1": "New Forum: once signed in you can post (up to 2 photos), comment with nested replies, like and dislike; dislike counts are visible to admins only.",
   "home.v440_2": "Community screen redesigned: Forum, domestic/international event schedules and official dispute rulings; the Judge and Coach screens also get the schedule board.",
   "home.v440_3": "Member IDs are now 4–16 characters and fixed once set; a new nickname (change any time) is shown as “nickname @ID” in the forum.",
