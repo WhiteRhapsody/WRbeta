@@ -1,6 +1,6 @@
 /* =====================================================================================
  * v1.6.0 主題系統（themes.css，接在 style.css 後面）
- * - 10 款主題：sport（預設）、hud、light、glass ＋ 新增 cyberpunk、tron、piano、racing、appliance、luxury
+ * - 主題：sport、light、glass、cyberpunk、tron、piano、racing、appliance、luxury、scope（v4.7.0 刪除戰術 HUD，共 10 款）
  * - 每款一組 --w-* 語意變數（取自 docs/analysis_mock 與 docs/theme6 已核可的示意圖），Pro 全部頁面與 Lite 的非預報頁都用它上色
  * - 賽博龐克／電子世界另外重繪靶面（ISSF 幾何不變，見 themefx.js）＋動畫；其他款靶紙維持標準
  * - 字型：只內嵌數字／英文的小型子集（SIL OFL 1.1，見 fonts/OFL.txt），中文一律用系統字
@@ -70,61 +70,7 @@ body.lt-sport{
   --w-navBd:rgba(185,217,235,.4);
   --w-navTx:#9fb6c9;
   --w-fade:rgba(5,20,55,.92)}
-body.lt-hud{
-  --w-page0:#070b10;
-  --w-page:linear-gradient(rgba(25,227,255,.06) 1px,transparent 1px) 0 0/24px 24px,linear-gradient(90deg,rgba(25,227,255,.06) 1px,transparent 1px) 0 0/24px 24px,radial-gradient(90% 30% at 50% 100%,rgba(25,227,255,.18),transparent 70%),linear-gradient(180deg,#070b10,#081420);
-  --w-tx:#dffbff;
-  --w-tx2:#5fbfd2;
-  --w-okc:#4dffb0;
-  --w-bar:rgba(4,14,20,.95);
-  --w-barBd:rgba(25,227,255,.55);
-  --w-barTx:#bff6ff;
-  --w-verBg:#19e3ff;
-  --w-verTx:#04121a;
-  --w-tgBg:rgba(25,227,255,.06);
-  --w-tgBd:rgba(25,227,255,.45);
-  --w-tgTx:#7fe9f8;
-  --w-acc:#19e3ff;
-  --w-accTx:#03141b;
-  --w-accSh:rgba(25,227,255,.55);
-  --w-accTxt:#3ff0ff;
-  --w-vstyle:normal;
-  --w-card:rgba(9,22,32,.85);
-  --w-cardBd:rgba(25,227,255,.55);
-  --w-cardSh:0 0 0 1px rgba(25,227,255,.08),0 0 14px rgba(25,227,255,.14),inset 0 0 16px rgba(25,227,255,.06);
-  --w-glass:rgba(25,227,255,.10);
-  --w-glassBd:rgba(127,243,255,.75);
-  --w-glassSh:0 0 12px rgba(25,227,255,.3);
-  --w-paper:#f2efe6;
-  --w-black:#121619;
-  --w-ringW:#121619;
-  --w-ringB:#e8fdff;
-  --w-stageBd:#19e3ff;
-  --w-stageSh:0 0 18px rgba(25,227,255,.35);
-  --w-box:rgba(4,16,24,.9);
-  --w-boxBd:#19e3ff;
-  --w-boxTx:#dffbff;
-  --w-segBg:rgba(25,227,255,.05);
-  --w-segBd:rgba(25,227,255,.45);
-  --w-rbA:rgba(14,90,115,.92);
-  --w-rbB:rgba(5,40,55,.95);
-  --w-rbBd:#7ff3ff;
-  --w-rbTx:#dffbff;
-  --w-popBg:rgba(4,16,24,.96);
-  --w-popBd:#19e3ff;
-  --w-popTx:#dffbff;
-  --w-qiBg:#19e3ff;
-  --w-qiTx:#03141b;
-  --w-camA:#5cf0ff;
-  --w-camB:#0bb4d6;
-  --w-camBd:#c6faff;
-  --w-camTx:#03141b;
-  --w-camSh:rgba(25,227,255,.6);
-  --w-camRing:rgba(25,227,255,.16);
-  --w-navBg:rgba(4,14,20,.94);
-  --w-navBd:rgba(25,227,255,.6);
-  --w-navTx:#5fbfd2;
-  --w-fade:rgba(7,12,18,.94)}
+
 body.lt-light{
   --w-page0:#ecebe6;
   --w-page:repeating-linear-gradient(90deg,rgba(0,0,0,.018) 0 1px,transparent 1px 3px),linear-gradient(180deg,#f1f0ec,#e6e5df);
@@ -741,7 +687,6 @@ table.ana-st tr.on td{background:var(--w-sel)}table.ana-st tr.sum td{background:
 .ns-a s:nth-child(1),.ns-c s:nth-child(1),.ns-b s{background:var(--w-accTxt)}
 .cloud-card button{min-height:42px}
 
-
 /* ---------- Lite：新 6 款的變數（Lite 預報三步驟、鬼影、底部步驟列、四個資訊方塊） ---------- */
 body.lite:is(.lt-cyberpunk,.lt-tron,.lt-piano,.lt-racing,.lt-appliance,.lt-luxury,.lt-scope){
   --lt-page:var(--w-page);--lt-k:var(--w-tx2);--lt-v:var(--w-tx);--lt-hint:var(--w-tx2);--lt-vstyle:var(--w-vstyle);--lt-vweight:900;--lt-font:var(--w-sans);
@@ -922,7 +867,7 @@ body.lite{--dock-b:calc(var(--step-h,64px) + 10px + env(safe-area-inset-bottom))
 #tab-about .th-grid button{display:grid;grid-template-columns:40px 1fr;grid-template-rows:auto auto;column-gap:9px;align-items:center;text-align:left;min-height:58px;padding:8px 10px;border-radius:14px;
   background:var(--w-glass);border:1.5px solid var(--w-glassBd);color:var(--w-tx);box-shadow:none;font-family:var(--w-sans);cursor:pointer}
 .th-grid .sw{grid-row:1/3;width:40px;height:40px;border-radius:11px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18),0 2px 6px rgba(0,0,0,.3)}
-.th-grid b{font-size:14px;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.th-grid b{font-size:14px;font-weight:800;line-height:1.2;overflow-wrap:anywhere} /* v4.7.0：360 寬「鋼琴烤漆與霧面」會被省略號截掉 → 改成可換行（文字不可超框） */
 .th-grid small{font-size:11px;color:var(--w-tx2);line-height:1.25}
 #tab-about .th-grid button.on{border-color:var(--w-accTxt);box-shadow:0 0 0 3px var(--w-accSh)}
 #tab-about .th-grid button.on b::after{content:" ✓";color:var(--w-accTxt)}
@@ -1186,7 +1131,7 @@ body.on-analysis:not(.lite) #toast,body.lite.on-analysis #toast{bottom:calc(var(
  * v1.7.0「設定/說明」子標籤（設定｜說明）：顏色、材質跟主題（--w-*）；樣式跟功能切換方式
  *   A（與 Lite）＝底線分頁；B＝膠囊；C＝底線分頁＋小圓點（可左右滑）
  * ===================================================================================== */
-.st-head{margin:2px 0 10px}
+.st-head{margin:2px 0 6px} /* v4.7.0：10px→6px，英文設定頁首屏「拍照按鈕回預設」差 2.4px 被導覽列蓋（lock_e2e#1 v280 #6，main 上就壞） */
 .st-tabs{position:relative;display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--w-line);isolation:isolate}
 .st-tabs button{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:7px;min-height:48px;padding:6px 8px;border:0;border-radius:0;background:none;box-shadow:none;
   color:var(--w-tx2);font-size:15.5px;font-weight:800;font-family:var(--w-sans);cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:color .2s}
@@ -1209,7 +1154,7 @@ body:not(.lite).nav-b .st-ink{top:4px;bottom:4px;left:4px;width:calc(50% - 4px);
 body:not(.lite).nav-c .st-dots{display:flex}
 /* 各主題的小個性（只改質感，不改結構） */
 body.lt-sport .st-tabs button,body.lt-racing .st-tabs button{font-style:italic}
-body.lt-hud .st-tabs button,body.lt-tron .st-tabs button{letter-spacing:1px}
+body.lt-tron .st-tabs button{letter-spacing:1px}
 body.lt-cyberpunk .st-ink{background:#e8ff1a;box-shadow:2px 0 0 #ff2b8c,-2px 0 0 #00f0ff,0 0 12px rgba(232,255,26,.6)}
 body.lt-cyberpunk .st-tabs button.on{color:#e8ff1a;text-shadow:1.5px 0 #ff2b8c,-1.5px 0 #00f0ff}
 body.lt-cyberpunk:not(.lite).nav-b .st-tabs button.on{color:#14001f;text-shadow:none}
@@ -1311,11 +1256,13 @@ body.lite.lt-light{
 body.lite.lt-light header{background:linear-gradient(180deg,#faf5ea,#ede5d3);border-bottom-color:#d8ceb8}
 
 /*「設定/說明」三個子標籤：設定／帳號／說明 */
-.st-tabs{grid-template-columns:1fr 1fr 1fr}
-.st-ink{width:33.3333%}
-#tab-about[data-sub="acct"] .st-ink{transform:translateX(100%)}
-#tab-about[data-sub="help"] .st-ink{transform:translateX(200%)}
-body:not(.lite).nav-b .st-ink{width:calc((100% - 8px) / 3)}
+/* v4.7.0：多了「主題」＝四個子標籤：設定／主題／帳號／說明（欄數與底線位置由 #tab-about.st-has-extra 的 --st-n／--st-i 決定） */
+.st-tabs{grid-template-columns:1fr 1fr 1fr 1fr}
+.st-ink{width:25%}
+#tab-about[data-sub="theme"] .st-ink{transform:translateX(100%)}
+#tab-about[data-sub="acct"] .st-ink{transform:translateX(200%)}
+#tab-about[data-sub="help"] .st-ink{transform:translateX(300%)}
+body:not(.lite).nav-b .st-ink{width:calc((100% - 8px) / 4)}
 
 /* 帳號（個人畫面） */
 .pf .pf-card{border-radius:14px;padding:12px 14px}
@@ -1803,7 +1750,10 @@ body.lt-cyberpunk #tab-analysis #anaMods .stat.has-ic,body.lt-cyberpunk #tab-ana
 
 /* ---------- v2.6.0「設定/說明」第 4 個子標籤（站長頁；只有站長才出現）：欄數與底線跟著 --st-n／--st-i ---------- */
 #tab-about.st-has-extra .st-tabs{grid-template-columns:repeat(var(--st-n,4),1fr)}
-#tab-about.st-has-extra .st-tabs button{gap:5px;padding:6px 4px}
+#tab-about.st-has-extra .st-tabs button{gap:5px;padding:6px 4px;min-width:0;flex-wrap:wrap;text-align:center}
+/* v4.7.0 文字不超框：四、五個子標籤在窄螢幕／英文放不下時，圖示在上、字在下（可換行），不截字 */
+#tab-about.st-has-extra .st-tabs button span{min-width:0;overflow-wrap:anywhere;line-height:1.15}
+html.wr-lang-en #tab-about.st-has-extra .st-tabs button{font-size:13.5px}
 #tab-about.st-has-extra .st-ink{width:calc(100% / var(--st-n,4));transform:translateX(calc(100% * var(--st-i,0)))}
 body:not(.lite).nav-b #tab-about.st-has-extra .st-ink{width:calc((100% - 8px) / var(--st-n,4))}
 .st-tabs button[hidden],.st-dots i[hidden]{display:none}
@@ -1830,6 +1780,8 @@ body:not(.lite).nav-b #tab-about.st-has-extra .st-ink{width:calc((100% - 8px) / 
 .wr-pin{position:absolute;right:var(--off,-2.5px);bottom:var(--off,-2.5px);width:var(--pin,13.5px);height:var(--pin,13.5px);z-index:3;pointer-events:none;line-height:0;
   filter:drop-shadow(0 calc(var(--pin,13.5px) * .07) 0 #6a4210) drop-shadow(0 calc(var(--pin,13.5px) * .12) 0 #3d2508) drop-shadow(.8px calc(var(--pin,13.5px) * .18) 1.8px rgba(0,0,0,.42))}
 .wr-pin svg{display:block;width:100%;height:100%;overflow:visible}
+/* v4.7.0 副站長銀色徽章：厚度陰影改冷灰（美術仔建議） */
+.wr-pin-vice{filter:drop-shadow(0 calc(var(--pin,13.5px) * .07) 0 #55606e) drop-shadow(0 calc(var(--pin,13.5px) * .12) 0 #3e4753) drop-shadow(.8px calc(var(--pin,13.5px) * .18) 1.8px rgba(0,0,0,.42))}
 .mb-av.sm .wr-pin{--pin:13px;--off:-2.5px}
 .mb-av .wr-pin{--pin:13.5px;--off:-2.5px}
 .mh-av .wr-pin{--pin:15px;--off:-2.8px}
@@ -1934,7 +1886,7 @@ html.wr-home,html.wr-home body{overflow:hidden}
 body{--hm-hi:#FDFAF1;--hm-mid:#f6f3ea;--hm-edge:#D4D0C5;--hm-vm:#595549;--hm-vma:0.16;--hm-ve:#363327;--hm-vea:0.42}
 body.lt-light{--hm-hi:#FDFAF1;--hm-mid:#f6f3ea;--hm-edge:#D4D0C5;--hm-vm:#595549;--hm-vma:0.16;--hm-ve:#363327;--hm-vea:0.42}
 body.lt-sport{--hm-hi:#FDFAF1;--hm-mid:#f4f1e8;--hm-edge:#A3B0C5;--hm-vm:#041335;--hm-vma:0.35;--hm-ve:#01030C;--hm-vea:0.72}
-body.lt-hud{--hm-hi:#FCF9F0;--hm-mid:#f2efe6;--hm-edge:#9AADB0;--hm-vm:#001D28;--hm-vma:0.35;--hm-ve:#010405;--hm-vea:0.72}
+
 body.lt-glass{--hm-hi:#FDF9F2;--hm-mid:#f3efe8;--hm-edge:#ACACC4;--hm-vm:#130F34;--hm-vma:0.35;--hm-ve:#03020C;--hm-vea:0.72}
 body.lt-cyberpunk{--hm-hi:#F9F6F0;--hm-mid:#efece6;--hm-edge:#98ACB0;--hm-vm:#001D27;--hm-vma:0.35;--hm-ve:#000406;--hm-vea:0.72}
 body.lt-tron{--hm-hi:#F6F8F8;--hm-mid:#eceeee;--hm-edge:#95ACBA;--hm-vm:#001B2D;--hm-vma:0.35;--hm-ve:#000406;--hm-vea:0.72}
@@ -2344,7 +2296,6 @@ body.sius-open #toast{z-index:220}
 .sius-row .tm{white-space:nowrap}
 @media (max-width:380px){.sius-colh,.sius-row{grid-template-columns:1.9em minmax(0,.95fr) minmax(0,1.45fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.25fr);gap:3px}.sius-row{padding:0 5px;font-size:12.5px}.sius-colh{padding:4px 5px}.sius-row .tm{font-size:11px;letter-spacing:-.2px}.sius-row .cc em{margin-left:2px}}
 @media (max-width:300px){.sius-scroll{padding:0 8px 14px}.sius-row{font-size:11.5px;padding:0 3px}.sius-colh,.sius-row{gap:2px}}
-
 
 /* v2.9.4 第 24 項：看不出是什麼靶 → 左下「拍下一張寶寶」冒出對話泡泡（White 03:09 手繪草圖；排列白幻仔提議：選項直排、單手好按，看起來像的排第一）。
    面板固定白紙配色（跟小白單面板一樣）；寶寶用主題的拍下一張主色 --w-camB */
@@ -2892,7 +2843,7 @@ body.lt-scope .wr-home .hm-band{background:#000;border-bottom:0;box-shadow:none}
  * 首頁按住瞄準（.hm-xh）、全域按壓十字線（.wr-xh）、分析／預報／對照拖曳預覽（previewMark）三處共用 --xh-*；每套主題一色＋深色細描邊（--xh-halo／--xh-halo-w）。
  * 主色按鈕上的備用色 .wr-xh.alt 維持現狀；精簡版（Lite）沿用原本的設定（:not(.lite)）。 */
 body:not(.lite).lt-sport{--xh-c:#F5A623;--xh-fill:rgba(245,166,35,.42);--xh-halo:rgba(10,14,24,.85);--xh-halo-w:.7px;--xh-glow:rgba(245,166,35,.70)}
-body:not(.lite).lt-hud{--xh-c:#F4F8FB;--xh-fill:rgba(244,248,251,.42);--xh-halo:rgba(4,18,24,.92);--xh-halo-w:1px;--xh-glow:rgba(25,227,255,.6)}
+
 body:not(.lite).lt-light{--xh-c:#C9920A;--xh-fill:rgba(201,146,10,.42);--xh-halo:rgba(28,20,6,.88);--xh-halo-w:.8px;--xh-glow:rgba(201,146,10,.70)}
 body:not(.lite).lt-glass{--xh-c:#C9A8FF;--xh-fill:rgba(201,168,255,.42);--xh-halo:rgba(18,10,36,.88);--xh-halo-w:.8px;--xh-glow:rgba(201,168,255,.70)}
 body:not(.lite).lt-cyberpunk{--xh-c:#F2FF3A;--xh-fill:rgba(242,255,58,.42);--xh-halo:rgba(8,4,16,.9);--xh-halo-w:.8px;--xh-glow:rgba(242,255,58,.70)}
@@ -2952,3 +2903,36 @@ body.lite svg .xh-pv .xh-ph,body.lite svg .xh-pv .xh-poh{display:none}
 .tp-sum .tp-note{margin:6px 0 0;font-size:11.5px;line-height:1.5;color:var(--w-tx2,#5a6672)}
 #siusBody .tp-sum{margin:8px 0}
 .tp-sum{grid-column:1/-1}
+
+/* ========== v4.7.0 主題調整（賽車 1、運動風 1、鋼琴烤漆 2）：放在檔尾，蓋過上面同主題的舊值；ISSF 靶面色、彈著／統計色、--hm-* 漸層、--xh-* 都沒動 ========== */
+/* ---- v4.7.0 賽車 方向 1（輕調「降亮度」）：White 2026-12-12 選定，CSS 原樣取自 Figma仔 /workspace/wr-theme-tune/css/racing_v1.css（規格 spec.md） ---- */
+body.lt-racing{--w-page:repeating-linear-gradient(45deg,rgba(0,0,0,.55) 0 3px,transparent 3px 6px), repeating-linear-gradient(-45deg,rgba(255,255,255,.045) 0 3px,transparent 3px 6px), radial-gradient(80% 30% at 50% 0%,rgba(188,43,16,0.11),transparent 70%), radial-gradient(80% 25% at 50% 100%,rgba(188,77,16,0.12),transparent 70%), linear-gradient(180deg,#1c1d20,#0d0e10);--w-barBd:rgba(188,43,16,0.41);--w-acc:#c32811;--w-accSh:rgba(195,40,17,0.41);--w-accTxt:#f4812e;--w-card:linear-gradient(180deg,rgba(103,18,9,0.34),rgba(44,8,4,0.42));--w-cardBd:rgba(202,43,18,0.48);--w-cardSh:inset 0 1px 0 rgba(240,114,82,0.17),inset 0 0 18px rgba(188,43,16,0.11),0 0 12px rgba(188,43,16,0.12),0 4px 12px rgba(0,0,0,.5);--w-glass:linear-gradient(180deg,rgba(110,20,10,0.45),rgba(52,10,4,0.55));--w-glassBd:rgba(210,52,18,0.54);--w-glassSh:0 0 12px rgba(188,43,16,0.24);--w-stageBd:rgba(202,57,18,0.51);--w-stageSh:0 0 0 3px #232529,0 0 0 4px rgba(202,49,18,0.37),0 0 22px rgba(188,43,16,0.2),0 10px 24px rgba(0,0,0,.6);--w-box:rgba(18,7,4,0.88);--w-boxBd:#ca2f12;--w-segBg:rgba(44,8,4,0.4);--w-segBd:rgba(202,43,18,0.37);--w-rbBd:rgba(210,52,18,0.51);--w-popBg:rgba(19,7,5,0.96);--w-popBd:#ca2f12;--w-camA:#dc7d13;--w-camB:#bc4210;--w-camBd:#f6c997;--w-camTx:#180b02;--w-camSh:rgba(188,77,16,0.51);--w-camRing:rgba(188,77,16,0.19);--w-navBd:rgba(202,43,18,0.44);--w-deco:linear-gradient(90deg,#a6120e 0 33%,#bc4d10 33% 66%,#ffd21a 66%)}
+body.lt-racing{--nv-on-bg:linear-gradient(180deg,#dc7d13,#bc4210);--nv-on-fg:#130802}
+body.lite.lt-racing{--lt-t1:#2b0b06;--lt-t3:#250e08;--lt-stroke:rgba(210,52,18,0.75)}
+body.lt-racing .stat::before{background:#a6120e}
+body.lt-racing .stat .v{color:#f4812e;text-shadow:0 0 10px rgba(188,77,16,0.31)}
+body.lt-racing #tab-analysis .ana-chip{border-color:rgba(210,52,18,0.31)}
+body.lt-racing #tab-analysis .ana-chip.on{background:linear-gradient(180deg,#ca2f12,#90120d);border-color:#eb4915;box-shadow:0 0 14px rgba(188,43,16,0.41)}
+body.lt-racing #tab-analysis .ana-rb:not(.danger){box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 0 12px rgba(188,43,16,0.24),0 6px 14px rgba(0,0,0,.4)}
+body.lt-racing .wr-side{box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 0 12px rgba(188,43,16,0.24)}
+body.lt-racing .wr-cam{box-shadow:inset 0 2px 0 rgba(255,255,255,.5),0 0 26px rgba(188,77,16,0.54),0 0 0 6px rgba(188,77,16,0.17),0 0 0 7px rgba(235,110,23,0.34)}
+body.lt-racing:not(.lite).nav-a .wr-nav-in{box-shadow:0 0 14px rgba(188,43,16,0.17),inset 0 1px 0 rgba(255,255,255,.12)}
+body.lt-racing{--w-camA:#e8903a;--w-camB:#de5f30}
+body.lt-racing .wr-home{--hm-tagC:#f0794a}
+/* ---- v4.7.0 運動風 方向 1（輕調「飽和度 −28%」）：White 2026-12-12 選定，CSS 原樣取自 Figma仔 /workspace/wr-theme-tune/css/sport_v1.css（規格 spec.md） ---- */
+body.lt-sport{--w-page0:#102041;--w-page:linear-gradient(27deg,#0f1e3b 5px,transparent 5px) 0 5px/20px 20px,linear-gradient(207deg,#0f1e3b 5px,transparent 5px) 10px 0/20px 20px, linear-gradient(27deg,#182d53 5px,transparent 5px) 0 10px/20px 20px,linear-gradient(207deg,#182d53 5px,transparent 5px) 10px 5px/20px 20px, linear-gradient(90deg,#122346 10px,transparent 10px) 0 0/20px 20px,linear-gradient(#16294e 25%,#102041 25%,#102041 50%,transparent 50%,transparent 75%,#1c335c 75%,#1c335c) 0 0/20px 20px,#102041;--w-tx:#f2f6f9;--w-tx2:#b0c3d1;--w-okc:#93dcac;--w-bar:#0b1e44;--w-barBd:rgba(192,215,228,0.25);--w-verBg:#e49157;--w-verTx:#0a1c41;--w-tgBd:rgba(192,215,228,0.35);--w-tgTx:#c1d8e5;--w-acc:#df6e39;--w-accTx:#0a1c41;--w-accSh:rgba(223,110,57,0.5);--w-accTxt:#ea874e;--w-card:linear-gradient(180deg,rgba(21,61,129,0.55),rgba(13,34,77,0.55));--w-cardBd:rgba(192,215,228,0.32);--w-glass:rgba(192,215,228,0.14);--w-glassBd:rgba(192,215,228,0.45);--w-stageBd:rgba(192,215,228,0.5);--w-stageSh:0 0 0 3px rgba(17,45,101,0.6),0 10px 24px rgba(0,0,0,.45);--w-box:rgba(17,45,101,0.88);--w-boxBd:rgba(192,215,228,0.55);--w-segBd:rgba(192,215,228,0.35);--w-rbA:rgba(24,74,146,0.85);--w-rbB:rgba(13,34,77,0.92);--w-rbBd:rgba(192,215,228,0.6);--w-popBg:rgba(12,25,54,0.94);--w-popBd:rgba(192,215,228,0.45);--w-popTx:#ecf3f8;--w-qiBg:#c0d7e4;--w-qiTx:#0a1c41;--w-camA:#e8a571;--w-camB:#df6e39;--w-camBd:rgba(246,225,199,0.9);--w-camTx:#0a1c41;--w-camSh:rgba(223,110,57,0.55);--w-camRing:rgba(223,110,57,0.18);--w-navBg:linear-gradient(180deg,rgba(17,45,101,0.94),rgba(9,25,57,0.96));--w-navBd:rgba(192,215,228,0.4);--w-navTx:#a5b5c3;--w-fade:rgba(12,23,48,0.92)}
+/* ---- v4.7.0 鋼琴烤漆 方向 2（重調「琴鍵象牙」）：White 2026-12-12 選定，CSS 原樣取自 Figma仔 /workspace/wr-theme-tune/css/piano_v2.css（規格 spec.md） ---- */
+body.lt-piano{--w-page:linear-gradient(162deg,rgba(255,255,233,0.07) 0%,rgba(255,255,233,0) 18%,rgba(255,255,233,0) 60%,rgba(255,255,233,0.04) 61%,rgba(255,255,233,0) 75%),linear-gradient(180deg,#0b0b0c,#030303);--w-tx:#fdf5e0;--w-tx2:#9e9a93;--w-barBd:rgba(227,220,205,0.35);--w-barTx:#ffffe9;--w-verBg:linear-gradient(180deg,#fcf4e1,#aeaba2);--w-verTx:#111111;--w-tgBd:rgba(207,200,187,0.3);--w-tgTx:#a4a099;--w-acc:linear-gradient(180deg,#fffae4,#bfbbaf 55%,#90908e);--w-accSh:rgba(255,255,233,0.18);--w-accTxt:#ffffe9;--w-cardBd:rgba(255,255,233,0.09);--w-cardSh:inset 0 1px 0 rgba(255,255,233,0.14),0 6px 14px rgba(0,0,0,0.6);--w-glass:linear-gradient(180deg,#2a2a2c,#111111);--w-glassBd:rgba(227,220,205,0.4);--w-glassSh:inset 0 1px 0 rgba(255,255,233,0.3);--w-stageBd:rgba(238,230,215,0.55);--w-stageSh:0 0 0 2px #0a0a0a,0 0 0 3px rgba(207,200,187,0.35),0 14px 28px rgba(0,0,0,0.7);--w-box:rgba(10,10,10,0.9);--w-boxBd:rgba(238,230,215,0.45);--w-boxTx:#ffffe9;--w-segBd:rgba(207,200,187,0.25);--w-rbBd:rgba(238,230,215,0.55);--w-rbTx:#ffffe9;--w-popBg:rgba(14,14,15,0.97);--w-popBd:rgba(238,230,215,0.35);--w-popTx:#fdf5e0;--w-qiBg:#f1e9d7;--w-qiTx:#111111;--w-camBd:#e0dacb;--w-camTx:#ffffe9;--w-camSh:rgba(0,0,0,0.7);--w-camRing:rgba(227,220,205,0.14);--w-navBd:rgba(227,220,205,0.28);--w-navTx:#908d8a;--w-fade:rgba(5,5,5,0.95);--w-deco:linear-gradient(90deg,transparent,rgba(255,255,233,0.75) 50%,transparent)}
+body.lt-piano{--nv-on-bg:linear-gradient(180deg,#fffae4,#bfbbaf 55%,#90908e);--nv-glow:rgba(255,255,233,0.18);--nv-acc:#ffffe9}
+body.lite.lt-piano{--lt-stroke:rgba(238,230,215,0.4)}
+body.lt-piano .stat{border-top-color:rgba(255,255,233,0.22)}
+body.lt-piano #tab-analysis .ana-info .s{color:#ffffe9}
+body.lt-piano .wr-cam{box-shadow:inset 0 2px 0 rgba(255,255,233,0.55),inset 0 -10px 18px rgba(0,0,0,0.4),0 8px 22px rgba(0,0,0,0.7),0 0 0 5px rgba(227,220,205,0.1),0 0 0 6px rgba(227,220,205,0.3)}
+body.lt-piano #anaMods .has-ic .mod-ic-b{box-shadow:0 2px 0 color-mix(in srgb,var(--w-page0) 55%,#000000),0 3px 0 #000000,1px 4px 6px rgba(0,0,0,0.55),
+  inset 0 2px 0 rgba(255,255,233,0.55),inset 0 -6px 10px rgba(0,0,0,0.4)}
+body.lt-piano #anaMods .has-ic .mod-ic-b::before{background:radial-gradient(circle at 50% 28%,rgba(255,255,233,0.32),transparent 52%)}
+body.lt-piano #tab-analysis .ana-top #anaCalBtn{box-shadow:0 4px 10px rgba(0,0,0,0.5)}
+/* 鋼琴烤漆 重調：琴鍵（頁首象牙／烏木琴鍵條）＋更深的烤漆倒影＋黑漆加象牙雙框 */
+body.lt-piano{--w-page:linear-gradient(158deg,rgba(255,255,255,.20) 0%,rgba(255,255,255,.08) 22%,rgba(255,255,255,0) 22.6%),linear-gradient(158deg,rgba(255,255,255,0) 55%,rgba(255,255,255,.09) 55.4%,rgba(255,255,255,0) 74%),radial-gradient(120% 40% at 50% 112%,rgba(255,244,220,.14),transparent 70%),linear-gradient(180deg,#0b0b0c,#020202)}
+body.lt-piano{--w-card:linear-gradient(180deg,rgba(255,255,255,.17) 0,rgba(255,255,255,.17) min(45%,26px),rgba(255,255,255,0) calc(min(45%,26px) + .6px)),linear-gradient(0deg,rgba(255,244,220,.07),rgba(255,244,220,0) 16%),#09090a;--w-cardSh:inset 0 1px 0 rgba(255,250,236,.7),inset 0 -1px 0 rgba(0,0,0,.9),0 0 0 1px rgba(0,0,0,.85),0 0 0 2px rgba(242,234,214,.20),0 14px 24px rgba(0,0,0,.8);--w-cardBd:rgba(242,234,214,.34);--w-deco-h:7px}
+body.lt-piano header::after{background:repeating-linear-gradient(90deg,transparent 0 14.5px,#0a0a0a 14.5px 25.5px,transparent 25.5px 34.5px,#0a0a0a 34.5px 45.5px,transparent 45.5px 74.5px,#0a0a0a 74.5px 85.5px,transparent 85.5px 94.5px,#0a0a0a 94.5px 105.5px,transparent 105.5px 114.5px,#0a0a0a 114.5px 125.5px,transparent 125.5px 140px) 0 0/100% 62% no-repeat,repeating-linear-gradient(90deg,#f2ead6 0 19px,#3a3a3a 19px 20px)}

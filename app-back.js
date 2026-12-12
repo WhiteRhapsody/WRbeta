@@ -7,12 +7,12 @@
   'use strict';
   var $ = App.$, toast = App.toast, D = document, B = D.body;
   var tabs = [], fromBack = false, depth = 0, armedNoAct = false, exitAt = 0, ignorePop = 0;
-  var TAB_MAX = 8, EXIT_MS = 2200;
+  var TAB_MAX = 8, EXIT_MS = 2200, HOME = '@home';
   // 分頁歷史（showTab 會呼叫 App.onTab）
   App.onTab = function (name, prev) {
     if (fromBack || !prev) { sync(); return; }
     tabs = tabs.filter(function (t) { return t !== prev && t !== name; }); tabs.push(prev); // 每個分頁只記一次（最近的在最後）
-    if (tabs.length > TAB_MAX) tabs.shift();
+    if (tabs.length > TAB_MAX) tabs.splice(tabs[0] === HOME ? 1 : 0, 1); // v4.7.0：'@home' 標記不被擠掉
     sync();
   };
   // 其他模組可以登記自己的關閉方式（例如說明泡泡）：最後登記的先關
@@ -41,12 +41,21 @@
     if (App.anaRO && App.curTab === 'analysis') return function () { App.anaCloseRO(); };
     if (liteBackStep()) return function () { App.setLiteStep(App.liteStep() - 1); };
     while (tabs.length && tabs[tabs.length - 1] === App.curTab) tabs.pop();
+    // v4.7.0：從首頁開出來的分頁（設定／說明）：堆疊底下是 '@home' 標記＝上一頁回首頁（不是底下的分析）
+    if (tabs.length && tabs[tabs.length - 1] === HOME) return function () { tabs.pop(); base = null; if (App.home) App.home.show(); };
     if (tabs.length) return function () { var t = tabs.pop(); fromBack = true; try { App.showTab(t); window.scrollTo(0, 0); } finally { fromBack = false; } };
     // v4.6.0：教練幫選手記錄時，分頁都退完了＝回到進板畫面的選手詳情（app-pages.js App.coachCtx 設的）
     if (base) return function () { var f = base; base = null; f(); };
     // v2.9.0：都退完了 → 回首頁（只給返回鍵／返回手勢；左上角「‹」按鈕不因此出現）
     if (hw && App.home) return function () { App.home.show(); };
     return null;
+  }
+  /* v4.7.0 從首頁或進板畫面開分頁：fn 裡的 showTab 不記「前一個分頁」（首頁／進板畫面底下那個分頁不是使用者剛剛看的），
+   * to＝'@home'：上一頁回首頁；to＝函式：分頁都退完了就呼叫它（例：回選手入口頁）。 */
+  function launch(fn, to) {
+    tabs = to === HOME ? [HOME] : []; base = typeof to === 'function' ? to : null;
+    fromBack = true; try { fn(); } finally { fromBack = false; }
+    sync();
   }
   function back(hw) { var f = nextStep(hw); if (!f) return false; f(); setTimeout(sync, 0); return true; }
   // ---------- history 防護紀錄 ----------
@@ -119,6 +128,6 @@
   D.addEventListener('wheel', wake, { passive: true, capture: true });
   window.addEventListener('resize', placeSoon);
   window.addEventListener('scroll', placeSoon, true);
-  App.back = { push: push, drop: drop, back: back, base: function (f) { base = typeof f === 'function' ? f : null; sync(); }, resetTabs: function () { tabs = []; sync(); }, can: function () { return !!nextStep(); }, sync: sync, get tabs() { return tabs.slice(); }, get depth() { return depth; } };
+  App.back = { push: push, drop: drop, back: back, launch: launch, base: function (f) { base = typeof f === 'function' ? f : null; sync(); }, resetTabs: function () { tabs = []; sync(); }, can: function () { return !!nextStep(); }, sync: sync, get tabs() { return tabs.slice(); }, get depth() { return depth; } };
   sync();
 })(window.WRApp = window.WRApp || {});

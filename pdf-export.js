@@ -10,7 +10,7 @@
   var D = document, RP = function () { return window.WRPdfReport; };
   var PX_W = 793.7008, PX_H = 1122.5197, PT_W = 595.2756, PT_H = 841.8898, K = 0.75; // A4：CSS px（96dpi）→ pt
   var SCALE = 2.2; // 約 211dpi（列印 1:1 靶面夠清楚，檔案也不會太大）
-  var THEME_NAMES = { light: 'pdf.th_light', hud: 'pdf.th_hud', sport: 'pdf.th_sport', glass: 'pdf.th_glass', cyberpunk: 'pdf.th_cyberpunk', tron: 'pdf.th_tron', piano: 'pdf.th_piano', racing: 'pdf.th_racing', appliance: 'pdf.th_appliance', luxury: 'pdf.th_luxury' };
+  var THEME_NAMES = { light: 'pdf.th_light', sport: 'pdf.th_sport', glass: 'pdf.th_glass', cyberpunk: 'pdf.th_cyberpunk', tron: 'pdf.th_tron', piano: 'pdf.th_piano', racing: 'pdf.th_racing', appliance: 'pdf.th_appliance', luxury: 'pdf.th_luxury' };
   function esc(x) { return RP().esc(x); }
   function fmtGen(d) {
     var p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Taipei', hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(d), g = {};

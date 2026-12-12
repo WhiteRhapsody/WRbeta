@@ -70,15 +70,16 @@
     return { bg: 'rgb(' + c.join(',') + ')', hi: 'rgb(' + hi.join(',') + ')', fg: dark ? '#1d1a14' : '#ffffff', lbl: dark ? 'rgba(29,26,20,.7)' : 'rgba(255,255,255,.85)' };
   }
   // v1.6.0：10 款主題（前 4 款沿用；後 6 款見 docs/theme6）。只有賽博龐克、電子世界會改畫靶面（幾何不變，見 themefx.js）
-  var LITE_THEMES = ['sport', 'hud', 'light', 'glass', 'cyberpunk', 'tron', 'piano', 'racing', 'appliance', 'luxury', 'scope']; // v3.5.0 加瞄準鏡
-  var THEME_NAME = { sport: wrT('app.sport'), hud: wrT('app.tactical_hud'), light: wrT('app.minimal_light'), glass: wrT('app.glass_gradient'), cyberpunk: wrT('app.cyberpunk'), tron: wrT('app.digital_world'), piano: wrT('app.piano_gloss_matte'), racing: wrT('app.racing'), appliance: wrT('app.tech_appliance'), luxury: wrT('app.precision_luxe'), scope: wrT('app.scope_theme') };
-  var THEME_META = { hud: '#050a0e', light: '#f2ecdd', sport: '#002776', glass: '#0b0221', cyberpunk: '#07050d', tron: '#000207', piano: '#050505', racing: '#0d0e10', appliance: '#0e1520', luxury: '#0c0a08', scope: '#000000' };
+  var LITE_THEMES = ['sport', 'light', 'glass', 'cyberpunk', 'tron', 'piano', 'racing', 'appliance', 'luxury', 'scope']; // v3.5.0 加瞄準鏡；v4.7.0 刪除戰術 HUD（White 2026-12-12），剩 10 款
+  var THEME_NAME = { sport: wrT('app.sport'), light: wrT('app.minimal_light'), glass: wrT('app.glass_gradient'), cyberpunk: wrT('app.cyberpunk'), tron: wrT('app.digital_world'), piano: wrT('app.piano_gloss_matte'), racing: wrT('app.racing'), appliance: wrT('app.tech_appliance'), luxury: wrT('app.precision_luxe'), scope: wrT('app.scope_theme') };
+  var THEME_META = { light: '#f2ecdd', sport: '#002776', glass: '#0b0221', cyberpunk: '#07050d', tron: '#000207', piano: '#050505', racing: '#0d0e10', appliance: '#0e1520', luxury: '#0c0a08', scope: '#000000' };
   // 各款外觀的方塊外形（viewBox 100×52；數字框位置固定，見 style.css .lp-c-*）
   var HEX = { big: '0,12.5 5,0.6 60.5,0.6 65.5,12.5 60.5,24.4 5,24.4', cnt: '62.2,0.6 94.6,0.6 99.6,12.5 94.6,24.4 62.2,24.4 67.2,12.5',
     est: '0.4,38.6 5.4,26.2 49.4,26.2 44.4,38.6 49.4,51 5.4,51', sum: '51.1,26.2 94.6,26.2 99.6,38.6 94.6,51 51.1,51 46.1,38.6' };
+  // v4.7.0：原本戰術 HUD 的方塊外形（賽博龐克、電子世界沿用），HUD 主題本身已刪除
+  var NEON = { big: '0.8,12.5 5.6,1 60,1 64.8,12.5 60,24 5.6,24', cnt: '63.2,1 94.2,1 99,12.5 94.2,24 63.2,24 68,12.5',
+      est: '1,38.6 5.8,26.6 48.6,26.6 43.8,38.6 48.6,50.6 5.8,50.6', sum: '52,26.6 94.2,26.6 99,38.6 94.2,50.6 52,50.6 47.2,38.6' };
   var LITE_GEOM = {
-    hud: { big: '0.8,12.5 5.6,1 60,1 64.8,12.5 60,24 5.6,24', cnt: '63.2,1 94.2,1 99,12.5 94.2,24 63.2,24 68,12.5',
-      est: '1,38.6 5.8,26.6 48.6,26.6 43.8,38.6 48.6,50.6 5.8,50.6', sum: '52,26.6 94.2,26.6 99,38.6 94.2,50.6 52,50.6 47.2,38.6' },
     light: { big: '0.9,12.5 5.6,1.3 59.9,1.3 64.4,12.5 59.9,23.7 5.6,23.7', cnt: '63.6,1.3 94,1.3 98.7,12.5 94,23.7 63.6,23.7 68.1,12.5',
       est: '1.3,38.6 6,26.9 48.2,26.9 43.5,38.6 48.2,50.3 6,50.3', sum: '52.4,26.9 94,26.9 98.7,38.6 94,50.3 52.4,50.3 47.7,38.6' },
     sport: { big: '0,12.5 7,0.6 58,0.6 66,12.5 58,24.4 7,24.4', cnt: '60.5,0.6 92,0.6 99.6,12.5 92,24.4 60.5,24.4 68.5,12.5',
@@ -86,10 +87,13 @@
     glass: HEX
   };
   // 新 6 款的 Lite 資訊方塊外形沿用相近的舊款
-  LITE_GEOM.cyberpunk = LITE_GEOM.hud; LITE_GEOM.tron = LITE_GEOM.hud; LITE_GEOM.piano = LITE_GEOM.light; LITE_GEOM.appliance = LITE_GEOM.light; LITE_GEOM.racing = LITE_GEOM.sport; LITE_GEOM.luxury = HEX; LITE_GEOM.scope = LITE_GEOM.light;
+  LITE_GEOM.cyberpunk = NEON; LITE_GEOM.tron = NEON; LITE_GEOM.piano = LITE_GEOM.light; LITE_GEOM.appliance = LITE_GEOM.light; LITE_GEOM.racing = LITE_GEOM.sport; LITE_GEOM.luxury = HEX; LITE_GEOM.scope = LITE_GEOM.light;
+  // v4.7.0（White 2026-12-12）：戰術 HUD 刪除。原本用 HUD 的人一律改回簡約亮色（light），不能落到下面「不認得→運動風」那條
+  function themeFix(th) { return th === 'hud' ? 'light' : th; }
+  if (prefs.liteTheme === 'hud') { prefs.liteTheme = 'light'; try { savePrefs(); } catch (e) {} }
   var liteTheme = LITE_THEMES.indexOf(prefs.liteTheme) >= 0 ? prefs.liteTheme : FRESH ? 'light' : 'sport';
   function setLiteTheme(th, quiet) {
-    if (LITE_THEMES.indexOf(th) < 0) th = 'sport';
+    th = themeFix(th); if (LITE_THEMES.indexOf(th) < 0) th = 'sport';
     liteTheme = th; LITE_THEMES.forEach(function (k) { document.body.classList.toggle('lt-' + k, k === th); });
     var G = LITE_GEOM[th]; ['big', 'cnt', 'est', 'sum'].forEach(function (k) {
       var K = { big: 'Big', cnt: 'Cnt', est: 'Est', sum: 'Sum' }[k];
@@ -118,7 +122,6 @@
   function liteBig(dec, label, txt) {
     var col = scoreColor(dec), P = $('litePanel');
     if (dec == null && liteTheme === 'light') col = { bg: '#e6e2d9', hi: '#ffffff', fg: '#8a8a87', lbl: '#8a8a87' };
-    if (dec == null && liteTheme === 'hud') col = { bg: '#0a141e', hi: '#0a141e', fg: '#80e8f0', lbl: '#80e8f0', edge: '#00f5ff' };
     if (dec == null && liteTheme === 'glass') col = { bg: 'rgba(255,255,255,.16)', hi: 'rgba(255,255,255,.28)', fg: '#fff', lbl: 'rgba(255,255,255,.75)' };
     if (dec == null && liteTheme === 'sport') col = { bg: '#0b2a5b', hi: '#1f4aa8', fg: '#ffffff', lbl: 'rgba(185,217,235,.85)' };
     if (dec == null && LITE_NULL[liteTheme]) col = LITE_NULL[liteTheme];

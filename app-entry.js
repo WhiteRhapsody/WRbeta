@@ -22,7 +22,7 @@
 (function (App) {
   'use strict';
   var D = document, W = window;
-  /*GEN:PALETTES*/var PALETTES={"sport":{"dark":1,"meta":"#082256","pal":{"uF0":[1.06,0.2157,0.0],"uF1":[1.0,0.3664,0.1087],"uH1":[1.6,1.1484,0.8745],"uC1":[6.4,5.7963,5.3636],"uC2":[3.2,2.5111,2.06],"uC3":[2.8,1.4902,0.779],"uRim":[1.6,1.0281,0.688],"uEdge":[0.19,0.0553,0.0086],"uFloor":[0.29,0.0987,0.0216],"uBnc":[0.95,0.3542,0.0794],"uPl0":[0.0318,0.1316,0.3359],"uPl1":[0.0257,0.1066,0.2719],"uPlr":[0.02,0.0151,0.0128],"uShT":[0.2,0.22,0.24]}},"hud":{"dark":1,"meta":"#0b1119","pal":{"uF0":[0.0,1.0563,1.06],"uF1":[0.1087,0.9206,1.0],"uH1":[0.8745,1.4712,1.6],"uC1":[5.3636,6.1746,6.4],"uC2":[2.06,2.9769,3.2],"uC3":[0.779,2.4931,2.8],"uRim":[0.688,1.4423,1.6],"uEdge":[0.0086,0.1796,0.19],"uFloor":[0.0216,0.2666,0.29],"uBnc":[0.0794,0.8494,0.95],"uPl0":[0.0427,0.0671,0.0975],"uPl1":[0.0214,0.0336,0.0488],"uPlr":[0.0128,0.0191,0.02],"uShT":[0.2,0.22,0.24]}},"light":{"dark":0,"meta":"#f3ece0","pal":{"uF0":[1.06,0.08,0.012],"uF1":[1.0,0.38,0.14],"uH1":[1.6,1.25,0.9],"uC1":[6.4,6.0,5.4],"uC2":[3.2,2.7,2.1],"uC3":[2.8,1.7,0.85],"uRim":[1.6,1.15,0.72],"uEdge":[0.19,0.05,0.015],"uFloor":[0.29,0.102,0.031],"uBnc":[0.95,0.4,0.11],"uPl0":[0.97,0.952,0.923],"uPl1":[0.929,0.899,0.855],"uPlr":[0.014,0.012,0.01],"uShT":[0.24,0.31,0.38]}},"glass":{"dark":1,"meta":"#2e2969","pal":{"uF0":[1.06,0.3044,0.5969],"uF1":[1.0,0.38,0.5668],"uH1":[1.6,1.0953,1.2028],"uC1":[6.4,5.679,5.8037],"uC2":[3.2,2.4069,2.5614],"uC3":[2.8,1.3941,1.7296],"uRim":[1.6,0.9656,1.1036],"uEdge":[0.19,0.0638,0.1058],"uFloor":[0.29,0.1033,0.1599],"uBnc":[0.95,0.3444,0.5109],"uPl0":[0.1805,0.159,0.4126],"uPl1":[0.1584,0.1395,0.362],"uPlr":[0.02,0.015,0.0163],"uShT":[0.2,0.22,0.24]}},"cyberpunk":{"dark":1,"meta":"#110e1c","pal":{"uF0":[1.06,0.0589,0.6353],"uF1":[1.0,0.1785,0.5811],"uH1":[1.6,0.9313,1.2],"uC1":[6.4,5.4447,5.7903],"uC2":[3.2,2.1492,2.5523],"uC3":[2.6336,2.8,1.069],"uRim":[1.5084,1.6,0.8188],"uEdge":[0.19,0.0228,0.1101],"uFloor":[0.29,0.0426,0.1643],"uBnc":[0.95,0.1476,0.5196],"uPl0":[0.0671,0.0559,0.1118],"uPl1":[0.0391,0.0325,0.0651],"uPlr":[0.02,0.0133,0.0164],"uShT":[0.2,0.22,0.24]}},"tron":{"dark":1,"meta":"#081114","pal":{"uF0":[0.1864,0.9508,1.06],"uF1":[0.2831,0.849,1.0],"uH1":[1.0165,1.4255,1.6],"uC1":[5.5664,6.1174,6.4],"uC2":[2.283,2.9091,3.2],"uC3":[2.8,1.8312,0.8318],"uRim":[1.6,1.1816,0.7118],"uEdge":[0.0441,0.1639,0.19],"uFloor":[0.0741,0.2449,0.29],"uBnc":[0.2498,0.784,0.95],"uPl0":[0.0308,0.0674,0.0792],"uPl1":[0.0112,0.0245,0.0288],"uPlr":[0.0142,0.0186,0.02],"uShT":[0.2,0.22,0.24]}},"piano":{"dark":1,"meta":"#0c0d10","pal":{"uF0":[1.0161,1.0338,1.06],"uF1":[0.964,0.9754,1.0],"uH1":[1.5707,1.5774,1.6],"uC1":[6.3581,6.3661,6.4],"uC2":[3.1539,3.1637,3.2],"uC3":[2.7183,2.7392,2.8],"uRim":[1.5631,1.5718,1.6],"uEdge":[0.1827,0.1852,0.19],"uFloor":[0.2791,0.2826,0.29],"uBnc":[0.9148,0.9251,0.95],"uPl0":[0.0459,0.0511,0.0641],"uPl1":[0.0167,0.0186,0.0233],"uPlr":[0.0197,0.0198,0.02],"uShT":[0.2,0.22,0.24]}},"racing":{"dark":1,"meta":"#260f0c","pal":{"uF0":[1.06,0.0131,0.0],"uF1":[1.0,0.1436,0.0506],"uH1":[1.6,0.9712,0.8272],"uC1":[6.4,5.5459,5.296],"uC2":[3.2,2.234,1.9856],"uC3":[2.8,0.9933,0.6472],"uRim":[1.6,0.8052,0.6285],"uEdge":[0.19,0.0126,0.0],"uFloor":[0.29,0.0315,0.0041],"uBnc":[0.95,0.1381,0.0227],"uPl0":[0.1497,0.059,0.0454],"uPl1":[0.096,0.0379,0.0291],"uPlr":[0.02,0.0133,0.0123],"uShT":[0.2,0.22,0.24]}},"appliance":{"dark":1,"meta":"#272c34","pal":{"uF0":[0.3264,0.8586,1.06],"uF1":[0.398,0.7831,1.0],"uH1":[1.11,1.3802,1.6],"uC1":[5.7,6.058,6.4],"uC2":[2.43,2.8406,3.2],"uC3":[2.8,2.1985,1.1832],"uRim":[1.6,1.3439,0.8704],"uEdge":[0.0675,0.1497,0.19],"uFloor":[0.1087,0.225,0.29],"uBnc":[0.362,0.7226,0.95],"uPl0":[0.1549,0.1731,0.205],"uPl1":[0.1247,0.1394,0.1651],"uPlr":[0.0165,0.0186,0.02],"uShT":[0.2,0.22,0.24]}},"luxury":{"dark":1,"meta":"#0e1221","pal":{"uF0":[1.06,0.7205,0.3264],"uF1":[1.0,0.773,0.398],"uH1":[1.6,1.4585,1.11],"uC1":[6.4,6.2259,5.7],"uC2":[3.2,2.9917,2.43],"uC3":[2.8,2.371,1.435],"uRim":[1.6,1.4194,0.984],"uEdge":[0.19,0.1399,0.0675],"uFloor":[0.29,0.2213,0.1087],"uBnc":[0.95,0.7439,0.362],"uPl0":[0.0539,0.0701,0.1294],"uPl1":[0.0333,0.0433,0.08],"uPlr":[0.02,0.0188,0.0164],"uShT":[0.2,0.22,0.24]}},"scope":{"dark":1,"meta":"#0a1212","pal":{"uF0":[0.1869,1.696,1.5522],"uF1":[0.3616,1.6,1.5881],"uH1":[1.261,2.0155,2.08],"uC1":[4.992,6.2328,6.4],"uC2":[1.856,3.0697,3.2],"uC3":[1.045,2.7068,2.8],"uRim":[0.8,1.5406,1.6],"uEdge":[0.0325,0.19,0.1835],"uFloor":[0.0569,0.29,0.2873],"uBnc":[0.194,0.9373,0.95],"uPl0":[0.0383,0.071,0.0717],"uPl1":[0.0139,0.0258,0.0261],"uPlr":[0.0169,0.0199,0.02],"uShT":[0.2,0.22,0.24]}}};/*END:PALETTES*/
+  /*GEN:PALETTES*/var PALETTES={"sport":{"dark":1,"meta":"#082256","pal":{"uF0":[0.895,0.2702,0.1106],"uF1":[0.8678,0.399,0.2083],"uH1":[1.498,1.1638,0.9611],"uC1":[6.4,5.7963,5.3636],"uC2":[3.2,2.5111,2.06],"uC3":[2.5113,1.5421,1.0158],"uRim":[1.4714,1.0482,0.7965],"uEdge":[0.1626,0.0629,0.0284],"uFloor":[0.2502,0.1086,0.0515],"uBnc":[0.8229,0.382,0.1787],"uPl0":[0.0668,0.1407,0.2918],"uPl1":[0.054,0.1139,0.2362],"uPlr":[0.02,0.0151,0.0128],"uShT":[0.2,0.22,0.24]}},"light":{"dark":0,"meta":"#f3ece0","pal":{"uF0":[1.06,0.08,0.012],"uF1":[1.0,0.38,0.14],"uH1":[1.6,1.25,0.9],"uC1":[6.4,6.0,5.4],"uC2":[3.2,2.7,2.1],"uC3":[2.8,1.7,0.85],"uRim":[1.6,1.15,0.72],"uEdge":[0.19,0.05,0.015],"uFloor":[0.29,0.102,0.031],"uBnc":[0.95,0.4,0.11],"uPl0":[0.97,0.952,0.923],"uPl1":[0.929,0.899,0.855],"uPlr":[0.014,0.012,0.01],"uShT":[0.24,0.31,0.38]}},"glass":{"dark":1,"meta":"#2e2969","pal":{"uF0":[1.06,0.3044,0.5969],"uF1":[1.0,0.38,0.5668],"uH1":[1.6,1.0953,1.2028],"uC1":[6.4,5.679,5.8037],"uC2":[3.2,2.4069,2.5614],"uC3":[2.8,1.3941,1.7296],"uRim":[1.6,0.9656,1.1036],"uEdge":[0.19,0.0638,0.1058],"uFloor":[0.29,0.1033,0.1599],"uBnc":[0.95,0.3444,0.5109],"uPl0":[0.1805,0.159,0.4126],"uPl1":[0.1584,0.1395,0.362],"uPlr":[0.02,0.015,0.0163],"uShT":[0.2,0.22,0.24]}},"cyberpunk":{"dark":1,"meta":"#110e1c","pal":{"uF0":[1.06,0.0589,0.6353],"uF1":[1.0,0.1785,0.5811],"uH1":[1.6,0.9313,1.2],"uC1":[6.4,5.4447,5.7903],"uC2":[3.2,2.1492,2.5523],"uC3":[2.6336,2.8,1.069],"uRim":[1.5084,1.6,0.8188],"uEdge":[0.19,0.0228,0.1101],"uFloor":[0.29,0.0426,0.1643],"uBnc":[0.95,0.1476,0.5196],"uPl0":[0.0671,0.0559,0.1118],"uPl1":[0.0391,0.0325,0.0651],"uPlr":[0.02,0.0133,0.0164],"uShT":[0.2,0.22,0.24]}},"tron":{"dark":1,"meta":"#081114","pal":{"uF0":[0.1864,0.9508,1.06],"uF1":[0.2831,0.849,1.0],"uH1":[1.0165,1.4255,1.6],"uC1":[5.5664,6.1174,6.4],"uC2":[2.283,2.9091,3.2],"uC3":[2.8,1.8312,0.8318],"uRim":[1.6,1.1816,0.7118],"uEdge":[0.0441,0.1639,0.19],"uFloor":[0.0741,0.2449,0.29],"uBnc":[0.2498,0.784,0.95],"uPl0":[0.0308,0.0674,0.0792],"uPl1":[0.0112,0.0245,0.0288],"uPlr":[0.0142,0.0186,0.02],"uShT":[0.2,0.22,0.24]}},"piano":{"dark":1,"meta":"#0c0d10","pal":{"uF0":[1.0161,1.0082,0.9678],"uF1":[0.964,0.9513,0.913],"uH1":[1.5707,1.5384,1.4608],"uC1":[6.3581,6.2085,5.8432],"uC2":[3.1539,3.0854,2.9216],"uC3":[2.7183,2.6714,2.5564],"uRim":[1.5631,1.5329,1.4608],"uEdge":[0.1827,0.1806,0.1735],"uFloor":[0.2791,0.2756,0.2648],"uBnc":[0.9148,0.9022,0.8673],"uPl0":[0.0459,0.0498,0.0585],"uPl1":[0.0167,0.0181,0.0213],"uPlr":[0.0197,0.0198,0.02],"uShT":[0.2,0.22,0.24]}},"racing":{"dark":1,"meta":"#260f0c","pal":{"uF0":[0.41,0.0121,0.0072],"uF1":[0.388,0.0625,0.0272],"uH1":[0.6307,0.3917,0.337],"uC1":[4.48,3.8821,3.7072],"uC2":[2.24,1.5638,1.3899],"uC3":[1.0936,0.4071,0.2755],"uRim":[0.6282,0.3262,0.2591],"uEdge":[0.0736,0.0061,0.0014],"uFloor":[0.1124,0.0141,0.0037],"uBnc":[0.3684,0.0599,0.016],"uPl0":[0.0586,0.0241,0.0189],"uPl1":[0.0376,0.0155,0.0121],"uPlr":[0.02,0.0133,0.0123],"uShT":[0.2,0.22,0.24]}},"appliance":{"dark":1,"meta":"#272c34","pal":{"uF0":[0.3264,0.8586,1.06],"uF1":[0.398,0.7831,1.0],"uH1":[1.11,1.3802,1.6],"uC1":[5.7,6.058,6.4],"uC2":[2.43,2.8406,3.2],"uC3":[2.8,2.1985,1.1832],"uRim":[1.6,1.3439,0.8704],"uEdge":[0.0675,0.1497,0.19],"uFloor":[0.1087,0.225,0.29],"uBnc":[0.362,0.7226,0.95],"uPl0":[0.1549,0.1731,0.205],"uPl1":[0.1247,0.1394,0.1651],"uPlr":[0.0165,0.0186,0.02],"uShT":[0.2,0.22,0.24]}},"luxury":{"dark":1,"meta":"#0e1221","pal":{"uF0":[1.06,0.7205,0.3264],"uF1":[1.0,0.773,0.398],"uH1":[1.6,1.4585,1.11],"uC1":[6.4,6.2259,5.7],"uC2":[3.2,2.9917,2.43],"uC3":[2.8,2.371,1.435],"uRim":[1.6,1.4194,0.984],"uEdge":[0.19,0.1399,0.0675],"uFloor":[0.29,0.2213,0.1087],"uBnc":[0.95,0.7439,0.362],"uPl0":[0.0539,0.0701,0.1294],"uPl1":[0.0333,0.0433,0.08],"uPlr":[0.02,0.0188,0.0164],"uShT":[0.2,0.22,0.24]}},"scope":{"dark":1,"meta":"#0a1212","pal":{"uF0":[0.1869,1.696,1.5522],"uF1":[0.3616,1.6,1.5881],"uH1":[1.261,2.0155,2.08],"uC1":[4.992,6.2328,6.4],"uC2":[1.856,3.0697,3.2],"uC3":[1.045,2.7068,2.8],"uRim":[0.8,1.5406,1.6],"uEdge":[0.0325,0.19,0.1835],"uFloor":[0.0569,0.29,0.2873],"uBnc":[0.194,0.9373,0.95],"uPl0":[0.0383,0.071,0.0717],"uPl1":[0.0139,0.0258,0.0261],"uPlr":[0.0169,0.0199,0.02],"uShT":[0.2,0.22,0.24]}}};/*END:PALETTES*/
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var T = function (k, a) { return W.wrT ? W.wrT(k, a) : k; };
   var ICONS = {
@@ -53,7 +53,14 @@
     gyro: '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M3.5 9.5c-1 1.6-1 3.4 0 5M20.5 9.5c1 1.6 1 3.4 0 5"/>',
     alert: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.6v5.2M12 15.9v.2"/>',
     ext: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
-    empty: '<rect x="4" y="5" width="16" height="14" rx="2.4"/><path d="M4 13h4.5l1.5 2h4l1.5-2H20"/>'
+    empty: '<rect x="4" y="5" width="16" height="14" rx="2.4"/><path d="M4 13h4.5l1.5 2h4l1.5-2H20"/>',
+    // v4.7.0 選手入口頁（Figma仔定稿 /workspace/wr-player-entry）：pin／timer／card／docplus＝六項的圖示；gMatch＝比賽組組頭（反重 碳 designers/carbon_1.svg）、gRec＝記錄組組頭（美術仔 designers/mine_2.svg），原樣使用
+    pin: '<path d="M12 21s-6-5.2-6-10a6 6 0 0 1 12 0c0 4.8-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/>',
+    timer: '<circle cx="12" cy="13.5" r="7"/><path d="M12 9.5v4l2.6 1.6M9.5 3.5h5M12 3.5v3"/>',
+    card: '<rect x="5" y="3.5" width="14" height="17" rx="2.4"/><circle cx="12" cy="9.5" r="2.4"/><path d="M8.3 16.6c.5-1.8 2-2.8 3.7-2.8s3.2 1 3.7 2.8"/>',
+    docplus: '<path d="M6.5 3.5h7.5l4 4v13h-11.5z"/><path d="M14 3.5v4h4M12.2 11.2v5.6M9.4 14h5.6"/>',
+    gMatch: '<path d="M7.7 9.6 4.6 3.5h5.2L12 7.9l2.2-4.4h5.2l-3.1 6.1"/><circle cx="12" cy="14.2" r="6.3"/><path d="M12 7.9v1.9M12 18.6v1.9M5.7 14.2h1.9M16.4 14.2h1.9"/><circle cx="12" cy="14.2" r="1.4" fill="currentColor" stroke="none"/>',
+    gRec: '<rect x="4" y="3.5" width="16" height="17" rx="2.6"/><path d="M14.4 3.5v6.4l2.1-1.6 2.1 1.6V3.5"/><circle cx="8.6" cy="8.2" r="1" fill="currentColor" stroke="none"/><circle cx="10.6" cy="10.6" r="1" fill="currentColor" stroke="none"/><circle cx="8" cy="11.2" r="1" fill="currentColor" stroke="none"/><path d="M7.4 17l3-2.8 2.4 1.8 3.8-3.6"/>'
   };
   var DECO = '<svg class="t-deco" viewBox="0 0 200 200" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor"><circle cx="100" cy="100" r="96" stroke-width="2"/><circle cx="100" cy="100" r="74" stroke-width="2"/><circle cx="100" cy="100" r="52" stroke-width="2"/><circle cx="100" cy="100" r="30" stroke-width="2"/><circle cx="100" cy="100" r="10" fill="currentColor" stroke="none"/><path d="M100 0v40M100 160v40M0 100h40M160 100h40" stroke-width="2"/></g></svg>';
   function svg(n, cls) { return '<svg class="' + (cls || 'wr-ic') + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + ICONS[n] + '</svg>'; }
@@ -61,22 +68,33 @@
   // 四頁資料（文字都是 i18n key）。tile：[kind, icon, 名稱, 說明, 選項]；row：[icon, 標題, 說明, 結尾標籤]；event：[標題, 說明, chips]
   // v4.5.0：dock＝底部分頁列改用 dock.js（可收邊）；教練頁沒有 dock（整頁不動）。split＝裁判頁國內／國際切半卡；wide＝滿寬一般卡；next＝新聞頁接 schedule.json
   var PAGES = {
-    judge: { sub: 'entry.judge_sub', bul: 1, dock: 1,
+    // v4.7.0（docs/NAV_TREE.md 規則 4，White 2026-12-12）：裁判頁只連 ISSF 規則、國內賽事、專屬通道（原「進行中規則」，內容 White 之後給，先放施工中）；
+    //   不連國際賽事和社群：拿掉國內／國際切半卡、社群卡；公布欄只有國內（沒有國內／國際切換）；從裁判進國內賽事頁也不顯示國際切換。最近查閱照舊保留（NAV_TREE 規則 5）。
+    judge: { sub: 'entry.judge_sub', bul: 1, bulDom: 1, schedDom: 1, dock: 1,
       hero: ['dark', 'rulebook', 'entry.j_rules', 'entry.j_rules_d'],
-      split: 1, wide: ['accent', 'users', 'entry.social', 'entry.social_d', { act: 'go:social' }],
-      wide2: ['glass', 'clock', 'entry.j_live', 'entry.j_live_d', { wip: 1 }], // v4.6.0 NAV_TREE：進行中規則（內容 White 還沒定，先開空區塊、標施工中）
+      wide: ['accent', 'flag', 'entry.s_dom', 'entry.sp_dom_d', { act: 'sched:dom' }],
+      wide2: ['glass', 'shield', 'entry.j_live', 'entry.j_live_d', { wip: 1 }],
       sec: 'entry.j_recent', rows: [['doc', 'entry.j_r1', 'entry.j_r1_m']],
-      tabs: [['rulebook', 'entry.tab_rules'], ['news', 'entry.j_events', 'sched:dom'], ['users', 'entry.social', 'go:social']] },
+      tabs: [['rulebook', 'entry.tab_rules'], ['flag', 'entry.s_dom', 'sched:dom'], ['shield', 'entry.j_live']] },
     coach: { sub: 'entry.coach_sub', bul: 1, oldBul: 1,
       hero: ['accent', 'scan', 'entry.c_scan', 'entry.c_scan_d', { act: 'go:cplayers:sius' }], // v4.6.0：掃描小白單／分析都先到「我的選手」挑選手
       pair: [['dark', 'target', 'entry.c_ana', 'entry.c_ana_d', { act: 'go:cplayers:analysis' }], ['glass', 'users', 'entry.social', 'entry.social_d', { act: 'go:social' }]],
       sec: 'entry.c_recent', rows: [['scan', 'entry.c_r1', 'entry.c_r1_m', 'ok'], ['scan', 'entry.c_r2', 'entry.c_r2_m', 'wait']],
       tabs: [['scan', 'entry.tab_sius', 'go:cplayers:sius'], ['target', 'entry.c_ana', 'go:cplayers:analysis'], ['users', 'entry.social', 'go:social']] },
-    news: { sub: 'entry.news_sub', dock: 1, next: 1,
+    // v4.7.0（White 2026-12-13 01:16 選 C 版，Figma仔 /workspace/wr-news-layout）：新聞頁改 C 分組小卡——「賽事」組（pair）、「新聞」組（pair2）各一塊玻璃面板，「接下來的賽事」也是一塊面板
+    news: { sub: 'entry.news_sub', dock: 1, next: 1, nvc: [['entry.n_g_ev', 'pair'], ['entry.n_g_news', 'pair2']],
       pair: [['dark', 'globe', 'entry.n_intl', 'entry.n_intl_d', { act: 'sched:intl' }], ['accent', 'flag', 'entry.n_dom', 'entry.n_dom_d', { act: 'sched:dom' }]],
       pair2: [['dark', 'news', 'entry.n_nintl', 'entry.n_nintl_d', { act: 'go:nintl' }], ['accent', 'news', 'entry.n_ndom', 'entry.n_ndom_d', { act: 'go:ndom' }]], // v4.6.0 國際新聞／國內新聞・消息
       sec: 'entry.n_next',
       tabs: [['calendar', 'entry.n_sched'], ['list', 'entry.n_draw'], ['trophy', 'entry.n_result']] },
+    // v4.7.0 選手入口頁（首頁點「選手」先到這裡；White 2026-12-12 定稿＝C 分組小卡＋甲 雜誌章節頁首、比賽組用反重碳、記錄組用美術仔圖示、光暈加強）。
+    //   groups：[組頭圖示, 組名（只給讀屏，不出字）, 項目…]；項目＝[圖示, 名稱, 說明, 圖示塊顏色 accent|dark|wip, 動作]；pl:<分頁>＝關進板畫面、開那個分頁（上一頁回這頁）。
+    //   底部 dock（White 2026-12-13 01:13 定）：要放，跟裁判／新聞／社群同一組 WRDockMake（閒置收成會眨眼的小圓、可拖到任一邊、key wr_dock_entry_v1）。
+    //   四顆＝掃描／預報／分析／紀錄（都是去別的分頁，跟社群頁一樣不標亮任何一顆）；施工中的兩項不放進 dock。
+    player: { dock: 1, groups: [
+      ['gMatch', 'entry.p_g1', ['scan', 'entry.p_scan', 'entry.p_scan_d', 'accent', 'pl:sius'], ['pin', 'entry.p_fc', 'entry.p_fc_d', 'dark', 'pl:predict'], ['target', 'entry.p_ana', 'entry.p_ana_d', 'accent', 'pl:analysis'], ['timer', 'entry.p_sim', 'entry.p_sim_d', 'wip']],
+      ['gRec', 'entry.p_g2', ['card', 'entry.p_rec', 'entry.p_rec_d', 'dark', 'pl:precords'], ['docplus', 'entry.p_ext', 'entry.p_ext_d', 'wip']]],
+      tabs: [['scan', 'entry.pt_scan', 'pl:sius'], ['pin', 'entry.pt_fc', 'pl:predict'], ['target', 'entry.pt_ana', 'pl:analysis'], ['card', 'entry.pt_rec', 'pl:precords']] },
     // v4.4.0 社群頁（A_social_v2）：討論區大卡、國內／國際賽事（只看時程）、賽事爭議公告
     social: { sub: 'entry.social_sub', tab4: 1, disputes: 1, dock: 1,
       hero: ['glass', 'chats', 'entry.s_forum', 'entry.s_forum_d', { act: 'forum', cls: 'fm-forum' }],
@@ -164,12 +182,48 @@
       '<div class="wr-head wr-head--sub"><h1 class="wr-title wr-title--sub">' + esc(title) + '</h1>' + (sub ? '<p class="wr-sub">' + esc(sub) + '</p>' : '') + '</div>' +
       '<div class="wr-subbody">' + body + '</div></div></div>';
   }
+  // v4.7.0 選手入口頁（C 分組小卡＋甲 組頭）：組頭只有圖示（role=img＋aria-label），沒有副標；施工中列＝斜紋底＋虛線圖示塊＋「施工中」膠囊，點了跳提示
+  function playerHTML() {
+    var P = PAGES.player;
+    var row = function (o) {
+      var w = o[3] === 'wip', nm = T(o[1]);
+      return '<button type="button" class="nv-row wr-press' + (w ? ' pl-wip' : '') + '"' + (w ? ' data-wip="' + esc(nm) + '"' : ' data-act="' + o[4] + '"') + '><span class="nv-chip wr-tile--' + (w ? 'glass' : o[3]) + '">' + svg(o[0]) + '</span>' +
+        '<span class="nv-body"><span class="nv-name">' + esc(nm) + '</span><span class="nv-desc">' + esc(T(o[2])) + '</span></span>' +
+        (w ? '<span class="nv-tag"><span class="wr-badge pl-badge">' + esc(T('coach.wip')) + '</span></span>' : '<span class="nv-go">' + svg('chevron') + '</span>') + '</button>';
+    };
+    var groups = P.groups.map(function (g) {
+      return '<div class="nv-grp"><h2 class="nv-gh nv-gh-a"><span class="nv-ghi" role="img" aria-label="' + esc(T(g[1])) + '">' + svg(g[0], 'wr-ic v3-ic') + '</span><span class="v3-rule" aria-hidden="true"></span><span class="v3-end" aria-hidden="true"></span></h2>' +
+        '<div class="nv-panel">' + g.slice(2).map(row).join('') + '</div></div>';
+    }).join('');
+    return '<div class="wr-view"><div class="wr-screen">' + topbarHTML() +
+      '<div class="wr-head wr-in" style="--i:1"><h1 class="wr-title">' + esc(T('home.player')) + '</h1></div>' +
+      '<div class="wr-tiles wr-in" style="--i:2">' + groups + '</div></div></div>';
+  }
+  // 選手入口頁的項目：關掉進板畫面、開共用的分頁；那邊按上一頁（App 內 ‹、返回鍵、返回手勢）＝回到這頁（app-back.js launch 的 base）
+  function playerGo(tab) {
+    var snap = snapshot();
+    close();
+    var run = function () { try { App.showTab(tab); W.scrollTo(0, 0); } catch (e) {} };
+    if (App.back && App.back.launch) App.back.launch(run, function () { restore(snap); }); else run();
+  }
+  function plClass() { // 選手入口頁 pl*、新聞頁 C 版 nv nv-c（樣式掛在 #wrEntry 的 class 上）
+    if (!host) return;
+    ['pl', 'pl-c', 'pl-c2', 'pl-v3', 'pl-v3a'].forEach(function (c) { host.classList.toggle(c, role === 'player'); });
+    ['nv', 'nv-c'].forEach(function (c) { host.classList.toggle(c, !!(PAGES[role] && PAGES[role].nvc)); });
+  }
+  // v4.7.0 新聞頁 C 版的一列（同 Figma仔 apply.js 的 row()）：左邊圖示塊沿用 tile 的金屬（accent）／深色（dark），名稱、說明、>
+  function nvRow(t) {
+    var o = t[4] || {}, nm = T(t[2]);
+    return '<button type="button" class="nv-row wr-press"' + (o.act ? ' data-act="' + o.act + '"' : ' data-wip="' + esc(nm) + '"') + '><span class="nv-chip wr-tile--' + (t[0] === 'accent' ? 'accent' : 'dark') + '">' + svg(t[1]) + '</span>' +
+      '<span class="nv-body"><span class="nv-name">' + esc(nm) + '</span><span class="nv-desc">' + esc(T(t[3])) + '</span></span><span class="nv-go">' + svg('chevron', 'wr-ic wr-ic--sm') + '</span></button>';
+  }
   function isSub(k) { return k === 'sched' || !!(W.WREntryPages && W.WREntryPages.has(k)); }
   function viewHTML(k, p) {
     if (k === 'forum') return '<div class="wr-view">' + (W.WRForum ? W.WRForum.html(api) : '') + '</div>';
     if (isSub(k)) return subHTML(k, p);
+    if (k === 'player') return playerHTML();
     var P = PAGES[k];
-    var tiles = (P.hero ? tile(P.hero, true) : '') + (P.split ? splitHTML() : '') + (P.wide ? tile(P.wide, false, 'wr-tile--wide') : '') + (P.wide2 ? tile(P.wide2, false, 'wr-tile--wide') : '') + (P.pair ? '<div class="wr-pair">' + P.pair.map(function (t) { return tile(t, false); }).join('') + '</div>' : '') +
+    var tiles = P.nvc ? P.nvc.map(function (g) { return '<div class="nv-grp"><h2 class="wr-sec-title nv-gt">' + esc(T(g[0])) + '</h2><div class="nv-panel">' + P[g[1]].map(nvRow).join('') + '</div></div>'; }).join('') : (P.hero ? tile(P.hero, true) : '') + (P.split ? splitHTML() : '') + (P.wide ? tile(P.wide, false, 'wr-tile--wide') : '') + (P.wide2 ? tile(P.wide2, false, 'wr-tile--wide') : '') + (P.pair ? '<div class="wr-pair">' + P.pair.map(function (t) { return tile(t, false); }).join('') + '</div>' : '') +
       (P.pair2 ? '<div class="wr-pair">' + P.pair2.map(function (t) { return tile(t, false); }).join('') + '</div>' : '');
     var tabs = P.tabs.map(function (t, i) { var nm = T(t[1]); return '<button type="button" class="wr-tab wr-press' + (i === 0 ? ' is-active" aria-current="page"' : '"') + (t[2] ? ' data-act="' + t[2] + '"' : ' data-wip="' + esc(nm) + '"') + '>' + svg(t[0]) + '<span>' + esc(nm) + '</span></button>'; }).join('');
     var real = !!(P.disputes || P.next); // 爭議公告、新聞頁接下來的賽事是真資料：不標「範例資料」
@@ -178,7 +232,7 @@
       '<div class="wr-head wr-in" style="--i:1"><h1 class="wr-title">' + esc(T('home.' + k)) + '</h1><p class="wr-sub">' + esc(T(P.sub)) + '</p></div>' +
       '<div class="wr-tiles wr-in" style="--i:2">' + tiles + '</div>' +
       (P.bul ? bulHTML() : '') +
-      '<section class="wr-section wr-in" style="--i:4' + (P.bul ? ';margin-top:20px' : '') + '"' + (P.disputes ? ' id="entryDisputes"' : P.next ? ' id="entryNext"' : '') + '><div class="wr-sec-head"><h2 class="wr-sec-title">' + esc(T(P.sec)) + '</h2>' +
+      '<section class="wr-section wr-in" style="--i:4' + (P.bul ? ';margin-top:20px' : '') + '"' + (P.disputes ? ' id="entryDisputes"' : P.next ? ' id="entryNext"' : '') + '>' + (P.nvc ? '<h2 class="wr-sec-title nv-gt">' + esc(T(P.sec)) + '</h2>' : '') + '<div class="wr-sec-head"><h2 class="wr-sec-title">' + esc(T(P.sec)) + '</h2>' +
       (real ? '<span class="wr-sec-act"></span>' : '<span class="wr-badge">' + esc(T('entry.sample')) + '</span>') + '</div><div class="wr-sec-body">' + listHTML(P) + '</div></section>' +
       '</div>' +
       (P.dock ? '' : '<nav class="wr-tabbar' + (P.tab4 ? ' fm-tab4' : '') + ' wr-in" aria-label="' + esc(T('entry.tabs_aria')) + '">' + tabs + '</nav>') + '</div>'; // v4.5.0：有 dock 的頁面分頁列在 #entryDock
@@ -218,7 +272,9 @@
       .then(function (j) { extra.zh = j && typeof j === 'object' ? j : {}; return extra.zh; }, function () { extra.zp = null; return null; });
     return extra.zp;
   }
-  function zhT(kind, en) { var z = zhOn() && extra.zh && extra.zh[kind]; return z && typeof z[en] === 'string' && z[en] ? z[en] : en; } // 沒有翻譯就顯示原文
+  // v4.7.0（White 2026-12-12）：中文版國際項目一定要有中文，不退回原文——沒有翻譯回 ''，賽事整筆不顯示、地點不顯示（每日由反重 Hydrogen 補翻，wr-schedule/tr_agy.py）；英文版照原文
+  function zhT(kind, en) { if (!zhOn()) return en; var z = extra.zh && extra.zh[kind]; return z && typeof z[en] === 'string' && z[en] ? z[en] : ''; }
+  function intlAct(e, scope) { return scope === 'intl' && zhOn() ? 'iev:' + e.title : ''; } // 中文版國際賽事：點了開 App 內的說明頁（中文名稱、日期地點、簡短說明、原網址）
   function evTitle(e, scope) { return scope === 'intl' ? zhT('t', e.title) : e.title; }
   function evBase(e) {
     var ev = extra.news && extra.news.ev; if (!ev) return '';
@@ -226,7 +282,7 @@
     var b = String(e.title || '').replace(/－[^－]+$/, ''); return ev[b] ? b : '';
   }
   function schedValid(scope) {
-    return (sched.data && Array.isArray(sched.data[scope]) ? sched.data[scope] : []).filter(function (e) { return e && typeof e.title === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.start || ''); });
+    return (sched.data && Array.isArray(sched.data[scope]) ? sched.data[scope] : []).filter(function (e) { return e && typeof e.title === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.start || '') && (scope !== 'intl' || !!zhT('t', e.title)); });
   }
   function endOf(e) { return /^\d{4}-\d{2}-\d{2}$/.test(e.end || '') && e.end >= e.start ? e.end : e.start; }
   function cmp(x, y) { return x < y ? -1 : x > y ? 1 : 0; }
@@ -240,7 +296,7 @@
   }
   function stateOf(e) { var t = today(); return endOf(e) < t ? 'past' : e.start <= t ? 'live' : 'soon'; }
   function md(d) { var p = String(d || '').split('-'); return p.length === 3 ? (+p[1]) + '/' + (+p[2]) : ''; }
-  function evMeta(e, scope) { return md(e.start) + (endOf(e) !== e.start ? '–' + md(endOf(e)) : '') + (e.place ? T('entry.dot') + (scope === 'intl' ? zhT('p', e.place) : e.place) : ''); }
+  function evMeta(e, scope) { var pl = e.place ? (scope === 'intl' ? zhT('p', e.place) : e.place) : ''; return md(e.start) + (endOf(e) !== e.start ? '–' + md(endOf(e)) : '') + (pl ? T('entry.dot') + pl : ''); }
   function evTag(st) { return st === 'live' ? '<span class="b-tag b-tag--live">' + esc(T('entry.st_live')) + '</span>' : st === 'past' ? '<span class="b-tag b-tag--past">' + esc(T('entry.st_past')) + '</span>' : ''; }
   function evUrl(e) { return /^https:\/\//.test(e.url || '') ? e.url : ''; }
   function schedState() {
@@ -256,8 +312,8 @@
     return a.map(function (e) {
       var p = e.start.split('-'), st = mode === 'old' ? 'soon' : stateOf(e);
       var inner = '<span class="b-d"><i>' + esc(T('entry.month_n', [p[1]])) + '</i><b>' + esc(p[2]) + '</b></span><span class="b-body"><span class="b-t">' + esc(evTitle(e, scope)) + '</span><span class="b-m">' + esc(evMeta(e, scope)) + '</span></span>' + (mode === 'old' ? '' : evTag(st));
-      var url = evUrl(e), cls = 'b-row' + (st === 'past' ? ' is-past' : ''), base = scope === 'dom' ? evBase(e) : '';
-      if (base) return '<li><button type="button" class="' + cls + ' wr-press" data-act="ev:' + esc(base) + '">' + inner + '</button></li>'; // v4.6.0 國內：點開＝App 裡讀好的內容
+      var url = evUrl(e), cls = 'b-row' + (st === 'past' ? ' is-past' : ''), base = scope === 'dom' ? evBase(e) : '', ia = intlAct(e, scope);
+      if (base || ia) return '<li><button type="button" class="' + cls + ' wr-press" data-act="' + esc(base ? 'ev:' + base : ia) + '">' + inner + '</button></li>'; // v4.6.0 國內：點開＝App 裡讀好的內容
       return '<li>' + (url ? '<a class="' + cls + (mode === 'old' ? '' : ' wr-press') + '" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + inner + '</a>' : '<div class="' + cls + '">' + inner + '</div>') + '</li>';
     }).join('');
   }
@@ -269,10 +325,10 @@
     a.forEach(function (e) {
       var p = e.start.split('-'), m = p[0] + '-' + p[1], st = stateOf(e), url = evUrl(e);
       if (m !== lastM) { lastM = m; out += '<li class="b-mon">' + esc(T('entry.ym', [p[0], +p[1]])) + '</li>'; }
-      var base = scope === 'dom' ? evBase(e) : '';
+      var base = scope === 'dom' ? evBase(e) : '', ia = intlAct(e, scope);
       var inner = '<span class="b-d"><i>' + esc(T('entry.month_n', [+p[1]])) + '</i><b>' + esc(+p[2]) + '</b></span><span class="b-body"><span class="b-t">' + esc(evTitle(e, scope)) + '</span><span class="b-m">' + esc(evMeta(e, scope)) + '</span></span>' +
-        '<span class="b-end">' + evTag(st) + (base ? '<span class="b-go">' + svg('chevron') + '</span>' : url ? '<span class="b-go">' + svg('ext') + '</span>' : '') + '</span>';
-      if (base) { out += '<li><button type="button" class="b-row wr-press' + (st === 'past' ? ' is-past' : '') + '" data-act="ev:' + esc(base) + '">' + inner + '</button></li>'; return; }
+        '<span class="b-end">' + evTag(st) + (base || ia ? '<span class="b-go">' + svg('chevron') + '</span>' : url ? '<span class="b-go">' + svg('ext') + '</span>' : '') + '</span>';
+      if (base || ia) { out += '<li><button type="button" class="b-row wr-press' + (st === 'past' ? ' is-past' : '') + '" data-act="' + esc(base ? 'ev:' + base : ia) + '">' + inner + '</button></li>'; return; }
       out += '<li>' + (url ? '<a class="b-row wr-press' + (st === 'past' ? ' is-past' : '') + '" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + inner + '</a>' : '<div class="b-row' + (st === 'past' ? ' is-past' : '') + '">' + inner + '</div>') + '</li>';
     });
     return out;
@@ -284,10 +340,10 @@
       .sort(function (x, y) { return cmp(x[0].start, y[0].start); }).slice(0, 5);
     if (!a.length) return '<div class="wr-state wr-state--empty" role="status"><span class="r-ic">' + svg('empty') + '</span><span class="r-body"><span class="r-title">' + esc(T('entry.sched_empty')) + '</span></span></div>';
     return '<ul class="wr-list">' + a.map(function (x) {
-      var e = x[0], st = stateOf(e), url = evUrl(e), base = x[1] === 'dom' ? evBase(e) : '';
+      var e = x[0], st = stateOf(e), url = evUrl(e), base = x[1] === 'dom' ? evBase(e) : '', ia = intlAct(e, x[1]);
       var inner = '<span class="r-ic">' + svg(x[1] === 'dom' ? 'flag' : 'globe') + '</span><span class="r-body"><span class="r-title">' + esc(evTitle(e, x[1])) + '</span><span class="r-meta">' + esc(evMeta(e, x[1])) + '</span></span>' +
-        '<span class="r-end"><span class="wr-badge' + (st === 'live' ? ' wr-badge--hot' : '') + '">' + esc(st === 'live' ? T('entry.st_live') : T('entry.tag_' + x[1])) + '</span>' + (base ? svg('chevron', 'wr-ic wr-ic--sm') : url ? svg('ext', 'wr-ic wr-ic--sm') : '') + '</span>';
-      if (base) return '<li><button type="button" class="wr-row wr-press" data-act="ev:' + esc(base) + '">' + inner + '</button></li>';
+        '<span class="r-end"><span class="wr-badge' + (st === 'live' ? ' wr-badge--hot' : '') + '">' + esc(st === 'live' ? T('entry.st_live') : T('entry.tag_' + x[1])) + '</span>' + (base || ia ? svg('chevron', 'wr-ic wr-ic--sm') : url ? svg('ext', 'wr-ic wr-ic--sm') : '') + '</span>';
+      if (base || ia) return '<li><button type="button" class="wr-row wr-press" data-act="' + esc(base ? 'ev:' + base : ia) + '">' + inner + '</button></li>';
       return '<li>' + (url ? '<a class="wr-row wr-press" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + inner + '</a>' : '<div class="wr-row">' + inner + '</div>') + '</li>';
     }).join('') + '</ul>';
   }
@@ -296,8 +352,9 @@
     return svg('lock') + esc(T('entry.sched_foot')) + (u ? esc(T('entry.sched_updated', [u])) : '');
   }
   function bulHTML() {
+    var domOnly = !!(PAGES[role] && PAGES[role].bulDom); if (domOnly) sched.scope = 'dom'; // v4.7.0 裁判頁：只有國內
     return '<section class="fm-bul wr-in" style="--i:3" aria-label="' + esc(T('entry.bul')) + '"><div class="b-head"><div class="b-ttl">' + svg('calendar') + esc(T('entry.bul')) + '</div>' +
-      '<div class="fm-toggle" role="tablist">' + ['dom', 'intl'].map(function (k) { return '<span role="tab" tabindex="0" data-act="bul:' + k + '" aria-selected="' + (sched.scope === k) + '" class="' + (sched.scope === k ? 'on' : '') + '">' + esc(T('entry.bul_' + k)) + '</span>'; }).join('') + '</div></div>' +
+      (domOnly ? '' : '<div class="fm-toggle" role="tablist">' + ['dom', 'intl'].map(function (k) { return '<span role="tab" tabindex="0" data-act="bul:' + k + '" aria-selected="' + (sched.scope === k) + '" class="' + (sched.scope === k ? 'on' : '') + '">' + esc(T('entry.bul_' + k)) + '</span>'; }).join('') + '</div>') + '</div>' +
       '<ul class="fm-bul-ul">' + schedRows(sched.scope, 5, PAGES[role] && PAGES[role].oldBul ? 'old' : '') + '</ul><div class="b-foot">' + schedFoot() + '</div></section>';
   }
   function paintBul() {
@@ -310,9 +367,11 @@
   // 點「國內賽事／國際賽事」：底部清單列出全部時程（不能互動；v4.5.0 整塊 accent／dark 面板、可切換國內／國際）
   // v4.6.0（NAV_TREE）：國內／國際賽事改成「頁面」（共用頁：從哪進、上一頁就回哪）；以前是底部清單
   function openSched(scope) { go('sched', scope === 'intl' ? 'intl' : 'dom'); }
+  function schedDomOnly() { var t = trail[trail.length - 1]; return !!(t && PAGES[t.k] && PAGES[t.k].schedDom); } // v4.7.0：上一頁是裁判頁＝只看國內
   function schedPageInner(scope) {
+    var domOnly = schedDomOnly(); if (domOnly) scope = 'dom';
     return '<section class="wr-sched-pg" aria-label="' + esc(T('entry.s_' + scope)) + '">' +
-      '<div class="fm-toggle fm-toggle--sheet" role="tablist">' + ['dom', 'intl'].map(function (k) { return '<span role="tab" tabindex="0" data-act="ss:' + k + '" aria-selected="' + (scope === k) + '" class="wr-press' + (scope === k ? ' on' : '') + '">' + esc(T('entry.s_' + k)) + '</span>'; }).join('') + '</div>' +
+      (domOnly ? '' : '<div class="fm-toggle fm-toggle--sheet" role="tablist">' + ['dom', 'intl'].map(function (k) { return '<span role="tab" tabindex="0" data-act="ss:' + k + '" aria-selected="' + (scope === k) + '" class="wr-press' + (scope === k ? ' on' : '') + '">' + esc(T('entry.s_' + k)) + '</span>'; }).join('') + '</div>') +
       '<div class="fm-sl wr-tile--' + (scope === 'dom' ? 'accent' : 'dark') + '"><div class="b-in"><ul data-scope="' + scope + '">' + panelRows(scope) + '</ul><div class="b-foot">' + schedFoot() + '</div></div></div></section>';
   }
   var sheetEl = null;
@@ -435,6 +494,7 @@
     D.getElementById('entryPlayer').onclick = close;
     D.getElementById('entryBack').onclick = function () { if (App.back && App.back.back()) return; goBack(); };
     host.querySelector('.wr-screen').addEventListener('click', onWip);
+    if (role === 'player') return;
     if (isSub(role)) { if (role === 'sched') schedLoad(); else if (W.WREntryPages) W.WREntryPages.bind(role, param, api); return; }
     var vt = host.querySelector('.wr-view .wr-tabbar'); // 教練頁（沒有 dock）：頁內分頁列
     if (vt) vt.addEventListener('click', function (e) {
@@ -455,7 +515,7 @@
     return { top: top, bot: W.innerHeight || D.documentElement.clientHeight || 800 };
   }
   function dockTabsHTML(k) {
-    var tabs = k === 'forum' ? FORUM_TABS : PAGES[k].tabs, on = k === 'social' ? -1 : 0; // 社群頁是總入口：4 個分頁都是「去別處」，沒有哪顆代表社群頁本身，所以不標亮（標亮的那顆按了只會捲回頂端）
+    var tabs = k === 'forum' ? FORUM_TABS : PAGES[k].tabs, on = k === 'social' || k === 'player' ? -1 : 0; // 社群頁是總入口（v4.7.0 選手入口頁也是）：4 個分頁都是「去別處」，沒有哪顆代表社群頁本身，所以不標亮（標亮的那顆按了只會捲回頂端）
     return tabs.map(function (t, i) { var nm = T(t[1]); return '<button type="button" class="wr-tab wr-press' + (i === on ? ' is-active" aria-current="page"' : '"') + (t[2] ? ' data-act="' + t[2] + '"' : ' data-wip="' + esc(nm) + '"') + '>' + svg(t[0]) + '<span>' + esc(nm) + '</span></button>'; }).join('');
   }
   function dockAttach() {
@@ -492,11 +552,13 @@
   }
   function act(a) {
     if (a === 'forum') { go('forum'); return; }
+    if (a.indexOf('pl:') === 0) { playerGo(a.slice(3)); return; } // v4.7.0 選手入口頁
     if (a.indexOf('go:') === 0) { var g = a.slice(3), gi = g.indexOf(':'); if (gi > 0) go(g.slice(0, gi), g.slice(gi + 1)); else go(g); return; }
     if (a.indexOf('ev:') === 0) { go('art', { t: 'ev', name: a.slice(3) }); return; }
+    if (a.indexOf('iev:') === 0) { go('art', { t: 'iev', name: a.slice(4) }); return; } // v4.7.0 中文版國際賽事說明頁
     if (a.indexOf('sched:') === 0) { openSched(a.slice(6)); return; }
     if (a.indexOf('bul:') === 0) { sched.scope = a.slice(4); paintBul(); return; }
-    if (a.indexOf('ss:') === 0) { if (role === 'sched') { param = a.slice(3) === 'intl' ? 'intl' : 'dom'; render(null); } return; } // 同一頁切國內／國際：不算換頁（上一頁照樣回來源頁）
+    if (a.indexOf('ss:') === 0) { if (role === 'sched' && !schedDomOnly()) { param = a.slice(3) === 'intl' ? 'intl' : 'dom'; render(null); } return; } // 同一頁切國內／國際：不算換頁（上一頁照樣回來源頁）
     if (a === 'sched-retry') { schedLoad(true); paintBul(); return; }
     if (a === 'disputes') { var s = host.querySelector('#entryDisputes'); if (s) s.scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth', block: 'start' }); return; }
     if (a === 'disp-retry') { dispLoad(); paintDisp(); return; }
@@ -526,7 +588,7 @@
     role = k; param = p == null ? null : p; state = 'ok'; closeSheet();
     host.dataset.page = k; host.setAttribute('aria-label', T(k === 'forum' ? 'entry.s_forum' : 'home.' + k));
     themeSeen = themeId(); host.setAttribute('data-wr-theme', themeSeen);
-    host.innerHTML = html(k); host.hidden = false; D.body.classList.add('entry-open'); dockAttach(); bind(); dockSet(k);
+    host.innerHTML = html(k); host.hidden = false; D.body.classList.add('entry-open'); plClass(); dockAttach(); bind(); dockSet(k);
     slide(fromRestore ? 'b' : 'f');
     setMeta();
     startFx();
@@ -543,7 +605,7 @@
     host.dataset.page = role; host.setAttribute('aria-label', label(role));
     var v = host.querySelector('.wr-view'); if (v) v.remove();
     var gy = host.querySelector('.wr-gyro'); gy.insertAdjacentHTML('beforebegin', viewHTML(role, param));
-    bind(); dockSet(role); if (dir) slide(dir);
+    plClass(); bind(); dockSet(role); if (dir) slide(dir);
   }
   function go(k, p, fromBack) {
     if (typeof p === 'boolean') { fromBack = p; p = null; }
@@ -592,7 +654,7 @@
   var api = {
     get host() { return host; }, svg: svg, esc: esc, toast: function (m) { toast(m); }, home: goHome, close: close, go: go, back: goBack,
     openSheet: openSheet, closeSheet: closeSheet, sched: function (scope) { openSched(scope); }, reduce: reduce, motionOff: motionOff,
-    T: T, news: newsLoad, zh: zhLoad, zhT: zhT, get role() { return role; }, get param() { return param; }, set param(v) { param = v; }, render: function () { render(null); },
+    T: T, news: newsLoad, zh: zhLoad, zhT: zhT, zhOn: zhOn, intlFind: function (name) { return schedValid('intl').filter(function (e) { return e.title === name; })[0] || null; }, zhD: function (name) { return zhOn() && extra.zh && extra.zh.d && typeof extra.zh.d[name] === 'string' ? extra.zh.d[name] : ''; }, get role() { return role; }, get param() { return param; }, set param(v) { param = v; }, render: function () { render(null); },
     snapshot: snapshot, restore: restore, schedFind: function (name) { return (sched.data && sched.data.dom || []).filter(function (e) { return e.title === name || String(e.title).replace(/－[^－]+$/, '') === name; }); }, schedLoad: schedLoad, evMeta: evMeta
   };
   // 雲端 SDK 載入／登入狀態改變 → 爭議公告重讀；會員狀態改變（管理員）→ 重畫按鈕

@@ -85,22 +85,6 @@ body.lite.on-predict{background:var(--lt-page);min-height:100vh;min-height:100dv
 .lite-verify:active{transform:translateY(1px);filter:brightness(.95)}
 body.lite #toast{bottom:calc(96px + env(safe-area-inset-bottom))}
 
-/* ===== 1 戰術 HUD：深色底、霓虹邊 ===== */
-body.lite.lt-hud{--lt-page:#070b10;--lt-frame:#0d1620;--lt-t1:#0b1620;--lt-t2:#0b1620;--lt-t3:#0b1620;--lt-stroke:#19e3ff;--lt-sw:1.6px;--lt-k:#5fd8ec;--lt-v:#eafcff;
-  --lt-btn:linear-gradient(180deg,#22e6ff,#0bb4d6);--lt-btn-fg:#04121a;--lt-btn-sh:0 0 0 1px #7ff3ff inset,0 0 18px rgba(25,227,255,.45);--lt-btn-r:6px;--lt-shadow:drop-shadow(0 0 4px rgba(25,227,255,.45));
-  --lt-chip-bg:#0b1620;--lt-chip-fg:#bff6ff;--lt-chip-bd:#19a9c0;--lt-hint:#5fa9b8;--lt-vweight:700}
-body.lite.lt-hud header,body.lite.lt-hud .tabs{background:#05080c}
-body.lite.lt-hud .tabs button.active{border-bottom-color:#19e3ff}
-body.lite.lt-hud .modetg button.on{background:#19e3ff}
-body.lite.lt-hud .lite-tg{border-radius:4px;box-shadow:0 0 0 1.5px #19e3ff,0 0 16px rgba(25,227,255,.35)}
-body.lite.lt-hud .lp-s{vector-effect:non-scaling-stroke}
-body.lite.lt-hud .lp-s-big{stroke:var(--score-edge,#19e3ff)}
-body.lite.lt-hud .lp-k{text-transform:uppercase;letter-spacing:1px}
-body.lite.lt-hud .lp-v span{text-shadow:0 0 10px rgba(25,227,255,.55)}
-body.lite.lt-hud .lp-c-big .lp-v span{text-shadow:none}
-body.lite.lt-hud .lite-verify{letter-spacing:4px}
-body.lite.lt-hud #lpBigBg{filter:drop-shadow(0 0 5px var(--score,#19e3ff))}
-
 /* ===== 2 簡約亮色：白卡、柔和陰影、圓角 ===== */
 body.lite.lt-light{--lt-page:#f4f6f9;--lt-frame:#ffffff;--lt-t1:#ffffff;--lt-t2:#ffffff;--lt-t3:#ffffff;--lt-stroke:currentColor;--lt-sw:1.4;--lt-k:#8592a0;--lt-v:#16202b;
   --lt-btn:#16202b;--lt-btn-fg:#fff;--lt-btn-sh:0 6px 16px rgba(22,32,43,.25);--lt-btn-r:999px;--lt-shadow:drop-shadow(0 2px 4px rgba(20,30,45,.10)) drop-shadow(0 6px 10px rgba(20,30,45,.06));
@@ -167,13 +151,6 @@ body.lite .modetg button.on::before{content:"";position:absolute;z-index:-1;left
 body.lite #liteView{position:relative}
 body.lite .lite-verify{z-index:0}
 
-/* --- 1 HUD：深青色玻璃、霓虹邊 --- */
-body.lite.lt-hud{--g-a:rgba(25,227,255,.30);--g-b:rgba(0,150,190,.42);--g-bd:rgba(127,243,255,.85);--g-fg:#effdff;--g-ts:0 0 8px rgba(25,227,255,.7),0 1px 2px rgba(0,0,0,.6);--g-sh:rgba(25,227,255,.35);--g-sheen:.32;--g-in:rgba(190,250,255,.7);
-  --gc-a:rgba(25,227,255,.16);--gc-b:rgba(25,227,255,.06);--gc-bd:rgba(95,216,236,.7);--gc-fg:#cffaff;--gc-sh:rgba(25,227,255,.18);
-  --gt-bg:rgba(25,227,255,.06);--gt-bd:rgba(25,227,255,.45);--gt-a:rgba(60,235,255,.85);--gt-b:rgba(10,180,214,.9);--gt-fg:#03141b;
-  --lt-page:radial-gradient(90% 26% at 50% 100%,rgba(25,227,255,.22),transparent 70%),radial-gradient(60% 30% at 10% 70%,rgba(30,90,255,.16),transparent 70%),linear-gradient(180deg,#070b10,#081420)}
-body.lite.lt-hud .lite-verify{border-radius:10px;box-shadow:inset 0 1px 0 var(--g-in),inset 0 0 18px rgba(25,227,255,.25),0 0 0 1px rgba(25,227,255,.25),0 0 22px rgba(25,227,255,.40),0 10px 24px rgba(0,0,0,.5)}
-body.lite.lt-hud .lite-bar button{border-radius:8px}
 /* --- 2 簡約亮色：透明磨砂玻璃、深色字 --- */
 body.lite.lt-light{--g-a:rgba(255,255,255,.62);--g-b:rgba(255,255,255,.38);--g-bd:rgba(255,255,255,.95);--g-fg:#16202b;--g-ts:0 1px 0 rgba(255,255,255,.8);--g-sh:rgba(40,60,110,.20);--g-sheen:.85;--g-in:#fff;
   --gc-a:rgba(255,255,255,.75);--gc-b:rgba(255,255,255,.45);--gc-bd:rgba(255,255,255,.95);--gc-fg:#16202b;--gc-sh:rgba(40,60,110,.14);
@@ -201,13 +178,13 @@ body.lite.lt-glass .modetg button.on{text-shadow:0 1px 2px rgba(90,10,40,.4)}
 
 /* 不支援背景模糊：改用較不透明的底色，維持可讀性 */
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
-  body.lite.lt-hud{--g-a:rgba(14,120,150,.95);--g-b:rgba(6,80,105,.97)}
+  
   body.lite.lt-light{--g-a:rgba(255,255,255,.96);--g-b:rgba(240,244,250,.96)}
   body.lite.lt-glass{--g-a:rgba(235,90,125,.95);--g-b:rgba(240,135,80,.95);--gc-a:rgba(80,60,130,.85);--gc-b:rgba(70,50,115,.85)}
 }
 body.lite.lt-light .modetg{background:rgba(22,32,43,.07);border-color:rgba(22,32,43,.10)}
 body.lite.lt-light .modetg button.on{background:linear-gradient(180deg,rgba(255,255,255,.98),rgba(238,242,248,.9));color:#16202b}
-body.lite.lt-hud .modetg button.on{background:linear-gradient(180deg,var(--gt-a),var(--gt-b))}
+
 body.lite.lt-glass .modetg button.on{background:linear-gradient(100deg,var(--gt-a),var(--gt-b))}
 
 /* ===================== 玻璃質感數字面板（Lite 四款共用） =====================
@@ -220,7 +197,7 @@ body.lite .lp-sheen{display:inline;fill:url(#lpSheen);stroke:var(--gp-edge,rgba(
 body.lite .lp-s{fill-opacity:var(--gp-op,.72)}
 body.lite .lp-s-big{fill-opacity:var(--gp-op-big,.86)}
 body.lite{--gp-sheen:.34;--gp-sheen2:.08}
-body.lite.lt-hud{--gp-op:.50;--gp-op-big:.80;--gp-sheen:.16;--gp-sheen2:.03;--gp-edge:rgba(127,243,255,.35);--gp-frost:rgba(25,227,255,.05)}
+
 body.lite.lt-light{--gp-op:.50;--gp-op-big:.80;--gp-sheen:.75;--gp-sheen2:.25;--gp-edge:rgba(255,255,255,.95);--gp-frost:rgba(255,255,255,.18)}
 body.lite.lt-sport{--gp-op:.80;--gp-op-big:.88;--gp-sheen:.26;--gp-sheen2:.06;--gp-edge:rgba(255,255,255,.40)}
 body.lite.lt-glass{--gp-op:1;--gp-op-big:.82;--gp-sheen:.32;--gp-sheen2:.08;--gp-edge:rgba(255,255,255,.55);--gp-blur:16px}
@@ -244,7 +221,7 @@ body.lite.lt-glass{--gp-op:1;--gp-op-big:.82;--gp-sheen:.32;--gp-sheen2:.08;--gp
 .lt-sheet-list button:active{transform:scale(.97)}
 .lt-sheet-list b{display:block;font-size:15px}.lt-sheet-list small{display:block;color:#6b7886;font-size:12px}
 .lt-sheet .sw{flex:none;width:34px;height:34px;border-radius:10px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
-.sw-hud{background:linear-gradient(135deg,#070b10 55%,#19e3ff 56%)}
+
 .sw-light{background:linear-gradient(135deg,#ffffff 55%,#16202b 56%)}
 .sw-sport{background:linear-gradient(135deg,#13233a 55%,#ff8a00 56%)}
 .sw-glass{background:linear-gradient(135deg,#3b2a6b,#7a3a78 55%,#ff8a70 56%)}
@@ -309,7 +286,7 @@ table.ana-st tr[data-id]{cursor:pointer}table.ana-st tr.on td{background:#fff4dc
 .rc-name{font-weight:700;max-width:9em;white-space:normal;line-height:1.25}.rc-date{font-weight:400;font-size:11px;color:#667}
 .rec-cmp .ana-card{border:1px solid #e3e8ee;margin-top:8px}
 /* Lite：分析頁沿用 Pro 版面，主按鈕與圖表換成目前 Lite 外觀的主色 */
-body.lite.lt-hud{--ana-acc:#0bb4d6;--ana-acc-fg:#03141b}
+
 body.lite.lt-light{--ana-acc:#16202b;--ana-acc-fg:#fff}
 body.lite.lt-sport{--ana-acc:#ff8a00;--ana-acc-fg:#13233a}
 body.lite.lt-glass{--ana-acc:#e8577a;--ana-acc-fg:#fff}
@@ -490,23 +467,6 @@ body.lite.lt-sport .lite-tg{box-shadow:0 0 0 3px #b9d9eb,0 0 0 4px #002776,0 10p
 body.lite.lt-sport .lite-bar button{color:#fff}
 body.lite.lt-sport .lite-hint{color:#d9ecf6}
 
-/* --- 戰術 HUD：TRON 黑碳纖維＋青色霓虹 --- */
-body.lite.lt-hud{
-  --cf-a:#07090c;--cf-b:#10151b;--cf-c:#0a0e12;--cf-d:#0d1217;--cf-e:#090c10;--cf-f:#141b22;
-  --lt-page:radial-gradient(90% 26% at 50% 105%,rgba(0,245,255,.20),transparent 70%),radial-gradient(60% 30% at 0% 60%,rgba(0,150,168,.14),transparent 70%),var(--tx-carbon),#050a0e;
-  --lt-frame:#0a141e;--lt-t1:#0a141e;--lt-t2:#0a141e;--lt-t3:#0a141e;--lt-stroke:#00f5ff;--lt-k:#80e8f0;--lt-v:#eafcff;--lt-hint:#80e8f0;
-  --g-a:rgba(0,245,255,.30);--g-b:rgba(0,150,168,.45);--g-bd:rgba(128,232,240,.9);--g-fg:#effdff;--g-sh:rgba(0,245,255,.35);--g-in:rgba(190,250,255,.7);
-  --gc-a:rgba(0,245,255,.14);--gc-b:rgba(0,245,255,.05);--gc-bd:rgba(0,150,168,.85);--gc-fg:#cffaff;--gc-sh:rgba(0,245,255,.15);
-  --gp-edge:rgba(0,245,255,.4);--gp-frost:rgba(0,245,255,.04);
-  --st-bg:rgba(5,10,14,.86);--st-bd:rgba(0,150,168,.5);--st-fg:#80e8f0;--st-ring:rgba(0,150,168,.9);--st-done:#004858;--st-done-fg:#80e8f0;
-  --st-on-bg:linear-gradient(180deg,rgba(0,245,255,.32),rgba(0,150,168,.4));--st-on-fg:#effdff;--st-on-num:#050a0e;--st-on-sh:rgba(0,245,255,.35);
-  --card-bg:rgba(10,20,30,.78);--card-fg:#eafcff;--card-sub:#80e8f0;--card-bd:rgba(0,150,168,.55);--card-line:rgba(0,72,88,.9);
-  --acc-good:#00f5ff;--acc-ok:#80e8f0;--acc-mid:#ff9500;--acc-bad:#ff3030}
-body.lite.lt-hud header{background:#050a0e}
-body.lite.lt-hud .lite-steps button.on{box-shadow:0 0 0 1px #00f5ff inset,0 0 16px rgba(0,245,255,.35)}
-body.lite.lt-hud .lite-card{box-shadow:0 0 0 1px rgba(0,245,255,.12),0 0 18px rgba(0,245,255,.08)}
-body.lite.lt-hud .lite-tg{box-shadow:0 0 0 1.5px #00f5ff,0 0 18px rgba(0,245,255,.35)}
-
 /* --- 簡約亮色：Braun 拉絲鋁＋白色面板＋一個功能橘（戶外最清楚） --- */
 body.lite.lt-light{
   --lt-page:radial-gradient(120% 50% at 50% -10%,rgba(255,255,255,.75),transparent 60%),var(--tx-hair),linear-gradient(180deg,#e9e7e2,#d6d4cf 55%,#e4e2dd);
@@ -542,11 +502,11 @@ body.lite.lt-glass .lite-tg{background:rgba(209,247,255,.10);box-shadow:0 0 0 1p
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
   body.lite.lt-glass{--card-bg:rgba(54,30,100,.94);--st-bg:rgba(36,16,71,.97);--gc-a:rgba(80,60,130,.9);--gc-b:rgba(70,50,115,.9)}
   body.lite.lt-sport{--card-bg:rgba(0,39,118,.94);--st-bg:rgba(0,26,79,.97)}
-  body.lite.lt-hud{--card-bg:rgba(10,20,30,.97);--st-bg:rgba(5,10,14,.97)}
+  
   body.lite.lt-sport .lite-srcbtn:not(.lite-cam),body.lite.lt-sport .lite-tools button{background:#163a7a}
 }
 /* 主題選單色票（跟著新配色） */
-.sw-hud{background:linear-gradient(135deg,#050a0e 55%,#00f5ff 56%)}
+
 .sw-light{background:linear-gradient(135deg,#f0ede5 55%,#f2642a 56%)}
 .sw-sport{background:linear-gradient(135deg,#002776 55%,#ff6319 56%,#ff6319 72%,#b9d9eb 73%)}
 .sw-glass{background:linear-gradient(135deg,#241047,#6a1b9a 55%,#ff2a6d 56%,#ff8a3d)}
@@ -606,12 +566,6 @@ body.lite.lt-light :is(#liteView button,#liteView .lite-srcbtn):is(:active,.pz-d
 body.lite.lt-light #liteView .lite-verify:is(:active,.pz-down):not(:disabled){
   box-shadow:inset 0 2px 4px rgba(120,40,0,.35),inset 0 -1px 0 rgba(255,255,255,.35),0 0 0 1px rgba(22,32,43,.14),0 2px 4px rgba(40,60,110,.10),0 1px 1px rgba(40,60,110,.08)}
 
-/* --- 戰術 HUD：俐落縮一下（不回彈）、霓虹瞬間變亮再退 --- */
-body.lite.lt-hud{--pz-s:.965;--pz-y:0px;--pz-in:.07s;--pz-in-ease:linear;--pz-out:.22s;--pz-out-ease:cubic-bezier(.2,.9,.3,1);--pz-delay:0s;
-  --pz-sh:inset 0 0 14px rgba(0,245,255,.40),0 0 16px rgba(0,245,255,.50)}
-body.lite.lt-hud #liteView .lite-verify:is(:active,.pz-down):not(:disabled){
-  box-shadow:inset 0 1px 0 var(--g-in),inset 0 0 28px rgba(0,245,255,.50),0 0 0 1px rgba(0,245,255,.85),0 0 34px rgba(0,245,255,.70),0 4px 10px rgba(0,0,0,.5)}
-
 /* --- 玻璃漸層：柔和下壓、輕微回彈 --- */
 body.lite.lt-glass{--pz-s:.95;--pz-y:1px;--pz-in:.12s;--pz-out:.4s;--pz-out-ease:cubic-bezier(.25,1.35,.45,1);
   --pz-sh:inset 0 2px 8px rgba(11,2,33,.35),0 1px 3px rgba(11,2,33,.30)}
@@ -636,10 +590,7 @@ body.lite.lt-sport .lite-panel.ib-up-est :is(#lpGEst,.lp-c-est,#lpEstBg,#lpEstSh
 @keyframes ibPopSport{0%{transform:scale(.965);animation-timing-function:cubic-bezier(.2,.7,.4,1)}40%{transform:scale(1.018,1.012);animation-timing-function:cubic-bezier(.5,0,.5,1)}70%{transform:scale(.995);animation-timing-function:cubic-bezier(.5,0,.5,1)}100%{transform:scale(1)}}
 /* 簡約亮色：金屬面板微微下沉、高光變暗 */
 body.lite.lt-light .lite-panel{--ib-s:.985;--ib-y:1.5px;--ib-out:.3s;--ib-out-ease:cubic-bezier(.2,1.2,.4,1);--ib-sheen:.35}
-/* HUD：縮一點點、數字像訊號閃一下 */
-body.lite.lt-hud .lite-panel{--ib-s:.98;--ib-out:.2s;--ib-out-ease:cubic-bezier(.2,.9,.3,1)}
-body.lite.lt-hud .lp-cell{transition:transform var(--ib-out) var(--ib-out-ease),opacity .25s ease-out}
-body.lite.lt-hud .lite-panel.ib-down-big .lp-c-big,body.lite.lt-hud .lite-panel.ib-down-cnt .lp-c-cnt,body.lite.lt-hud .lite-panel.ib-down-est .lp-c-est,body.lite.lt-hud .lite-panel.ib-down-sum .lp-c-sum{opacity:.72;transition:transform .07s linear,opacity .07s linear}
+
 /* 玻璃：柔和 */
 body.lite.lt-glass .lite-panel{--ib-s:.97;--ib-y:.5px;--ib-out:.38s;--ib-out-ease:cubic-bezier(.25,1.35,.45,1)}
 
@@ -658,7 +609,7 @@ body.lite.lt-glass .lite-panel{--ib-s:.97;--ib-y:.5px;--ib-out:.38s;--ib-out-eas
  * 圖層 pointer-events:none、固定在最上層；只用 transform／opacity 動。
  * ===================================================================================== */
 :root{--xh-c:#f5a623;--xh-fill:rgba(245,166,35,.42);--xh-halo:rgba(10,14,24,.55);--xh-glow:rgba(245,166,35,.75);--xh-halo-w:.6px}
-body.lite.lt-hud{--xh-c:#ff9500;--xh-fill:rgba(255,149,0,.40);--xh-halo:rgba(0,0,0,.7);--xh-glow:rgba(255,149,0,.8)}
+
 body.lite.lt-light{--xh-c:#f2642a;--xh-fill:rgba(242,100,42,.36);--xh-halo:rgba(255,255,255,.75);--xh-glow:rgba(242,100,42,.45)}
 body.lite.lt-glass{--xh-c:#ffd23f;--xh-fill:rgba(255,210,63,.38);--xh-halo:rgba(11,2,33,.6);--xh-glow:rgba(255,210,63,.8)}
 .wr-xh{position:fixed;left:0;top:0;width:0;height:0;z-index:2147483000;pointer-events:none}
@@ -674,11 +625,10 @@ body.lite.lt-glass{--xh-c:#ffd23f;--xh-fill:rgba(255,210,63,.38);--xh-halo:rgba(
 .wr-xh.on:not(.rm) .wr-xh-o s{animation:wrXhPop .16s cubic-bezier(.2,.8,.3,1)}
 @keyframes wrXhPop{from{transform:scale(1.7);opacity:.2}to{transform:scale(1);opacity:1}}
 .wr-xh.alt{--xh-c:#001a4f;--xh-fill:rgba(0,26,79,.22);--xh-halo:rgba(255,255,255,.75);--xh-glow:rgba(255,255,255,.35)}
-body.lite.lt-hud .wr-xh.alt{--xh-c:#ffffff;--xh-fill:rgba(255,255,255,.22);--xh-halo:rgba(0,0,0,.7);--xh-glow:rgba(0,245,255,.6)}
+
 body.lite.lt-light .wr-xh.alt{--xh-c:#1a1a18;--xh-fill:rgba(26,26,24,.18)}
 .wr-xh.rm .wr-xh-clip,.wr-xh.rm.on .wr-xh-clip,.wr-xh.rm.on.out .wr-xh-clip{transition:none}
 @media (prefers-reduced-motion: reduce){.wr-xh-clip,.wr-xh.on .wr-xh-clip,.wr-xh.on.out .wr-xh-clip{transition:none!important}.wr-xh .wr-xh-o s{animation:none!important}}
-
 
 /* =====================================================================================
  * v1.5.0 Pro 介面改版（依使用者手繪草圖）
@@ -692,12 +642,7 @@ body{
   --nv-bd:rgba(185,217,235,.42);--nv-fg:#9fb6c9;--nv-on-bg:linear-gradient(180deg,#ff8c3c,#ff6319);--nv-on-fg:#001a4f;--nv-glow:rgba(255,99,25,.55);--nv-acc:#ff8c3c;
   --nv-btn:linear-gradient(180deg,rgba(0,39,118,.84),rgba(0,26,79,.80));--nv-btn-bd:rgba(185,217,235,.62);--nv-btn-fg:#fff;--nv-sub:#d9ecf6;--nv-sh:0 4px 12px rgba(0,8,30,.42);--nv-in:inset 0 1px 0 rgba(255,255,255,.3);
   --nv-scrim:rgba(0,10,34,.55);--nv-handle:rgba(0,26,79,.55)}
-body.lt-hud{
-  --nv-base:linear-gradient(180deg,rgba(10,20,30,.94),rgba(5,10,14,.97));
-  --nv-tx:linear-gradient(27deg,rgba(7,9,12,.7) 5px,transparent 5px) 0 5px/20px 20px,linear-gradient(207deg,rgba(7,9,12,.7) 5px,transparent 5px) 10px 0/20px 20px,linear-gradient(27deg,rgba(20,27,34,.7) 5px,transparent 5px) 0 10px/20px 20px,linear-gradient(207deg,rgba(20,27,34,.7) 5px,transparent 5px) 10px 5px/20px 20px;
-  --nv-bd:rgba(0,245,255,.55);--nv-fg:#80e8f0;--nv-on-bg:linear-gradient(180deg,rgba(0,200,222,.95),rgba(0,112,132,.97));--nv-on-fg:#f2feff;--nv-glow:rgba(0,245,255,.45);--nv-acc:#00f5ff;
-  --nv-btn:linear-gradient(180deg,rgba(10,20,30,.88),rgba(5,10,14,.86));--nv-btn-bd:rgba(0,245,255,.7);--nv-btn-fg:#cffaff;--nv-sub:#80e8f0;--nv-sh:0 0 12px rgba(0,245,255,.22);--nv-in:inset 0 0 0 1px rgba(0,245,255,.12);
-  --nv-scrim:rgba(0,5,8,.62);--nv-handle:rgba(0,245,255,.55)}
+
 body.lt-light{
   --nv-base:linear-gradient(180deg,#fbfaf7,#e4e1da);
   --nv-tx:repeating-linear-gradient(0deg,rgba(255,255,255,0) 0,rgba(255,255,255,.55) 1px,rgba(255,255,255,0) 2px),repeating-linear-gradient(0deg,rgba(0,0,0,0) 0,rgba(0,0,0,.045) 1px,rgba(0,0,0,0) 3px);
@@ -841,10 +786,10 @@ body:not(.lite).on-predict #tab-compare{display:block}
   transition:transform .42s cubic-bezier(.34,1.56,.64,1) .03s,box-shadow .3s ease-out,filter .2s,opacity .3s ease}
 :is(#wrNav button,#wrFab,.pf-btn,.pf-pinch,#wrNavC button,#navStyleSeg button):is(:active,.pz-down):not(:disabled){transform:scale(.9);filter:brightness(.95);transition:transform .11s cubic-bezier(.3,.7,.4,1),box-shadow .11s,filter .11s}
 body:not(.lite).nav-b .wr-nav button:is(:active,.pz-down){transform:scale(.93)}
-body.lt-sport :is(#wrNav button,#wrFab,.pf-btn,.pf-pinch,#navStyleSeg button).pz-up,body:not(.lt-hud):not(.lt-light):not(.lt-glass) :is(#wrNav button,#wrFab,.pf-btn,.pf-pinch,#navStyleSeg button).pz-up{animation:pzNvPop .46s linear .04s backwards}
+body.lt-sport :is(#wrNav button,#wrFab,.pf-btn,.pf-pinch,#navStyleSeg button).pz-up,body:not(.lt-light):not(.lt-glass) :is(#wrNav button,#wrFab,.pf-btn,.pf-pinch,#navStyleSeg button).pz-up{animation:pzNvPop .46s linear .04s backwards}
 @keyframes pzNvPop{0%{transform:scale(.9)}36%{transform:scale(1.06)}60%{transform:scale(.98)}80%{transform:scale(1.01)}100%{transform:scale(1)}}
 body.lt-light :is(#wrNav button,#wrFab,.pf-btn,.pf-pinch,#navStyleSeg button):is(:active,.pz-down):not(:disabled){transform:translateY(2px) scale(.96);box-shadow:inset 0 2px 5px rgba(46,46,44,.3),inset 0 -1px 0 rgba(255,255,255,.7)}
-body.lt-hud :is(#wrNav button,#wrFab,.pf-btn,.pf-pinch,#navStyleSeg button):is(:active,.pz-down):not(:disabled){transform:scale(.95);filter:brightness(1.35) drop-shadow(0 0 6px rgba(0,245,255,.6))}
+
 body.lt-glass :is(#wrNav button,#wrFab,.pf-btn,.pf-pinch,#navStyleSeg button):is(:active,.pz-down):not(:disabled){transform:translateY(1px) scale(.94)}
 @media (prefers-reduced-motion:reduce){
   :is(#wrNav button,#wrFab,.pf-btn,.pf-pinch,#wrNavC button,#navStyleSeg button){transform:none!important;animation:none!important}
@@ -921,7 +866,6 @@ body.pdfx-open{overflow:hidden}
 
 #recordList .rec-pdf{min-height:44px;min-width:52px}
 .ana-pdf-card [hidden]{display:none!important}
-
 
 /* ===== v3.8.0 個人紀錄／比賽模擬（先沿用現有元件；美術之後重做） ===== */
 .ana-prec-card,.mt-save{display:flex;justify-content:center;padding:8px 0}

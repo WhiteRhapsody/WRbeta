@@ -77,7 +77,7 @@
 
   // ---------- v1.7.0「設定/說明」子標籤：設定｜說明（記住上次看的；樣式跟主題，切換方式跟 A/B/C） ----------
   // A／B／Lite：點標籤切換（A 底線分頁、B 膠囊）；C：點標籤或在頁面上左右滑（標籤下有小圓點），規則見 nav 的 tEnd。
-  var ST_BASE = ['set', 'acct', 'help']; // v1.8.0：中間多了「帳號」
+  var ST_BASE = ['set', 'theme', 'acct', 'help']; // v1.8.0：中間多了「帳號」；v4.7.0：設定後面多了「主題」（White 2026-12-12）
   /* v2.6.0 額外分頁（排在「說明」後面）：只有符合身分的人才會出現（按鈕、小圓點、左右滑都跳過沒開的）。
    *   owner＝站長頁（member.js 確認 staff/{uid}.badge=='owner' 後呼叫 stTabs.enable('owner', true)）。
    *   admin＝之後給一般管理員的分頁（White：內容跟站長頁完全不同）。先留位置：pane: null＝還沒有畫面，enable() 會直接忽略。
@@ -85,7 +85,7 @@
   var ST_EXTRA = { owner: { pane: 'stPaneOwner', tab: 'stTabOwner', on: false, open: function () { try { if (window.WRMember && WRMember.openOwner) WRMember.openOwner(); } catch (e) {} } },
     admin: { pane: null, tab: null, on: false } };
   var ST_SUBS = ST_BASE.slice();
-  function stPaneId(name) { return name === 'set' ? 'stPaneSet' : name === 'acct' ? 'stPaneAcct' : name === 'help' ? 'stPaneHelp' : (ST_EXTRA[name] && ST_EXTRA[name].pane); }
+  function stPaneId(name) { return name === 'set' ? 'stPaneSet' : name === 'theme' ? 'stPaneTheme' : name === 'acct' ? 'stPaneAcct' : name === 'help' ? 'stPaneHelp' : (ST_EXTRA[name] && ST_EXTRA[name].pane); }
   var stSub = (function () {
     var S = $('tab-about'), P = $('stPanes'), cur = ST_BASE.indexOf(prefs.aboutSub) >= 0 ? prefs.aboutSub : 'set', anim = 0;
     // v2.6.1 記住上次的子標籤（含站長頁）：want＝使用者最後選的；額外分頁（站長）要等登入確認後 enable() 才切過去；沒有那個分頁時先顯示預設（設定），但不覆蓋記住的值
@@ -116,6 +116,9 @@
       b.onclick = function () { var d = ST_SUBS.indexOf(b.dataset.sub) - ST_SUBS.indexOf(cur); set(b.dataset.sub, { dir: d }); };
       b.onkeydown = function (e) { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); if (step(e.key === 'ArrowRight' ? 1 : -1)) document.querySelector('#stTabs [data-sub="' + cur + '"]').focus(); } };
     });
+    // v4.7.0：「主題」分頁的英文是 Themes（靜態對照表裡「主題」已經是 Theme，這裡另外指定）；基本分頁變 4 個，欄數與底線一律跟著 --st-n／--st-i
+    (function () { var tb = $('stTabTheme'), sp = tb && tb.querySelector('span'); if (sp) sp.textContent = wrT('app.st_themes'); })();
+    S.style.setProperty('--st-n', String(ST_SUBS.length)); S.classList.add('st-has-extra');
     set(cur, { noScroll: true, auto: true });
     // v2.6.0：開／關額外分頁（站長頁）。關掉時如果正在看那一頁，回到「帳號」。
     function enable(name, on) {
@@ -123,7 +126,7 @@
       x.on = on; ST_SUBS = ST_BASE.concat(Object.keys(ST_EXTRA).filter(function (k) { return ST_EXTRA[k].on; }));
       var tb = $(x.tab); if (tb) tb.hidden = !on;
       document.querySelectorAll('#tab-about .st-dots i[data-sub="' + name + '"]').forEach(function (d) { d.hidden = !on; });
-      S.style.setProperty('--st-n', String(ST_SUBS.length)); S.classList.toggle('st-has-extra', ST_SUBS.length > 3);
+      S.style.setProperty('--st-n', String(ST_SUBS.length)); S.classList.toggle('st-has-extra', ST_SUBS.length > 2);
       if (!on && cur === name) set('acct', { noScroll: true, auto: true });
       else if (on && want === name && cur !== name) set(name, { noScroll: true, auto: true }); // v2.6.1 重新整理後回到記住的站長頁
       else S.style.setProperty('--st-i', String(Math.max(0, ST_SUBS.indexOf(cur))));

@@ -1,6 +1,6 @@
 /* WRbeta v4.4.0 討論區樣式（社群／裁判／教練頁的佈告與公告、討論區、新聞頁 B3）
  * 第 1 段＝Figma仔 forum-handoff-v1 的 forum.css … forum7.css，用 tools/forum_css/convert.py 機械轉換（.wr-entry → #wrEntry、[data-wr-theme=X] → body #wrEntry[data-wr-theme=X]），數值沒改。
- * 第 2 段＝接進 App 的補充（安全區、全頁展開、鍵盤、輸入框、底部清單），第 3 段＝新聞頁 B3（SPEC §12）。 */
+ * 第 2 段＝接進 App 的補充（安全區、全頁展開、鍵盤、輸入框、底部清單），第 3 段＝新聞頁（v4.7.0 起 C 分組小卡；原 B3，SPEC §12）。 */
 /* ===== forum.css ===== */
 /* 討論區方向試稿用樣式：只用進板頁的主題變數，所以 11 款主題都能直接換色 */
 #wrEntry .wr-screen{padding-bottom:128px}
@@ -604,15 +604,41 @@ body #wrEntry[data-wr-theme=light] .th-title:active{background:rgba(29,29,27,.05
 #wrEntry .fm-ann .a-why{white-space:pre-wrap}
 @media (prefers-reduced-motion:reduce){#wrEntry .fm-open{animation:none}}
 
-/* ===== 第 3 段：新聞頁 B3（SPEC §12，White 2026-12-11 選 B3） ===== */
-#wrEntry[data-page=news] .wr-pair{grid-template-columns:minmax(0,1fr)}
-#wrEntry[data-page=news] .wr-tile{min-height:180px;justify-content:center;padding:20px 22px 20px 104px}
-#wrEntry[data-page=news] .wr-tile .t-ic{left:22px;top:50%;transform:translateY(-50%);width:66px;height:66px;border-radius:20px}
-#wrEntry[data-page=news] .wr-tile .t-ic .wr-ic{width:32px;height:32px}
-#wrEntry[data-page=news] .wr-tile .t-name{font:900 32px/1.2 var(--wr-font);letter-spacing:.06em}
-#wrEntry[data-page=news] .wr-tile .t-desc{font-size:15px;margin-top:6px}
-#wrEntry[data-page=news] .wr-tile .t-go{top:50%;margin-top:-16px;right:16px}
-#wrEntry[data-page=news] .wr-tile .t-deco{width:220px;height:220px;right:-52px;top:50%;margin-top:-110px}
+/* ===== 第 3 段：新聞頁 C 分組小卡（v4.7.0，White 2026-12-13 01:16 選 C 版；取代 v4.4.0 的 B3 單欄大卡）=====
+   來源：Figma仔 /workspace/wr-news-layout 的 css/head.css＋css/c.css（預覽專用的「藏 dock／toast、關 tiles 動畫」兩行沒搬）。
+   host 加 class nv nv-c（app-entry.js plClass，PAGES.news.nvc）；DOM 照 apply.js 的 C 版：賽事組、新聞組各一塊 .nv-panel，「接下來的賽事」標題用同款 .nv-gt。顏色只用主題變數 */
+/* 三版共用的頁首縮小：大標 50→38px、副標膠囊小一點；返回／首頁／回選手不動 */
+#wrEntry[data-page=news].nv .wr-head{margin-top:6px}
+#wrEntry[data-page=news].nv .wr-title{font-size:38px;line-height:1.1}
+#wrEntry[data-page=news].nv .wr-sub{margin-top:6px;padding:5px 12px;font-size:13px}
+#wrEntry[data-page=news].nv .wr-tiles{margin-top:14px}
+#wrEntry[data-page=news].nv .wr-screen{padding-bottom:104px}
+#wrEntry[data-page=news].nv .wr-section{margin-top:14px}
+/* 小標題底下墊一塊跟副標膠囊同款的玻璃底，背景金屬光球飄到後面也不會讀不清楚 */
+#wrEntry[data-page=news].nv .wr-sec-title{display:inline-block;font-size:15px;padding:4px 12px;border-radius:var(--wr-r-pill);background:var(--wr-glass-strong);border:1px solid var(--wr-glass-bd);text-shadow:none!important;letter-spacing:.06em}
+#wrEntry[data-page=news].nv .wr-sec-head{margin-bottom:6px}
+#wrEntry[data-page=news].nv .wr-list{gap:7px}
+/* C 分組小卡：賽事一組、新聞一組、接下來的賽事一組；每組一塊玻璃面板，列與列之間細線；國內／國際只靠左邊圖示塊的金屬／深色分辨 */
+#wrEntry[data-page=news].nv-c .wr-tiles{display:grid;gap:12px;margin-top:12px}
+#wrEntry[data-page=news].nv-c .nv-gt{margin:0 0 8px;font:800 15px/1.3 var(--wr-font);letter-spacing:.08em}
+#wrEntry[data-page=news].nv-c .nv-panel,#wrEntry[data-page=news].nv-c .wr-sec-body .wr-list{display:block;padding:0;margin:0;list-style:none;border-radius:var(--wr-r-lg);overflow:hidden;background:var(--wr-glass);border:1px solid var(--wr-glass-bd);box-shadow:var(--wr-hl),var(--wr-sh-1);-webkit-backdrop-filter:blur(var(--wr-card-blur)) saturate(1.2);backdrop-filter:blur(var(--wr-card-blur)) saturate(1.2)}
+#wrEntry[data-page=news].nv-c .nv-row{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:10px 12px;color:var(--wr-ink);text-align:left}
+#wrEntry[data-page=news].nv-c .nv-row+.nv-row,#wrEntry[data-page=news].nv-c .wr-list>li+li{border-top:1px solid var(--wr-glass-bd)}
+#wrEntry[data-page=news].nv-c .nv-chip{position:relative;overflow:hidden;isolation:isolate;display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:14px}
+#wrEntry[data-page=news].nv-c .nv-chip.wr-tile--dark{color:var(--wr-orange-hi)}
+#wrEntry[data-page=news].nv-c .nv-chip .wr-ic{position:relative;z-index:2;width:22px;height:22px}
+#wrEntry[data-page=news].nv-c .nv-body{display:block;flex:1;min-width:0}
+#wrEntry[data-page=news].nv-c .nv-name{display:block;font:800 16.5px/1.3 var(--wr-font);letter-spacing:.04em;color:var(--wr-ink);overflow-wrap:anywhere}
+#wrEntry[data-page=news].nv-c .nv-desc{display:block;margin-top:2px;font:500 12.5px/1.35 var(--wr-font);color:var(--wr-ink-3);overflow-wrap:anywhere}
+#wrEntry[data-page=news].nv-c .nv-go{flex:none;display:grid;place-items:center;width:28px;height:28px;color:var(--wr-ink-3)}
+#wrEntry[data-page=news].nv-c .nv-go .wr-ic{width:18px;height:18px}
+#wrEntry[data-page=news].nv-c .wr-section{margin-top:12px}
+#wrEntry[data-page=news].nv-c .wr-sec-head{display:none}
+#wrEntry[data-page=news].nv-c .wr-sec-body .wr-row{border-radius:0;background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;min-height:56px;padding:8px 12px;gap:10px}
+#wrEntry[data-page=news].nv-c .wr-row .r-ic{width:34px;height:34px}
+#wrEntry[data-page=news].nv-c .wr-row .r-title{font-size:14px;line-height:1.3}
+#wrEntry[data-page=news].nv-c .wr-row .r-meta{font-size:12px;margin-top:1px}
+#wrEntry[data-page=news].nv-c #entryNext>.nv-gt{margin:0 0 8px}
 
 /* ===================== v4.5.0（White 2026-12-11）===================== */
 /* --- 1. 底部分頁列＝dock（同分析頁「拍下一張寶寶」的 dock.js）：#entryDock 包 .dk-it > .wr-tabbar；收起時留 #entryEye 會眨眼的小圓 --- */

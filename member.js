@@ -28,7 +28,7 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
   MP.midCheck = midCheck; MP.normCode = normCode; MP.codeLenOk = codeLenOk; MP.codeHash = codeHash; MP.pairId = pairId; MP.parsePerks = parsePerks; MP.parseMids = parseMids;
   MP.$ = $; MP.esc = esc; MP.app = app; MP.toast = toast; MP.ask = ask; MP.ls = ls; MP.uid = uid; MP.hasProfile = hasProfile; MP.errText = errText;
   MP.refreshSocial = refreshSocial; MP.who = who; MP.whoHTML = whoHTML; MP.show = show; MP.renderCards = renderCards; MP.modal = modal; MP.profOf = profOf; MP.avHTML = avHTML;
-  MP.badgeOf = badgeOf; MP.pinHTML = pinHTML; MP.idPin = idPin; MP.ownerMe = ownerMe; MP.applyRc = applyRc; // v2.6.0 徽章、站長、紀錄碼權限
+  MP.badgeOf = badgeOf; MP.pinHTML = pinHTML; MP.idPin = idPin; MP.ownerMe = ownerMe; MP.viceMe = viceMe; MP.bossMe = bossMe; MP.applyRc = applyRc; // v2.6.0 徽章、站長、紀錄碼權限
   // 給其他模組用（變數：一律讀寫同一份）
   Object.defineProperty(MP, 'SHARE_MAX', { get: function () { return SHARE_MAX; }, set: function (v) { SHARE_MAX = v; }, enumerable: true, configurable: true });
   Object.defineProperty(MP, 'GROUPS', { get: function () { return GROUPS; }, set: function (v) { GROUPS = v; }, enumerable: true, configurable: true });
@@ -274,7 +274,7 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
     var need = uids.filter(function (u, i) { return u && uids.indexOf(u) === i && !(u in S.profs); });
     return Promise.all(need.map(function (u) { return BE.getProfile(u).then(function (p) { S.profs[u] = p; }, function () { S.profs[u] = null; }); }));
   }
-  function emitChange() { try { B.dispatchEvent(new CustomEvent('wr-member')); } catch (e) {} applyRc(); try { var A1 = app(); if (A1.stTabs) A1.stTabs.enable('owner', ownerMe()); } catch (e) {} renderHeader(); var A0 = app(); if (A0.renderAcct) { try { A0.renderAcct(); } catch (e) { renderCards(); } } else renderCards(); renderBadges(); try { if (app().renderRecShare) app().renderRecShare(); } catch (e) {} }
+  function emitChange() { try { B.dispatchEvent(new CustomEvent('wr-member')); } catch (e) {} applyRc(); try { var A1 = app(); if (A1.stTabs) A1.stTabs.enable('owner', bossMe()); } catch (e) {} renderHeader(); var A0 = app(); if (A0.renderAcct) { try { A0.renderAcct(); } catch (e) { renderCards(); } } else renderCards(); renderBadges(); try { if (app().renderRecShare) app().renderRecShare(); } catch (e) {} }
 
   function onCloud(st) {
     if (mocked) return;
@@ -338,7 +338,7 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
       S.mine.forEach(function (s) { (s.to || []).forEach(function (u) { us.push(u); }); });
       S.toMe.forEach(function (s) { us.push(s.owner); });
       return loadProfiles(us);
-    }).then(function () { emitChange(); if (ownerMe() && S.adm) return loadAdmin(); });
+    }).then(function () { emitChange(); if (bossMe() && S.adm) return loadAdmin(); });
   }
   function loadPerks() {
     return Promise.all([
@@ -399,8 +399,10 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
   // 誰有徽章：staff/{uid}.badge（公開、App 不能寫，只能從 Firebase 主控台新增）。每次登入列一次 staff（通常只有 1 份＝1 次讀取），
   // 存在這台裝置（wr_staff_v1），好友名單、分享清單直接查記憶體，不會每個頭像都讀一次。
   // 之後加新徽章：在 BADGES 加一筆（同一個外圈、金屬圈、亮光、厚度，只換 metal 顏色或 art 中間圖案），再到主控台把 staff/{uid}.badge 設成它。
-  var METALS = { gold: ['#fff6c8', '#ffe084', '#e8b33a', '#c48418', '#8a5a10', '#fffceb', '#ffe9a0', '#e0a322', '#6a4210'] };
-  var BADGES = { owner: { metal: 'gold', art: 'target', label: 'member.badge_owner' } };
+  // v4.7.0 副站長（staff/{uid}.badge＝'vice'）：同一個外圈、靶心圖案，金屬換銀色（暫定，等 White／Figma仔 定）
+  var METALS = { gold: ['#fff6c8', '#ffe084', '#e8b33a', '#c48418', '#8a5a10', '#fffceb', '#ffe9a0', '#e0a322', '#6a4210'],
+    silver: ['#ffffff', '#e9edf2', '#b9c2cc', '#8a95a3', '#55606e', '#fbfcfd', '#dfe4ea', '#a3adb9', '#3e4753'] };
+  var BADGES = { owner: { metal: 'gold', art: 'target', label: 'member.badge_owner' }, vice: { metal: 'silver', art: 'target', label: 'member.badge_vice' } };
   var ARTS = {
     target: function (p) { // 黑白十環靶＋金勾勾
       return '<circle cx="16" cy="16" r="12.2" fill="#f4efe3"/><circle cx="16" cy="16" r="9.55" fill="#1a1a18"/><circle cx="16" cy="16" r="6.85" fill="#f4efe3"/><circle cx="16" cy="16" r="4.15" fill="#1a1a18"/>'
@@ -426,6 +428,9 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
   }
   function badgeOf(u) { var b = u && S.staff ? S.staff[u] : null; return b && BADGES[b] ? b : null; }
   function ownerMe() { return hasProfile() && badgeOf(uid()) === 'owner'; }
+  // v4.7.0：副站長；bossMe＝站長或副站長（「設定 › 站長」分頁兩個都看得到，副站長只有會員清單＋改會員 ID）
+  function viceMe() { return hasProfile() && badgeOf(uid()) === 'vice'; }
+  function bossMe() { return ownerMe() || viceMe(); }
   function pinHTML(id, solo) {
     if (!BADGES[id]) return ''; ensurePinDefs(); var name = esc(wrT(BADGES[id].label));
     return '<span class="wr-pin wr-pin-' + id + (solo ? ' solo' : '') + '" role="img" aria-label="' + name + '" title="' + name + '" data-badge="' + id + '"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#wrPin' + id + '"/></svg></span>';
@@ -558,7 +563,7 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
         $('mbSignupBtn').onclick = function () { if (S.loadErr) loadAll(true); else openSignup(); };
       }
     }
-    renderFriends(on); renderShares(on); renderAdmin(on && ownerMe()); // v2.6.0 管理頁搬到「設定/說明 › 站長」分頁，只有站長看得到
+    renderFriends(on); renderShares(on); renderAdmin(on && bossMe()); // v2.6.0 管理頁搬到「設定/說明 › 站長」分頁，只有站長看得到
   }
   function modal(html) { var bg = D.createElement('div'); bg.className = 'modal-bg mb-modal-bg'; bg.innerHTML = html; D.body.appendChild(bg); return bg; }
   /* v4.4.0 改暱稱（1–12 字，可以隨時改；討論區顯示「暱稱 @ID」，舊文章跟著顯示新暱稱） */
@@ -859,7 +864,7 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
   if (root.WRCloud && root.WRCloud.on) root.WRCloud.on(onCloud);
   root.WRMember = {
     get state() { return S; }, get profile() { return S.profile; }, get perks() { return S.perks.slice(); }, get groups() { return S.groups.slice(); }, get admin() { return S.admin; }, get owner() { return ownerMe(); }, get recordCode() { return rcAllowed(); }, badgeOf: badgeOf, pinHTML: pinHTML,
-    openOwner: function () { if (ownerMe() && !S.adm) { S.adm = { codes: [], pending: [], granted: [], roles: [] }; return loadAdmin(); } return Promise.resolve(); },
+    openOwner: function () { if (bossMe() && !S.adm) { S.adm = { codes: [], pending: [], granted: [], roles: [] }; return loadAdmin(); } return Promise.resolve(); },
     identityHTML: identityHTML, bindIdentity: bindIdentity, renderCards: renderCards, renderHeader: renderHeader, refresh: function () { return loadAll(false); }, refreshSocial: refreshSocial,
     shareRecord: shareRecord, sharesOf: sharesOf, recordDeleted: function (id) { return MP.recordDeleted(id); }, checkShared: function (sid) { return MP.checkShared(sid); }, canShare: function () { return hasProfile(); }, syncPf: syncPf, openPrivacy: openPrivacy, openCheat: openCheat, openSignup: openSignup, setNick: setNick, nickCheck: nickCheck, midCheck: midCheck, signedIn: signedIn, get uid() { return uid(); },
     showBubble: showBubble, hideBubble: hideBubble, goAcct: goAcct, openMenu: function () { var c = $('mhChip'); if (c) openMenu(c); }, closeMenu: closeMenu, purge: purge, redeem: redeem, counts: counts, addFriend: addFriend, isHeld: function () { return BE.isHeld(); }, _pure: pure,

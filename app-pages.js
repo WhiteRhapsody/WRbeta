@@ -1,6 +1,7 @@
 /* WRbeta v4.6.0 進板畫面子頁（docs/NAV_TREE.md；White 2026-12-11 14:51 開工）
  * - ndom：國內新聞／消息（中華民國射擊協會「最新消息」＋國家運動訓練中心公西靶場「最新消息」）：點開＝App 裡讀好的內容（art），最下面附原網址。
- * - nintl：國際新聞（ISSF）：點了連到原網站；中文版顯示建置時翻好的中文（intl_zh.json），沒有翻譯的先顯示原文。
+ * - nintl：國際新聞（ISSF）：英文版點了連到原網站；中文版顯示翻好的中文（intl_zh.json，每日由反重 Hydrogen 補翻），v4.7.0 起沒有翻譯的不顯示（不退回原文），
+ *   點了開 App 內的說明頁（{t:'in', id}：中文標題、日期來源、中文摘要、原網址）。國際賽事說明頁 {t:'iev', name}：中文名稱、日期地點、簡短說明 d、原網址。
  * - art：內容頁。{t:'n', id}＝一則國內新聞；{t:'ev', name}＝一場國內賽事（各則公告＋附件 PDF 的文字）。資料：news.json、news/<檔名>.json（wr-schedule/fetch_news.py 每天產生）。
  * - cplayers：教練「我的選手」（按「分析」或「掃描小白單」都先到這裡挑選手）；cplayer：選手詳情（分析紀錄、小白單紀錄＋新增）。
  *   資料：Firestore users/{教練uid}/cplayers/{id}＝{name, kind:'mid'|'name', mid?, puid?, created, updated}；…/recs/{id}＝{src:'analysis'|'sius', key, date, targetId, n, total, totalDec, avgDec, created}。
@@ -27,13 +28,15 @@
 
   // ---------- 新聞清單 ----------
   function newsRows(A, scope, list) {
+    if (scope === 'intl' && A.zhOn()) list = list.filter(function (x) { return !!zhNews(A, x); }); // v4.7.0 中文版：沒有中文的不顯示
     if (!list.length) return stateHTML(A, 'empty', T('pg.news_empty'));
     return '<ul class="wr-list">' + list.map(function (x) {
       var intl = scope === 'intl', z = intl ? zhNews(A, x) : null;
       var t = z ? z.t : x.title, h = intl ? (z ? z.h : x.headline) : '';
       var inner = '<span class="r-ic">' + A.svg(intl ? 'globe' : 'news') + '</span><span class="r-body"><span class="r-title">' + esc(t) + '</span>' +
         '<span class="r-meta">' + esc(ymd(x.date) + T('entry.dot') + srcName(x.src)) + '</span>' + (h ? '<span class="r-meta r-meta--2">' + esc(h) + '</span>' : '') + '</span>' +
-        '<span class="r-end">' + A.svg(intl ? 'ext' : 'chevron', 'wr-ic wr-ic--sm') + '</span>';
+        '<span class="r-end">' + A.svg(intl && !z ? 'ext' : 'chevron', 'wr-ic wr-ic--sm') + '</span>';
+      if (intl && z) return '<li><button type="button" class="wr-row wr-press" data-act="art:in:' + esc(x.id) + '">' + inner + '</button></li>';
       if (intl) return '<li><a class="wr-row wr-press" href="' + esc(/^https:\/\//.test(x.url) ? x.url : '#') + '" target="_blank" rel="noopener noreferrer">' + inner + '</a></li>';
       return '<li><button type="button" class="wr-row wr-press" data-act="art:n:' + esc(x.id) + '">' + inner + '</button></li>';
     }).join('') + '</ul>';
@@ -70,7 +73,31 @@
     h += '<a class="pg-link pg-link--src" href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer">' + esc(T('pg.orig_url')) + A.svg('ext', 'wr-ic wr-ic--sm') + '<span class="pg-url">' + esc(it.url) + '</span></a></article>';
     return h;
   }
+  // v4.7.0 中文版國際內容頁：只用翻好的中文＋原網址（說明是反重 Hydrogen 依賽事名稱、日期、地點寫的；沒有說明就只列日期地點，不自己補）
+  function linkHTML(A, u) { return /^https:\/\//.test(u || '') ? '<a class="pg-link pg-link--src" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(T('pg.orig_url')) + A.svg('ext', 'wr-ic wr-ic--sm') + '<span class="pg-url">' + esc(u) + '</span></a>' : ''; }
+  function paintIntl(A, p) {
+    var b = body(A); if (!b) return;
+    b.innerHTML = stateHTML(A, 'loading');
+    Promise.all([A.schedLoad(), A.news(), A.zh()]).then(function (r) {
+      A._zhData = r[2] || null;
+      var b2 = body(A); if (!b2 || A.role !== 'art') return;
+      var h = '', title = '';
+      if (p.t === 'iev') {
+        var e = A.intlFind(p.name); if (!e) throw new Error('missing');
+        var d = A.zhD(e.title); title = A.zhT('t', e.title);
+        h = '<article class="pg-item"><p class="pg-meta">' + esc(A.evMeta(e, 'intl')) + '</p>' + (d ? '<p class="pg-p">' + esc(d) + '</p>' : '') + linkHTML(A, e.url) + '</article>';
+      } else {
+        var x = (r[1] && r[1].intl || []).filter(function (y) { return y && y.id === p.id; })[0], z = x && zhNews(A, x); if (!z) throw new Error('missing');
+        title = z.t;
+        h = '<article class="pg-item"><p class="pg-meta">' + esc([ymd(x.date), srcName(x.src)].filter(Boolean).join(T('entry.dot'))) + '</p>' + (z.h ? '<p class="pg-p">' + esc(z.h) + '</p>' : '') +
+          (/^https:\/\//.test(x.img || '') ? '<img class="pg-img" src="' + esc(x.img) + '" alt="" loading="lazy" decoding="async">' : '') + linkHTML(A, x.url) + '</article>';
+      }
+      var t = b2.closest('.wr-screen').querySelector('.wr-title--sub'); if (t && title) t.textContent = title;
+      b2.innerHTML = h + footHTML(A, null, 'intl');
+    }).catch(function () { var b2 = body(A); if (b2 && A.role === 'art') b2.innerHTML = stateHTML(A, 'error', T('pg.art_err'), 'pg-retry'); });
+  }
   function paintArt(A, p) {
+    if (p.t === 'iev' || p.t === 'in') { paintIntl(A, p); return; }
     var b = body(A); if (!b) return;
     b.innerHTML = stateHTML(A, 'loading');
     A.news().then(function (n) {
@@ -235,13 +262,13 @@
   function label(k, p) {
     if (k === 'ndom') return T('entry.n_ndom'); if (k === 'nintl') return T('entry.n_nintl');
     if (k === 'cplayers') return T('pg.cp_title'); if (k === 'cplayer') { var pl = p && player(p.id); return pl ? pl.name : T('pg.cp_title'); }
-    if (k === 'art') return p && p.t === 'ev' ? p.name : T('pg.art');
+    if (k === 'art') return p && p.t === 'ev' ? p.name : p && p.t === 'iev' ? (App.entry && App.entry.api.zhT('t', p.name)) || T('pg.art') : T('pg.art');
     return '';
   }
   function html(k, p, A) {
     if (k === 'ndom') return { title: T('entry.n_ndom'), sub: T('pg.ndom_sub'), body: stateHTML(A, 'loading') };
     if (k === 'nintl') return { title: T('entry.n_nintl'), sub: T('pg.nintl_sub'), body: stateHTML(A, 'loading') };
-    if (k === 'art') return { title: p && p.t === 'ev' ? p.name : T('pg.art'), body: stateHTML(A, 'loading') };
+    if (k === 'art') return { title: p && p.t === 'ev' ? p.name : p && p.t === 'iev' ? A.zhT('t', p.name) || T('pg.art') : T('pg.art'), body: stateHTML(A, 'loading') };
     if (k === 'cplayers') return { title: T('pg.cp_title'), sub: T(p === 'sius' ? 'pg.cp_sub_sius' : p === 'analysis' ? 'pg.cp_sub_ana' : 'pg.cp_sub'), body: cplayersHTML(A) };
     if (k === 'cplayer') { var pl = p && player(p.id); return { title: pl ? pl.name : T('pg.cp_title'), sub: pl ? plSub(pl) : '', body: stateHTML(A, 'loading') }; }
     return {};
@@ -254,6 +281,7 @@
   }
   function act(a, A) {
     if (a.indexOf('art:n:') === 0) { A.go('art', { t: 'n', id: a.slice(6) }); return; }
+    if (a.indexOf('art:in:') === 0) { A.go('art', { t: 'in', id: a.slice(7) }); return; } // v4.7.0 中文版國際新聞
     if (a === 'pg-retry') { cp.st = 'idle'; A.render(); return; }
     if (a === 'cp-login') { A.close(); if (W.WRMember && W.WRMember.goAcct) W.WRMember.goAcct(); return; }
     if (a === 'cp-new') { newForm(A); return; }

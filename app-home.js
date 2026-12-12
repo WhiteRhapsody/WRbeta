@@ -213,12 +213,14 @@
   function reveal(x, y) {
     if (!onNow) return;
     host.style.setProperty('--hm-x', x + 'px'); host.style.setProperty('--hm-y', y + 'px');
-    if (reduced()) { hide(goAna); return; }
+    if (reduced()) { hide(goPlayer); return; }
     host.classList.add('hm-reveal');
-    clearTimeout(revealT); revealT = setTimeout(function () { hide(goAna); }, REVEAL_MS + 60);
+    clearTimeout(revealT); revealT = setTimeout(function () { hide(goPlayer); }, REVEAL_MS + 60);
   }
   // v2.9.3【White 指定 2026-11-24】首頁點選手（打中十環進入）後一律到「分析」頁：不管之前停在哪一頁、什麼時候回首頁都一樣（Pro、Lite 都是）
   function goAna() { try { App.showTab('analysis'); window.scrollTo(0, 0); } catch (e) {} }
+  // v4.7.0（White 2026-12-12）：首頁點「選手」先進「選手入口頁」（跟新聞等角色入口頁一樣）；沒有進板畫面模組時才退回舊的直接進分析
+  function goPlayer() { if (App.entry && App.entry.open) { try { App.entry.open('player'); return; } catch (e) {} } goAna(); }
   function hide(go) {
     clearTimeout(enterT); clearTimeout(revealT);
     seenSet(); onNow = false; busy = false;
@@ -285,8 +287,11 @@
       });
     });
   }
+  // v4.7.0：首頁開設定／說明時，上一頁要回首頁（首頁是蓋在上面的覆蓋層，底下分頁永遠是 analysis；以前上一頁會落到分析）。
+  //   app-back.js launch(fn, '@home')：分頁堆疊清成只有 '@home' 標記，pop 到它就 App.home.show()。
   function openAbout(sub) {
-    try { App.showTab('about'); if (App.stSub) App.stSub.set(sub, { noScroll: true }); window.scrollTo(0, 0); } catch (e) {}
+    var run = function () { try { App.showTab('about'); if (App.stSub) App.stSub.set(sub, { noScroll: true }); window.scrollTo(0, 0); } catch (e) {} };
+    if (App.back && App.back.launch) App.back.launch(run, '@home'); else run();
   }
   var rsT = 0;
   window.addEventListener('resize', function () { if (!onNow || busy) return; clearTimeout(rsT); rsT = setTimeout(draw, 120); });

@@ -124,7 +124,6 @@
 @keyframes wr-o3{0%{transform:translate3d(0,0,0) rotate(0deg) scale(1)}100%{transform:translate3d(-42px,26px,0) rotate(-12deg) scale(.95,1.06)}}
 @keyframes wr-o4{0%{transform:translate3d(0,0,0) rotate(0deg) scale(1)}100%{transform:translate3d(48px,-24px,0) rotate(13deg) scale(1.08,.93)}}
 
-
 /* ===== 第 2 段：接進 App（v4.2.0） ===== */
 #wrEntry{position:fixed;inset:0;z-index:150;max-width:none;height:auto;min-height:0;margin:0;font-family:var(--wr-font);color:var(--wr-ink);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;
   --wr-maxw:430px;--wr-safe-t:env(safe-area-inset-top,0px);--wr-safe-b:env(safe-area-inset-bottom,0px);--wr-gut:max(20px,calc((100% - var(--wr-maxw)) / 2 + 20px))}
@@ -209,40 +208,7 @@ body.lt-sport #wrEntry .wr-badge--ok{color:#1f6b45;background:#e3f2e8}body.lt-sp
 body.lt-sport #wrEntry .wr-gyro{color:var(--wr-cream)}
 body.lt-sport #wrEntry .wr-skel :is(.sk-ic,.sk-b i){background-image:linear-gradient(90deg,rgba(242,247,251,0.08) 0%,rgba(242,247,251,0.16) 50%,rgba(242,247,251,0.08) 100%)}
 body.lt-sport #wrEntry .wr-state--error .r-ic{color:#ffb4ab;background:rgba(179,38,30,.28)}
-/* ===== hud（戰術 HUD）===== */
-body.lt-hud #wrEntry{--wr-w1:rgba(6,68,74,.10);--wr-w2:rgba(6,68,74,.08);--wr-w3:rgba(6,68,74,.12);--wr-w4:rgba(6,68,74,.14);--wr-w5:rgba(6,68,74,.16);--wr-w6:rgba(6,68,74,.20);--wr-w7:rgba(2,18,20,.30);--wr-w8:rgba(4,139,154,.30);--wr-w9:rgba(5,176,194,.30);--wr-w10:rgba(177,243,255,.22);--wr-w11:rgba(84,232,255,.16);--wr-w12:rgba(84,232,255,0);--wr-w13:rgba(23,213,239,.16);--wr-w14:rgba(84,232,255,.34);--wr-w15:rgba(84,232,255,.30);--wr-w16:rgba(136,237,255,.30);--wr-w17:rgba(177,243,255,.55);--wr-w18:rgba(1,73,80,.35);--wr-w19:rgba(1,83,90,.26);--wr-w20:rgba(23,213,239,.22);--wr-w21:rgba(23,213,239,.18);--wr-w22:rgba(177,243,255,.45);--wr-w23:rgba(5,176,194,.16);--wr-w24:rgba(23,213,239,.2);--wr-w25:rgba(6,68,74,.06);--wr-w26:rgba(177,243,255,.5);--wr-w27:rgba(4,139,154,.25);--wr-w28:rgba(1,73,80,.3);--wr-w29:rgba(4,139,154,.32);--wr-w30:rgba(23,213,239,.08);--wr-w31:rgba(86,226,255,.72);--wr-w32:rgba(2,18,20,.76);--wr-w33:rgba(4,60,68,.20);--wr-w34:rgba(84,226,255,0);--wr-w35:rgba(179,239,255,.85);--wr-w36:rgba(65,226,255,0);--wr-w37:rgba(53,71,74,.10);--wr-w38:rgba(53,71,74,.18);--wr-w39:rgba(25,179,179,.2);--wr-w40:#17d5ef;--wr-w41:#05b0c2;--wr-w42:#048b9a;--wr-w43:#54e8ff;--wr-w44:#0c6b7a;--wr-w45:#35474a;--wr-w46:#4f666b;--wr-w47:#05a1b1;--wr-w48:#6fe6ff;--wr-w49:#26e2ff;--wr-w50:#01a7b8;--wr-w51:#03181a;--wr-w52:#4ce4ff;--wr-w53:#024b52;--wr-w54:#19b3b3}
-/* ===== hud（戰術 HUD）：主題色 #19e3ff ===== */
-body.lt-hud #wrEntry{--wr-orange:#19e3ff;--wr-orange-deep:#19e3ff;--wr-orange-deeper:#00c9e5;--wr-metal-grad:linear-gradient(152deg,#19e3ff 0%,#0dd7f3 48%,#00c9e5 100%);--wr-on:#06121a;--wr-sh-orange:0 3px 8px rgba(0,201,229,0.38),0 14px 30px rgba(25,227,255,0.34)}
-body.lt-hud #wrEntry :is(.wr-tile--accent,.wr-tile--accent .t-ic,.wr-tile--accent .t-go,.wr-tile--accent .t-desc,.wr-chip--primary,.wr-chip--primary .wr-ic,.wr-badge--hot,.wr-tab.is-active){color:var(--wr-on)}
-body.lt-hud #wrEntry .wr-tile--accent .t-ic{background:rgba(6,18,26,0.14);box-shadow:inset 0 0 0 1px rgba(6,18,26,0.3)}
-body.lt-hud #wrEntry .wr-tile--accent .t-go{background:rgba(6,18,26,0.12);box-shadow:inset 0 0 0 1px rgba(6,18,26,0.26)}
-body.lt-hud #wrEntry .wr-tile--accent .t-deco{color:rgba(6,18,26,0.16)}
-body.lt-hud #wrEntry .wr-tile--accent{border-color:rgba(128,240,255,0.34);box-shadow:inset 0 1px 0 rgba(163,244,255,0.5),inset 0 -1px 0 rgba(0,80,92,0.35),var(--wr-sh-orange)}
-body.lt-hud #wrEntry :is(.wr-chip--primary,.wr-badge--hot){background:var(--wr-metal-grad)}
-body.lt-hud #wrEntry .wr-tab.is-active{box-shadow:inset 0 1px 0 rgba(163,244,255,0.5),inset 0 -1px 0 rgba(0,80,92,0.3),0 4px 12px rgba(0,201,229,0.34)}
-body.lt-hud #wrEntry{--wr-orange-hi:#3de7ff;--wr-orange-tint:rgba(25,227,255,0.18);--wr-orange-ink:#9ef3ff;--wr-ink:#dffbff;--wr-ink-2:#bbd4da;--wr-ink-3:#5fbfd2;--wr-cream:#e2fbff;--wr-cream-2:#b5ccd2;--wr-glass:rgba(22,34,50,0.88);--wr-glass-strong:rgba(22,34,50,0.92);--wr-glass-bd:rgba(110,237,255,0.22);--wr-hl:inset 0 1px 0 rgba(110,237,255,0.12);--wr-dark-a:rgba(33,45,60,0.94);--wr-dark-b:rgba(4,6,8,0.96);--wr-sh-1:0 1px 2px rgba(0,0,0,.34),0 4px 10px rgba(0,0,0,.28);--wr-sh-2:0 2px 6px rgba(0,0,0,.36),0 12px 26px rgba(0,0,0,.38);--wr-sh-3:0 4px 10px rgba(0,0,0,.40),0 20px 40px rgba(0,0,0,.46);--wr-sh-dark:0 3px 8px rgba(0,0,0,.40),0 16px 34px rgba(0,0,0,.40);--wr-ok-bg:#e3f2e8;--wr-ok-fg:#1f6b45;background:linear-gradient(168deg,#0b1119 0%,#05090c 54%,#040609 100%)}
-body.lt-hud #wrEntry .wr-frost{background:rgba(2,4,6,0.1)}
-body.lt-hud #wrEntry .wr-metal-fb{background:linear-gradient(168deg,#0b1119 0%,#05090c 54%,#040609 100%)}
-body.lt-hud #wrEntry .wr-grain{mix-blend-mode:screen;opacity:.03}
-body.lt-hud #wrEntry .wr-title{text-shadow:0 1px 0 rgba(0,0,0,.65),0 0 22px rgba(0,0,0,.7)}body.lt-hud #wrEntry .wr-sec-title{text-shadow:0 0 2px rgba(0,0,0,.95),0 0 6px rgba(0,0,0,.95),0 0 12px rgba(0,0,0,.9),0 0 24px rgba(0,0,0,.8)}
-body.lt-hud #wrEntry :is(.wr-pill,.wr-chip) .wr-ic,body.lt-hud #wrEntry .wr-tile--glass .t-ic,body.lt-hud #wrEntry :is(.wr-row,.wr-event,.wr-state) .r-ic{color:#3de7ff}
-body.lt-hud #wrEntry .wr-tile--glass .t-ic,body.lt-hud #wrEntry :is(.wr-row,.wr-event) .r-ic{background:rgba(25,227,255,0.16);box-shadow:inset 0 0 0 1px rgba(61,231,255,0.3)}
-body.lt-hud #wrEntry .wr-chip--primary .wr-ic{color:var(--wr-on)}
-body.lt-hud #wrEntry .wr-tile--glass .t-go{color:var(--wr-ink-2);background:rgba(226,251,255,0.08)}body.lt-hud #wrEntry .wr-tile--glass .t-deco{color:rgba(25,227,255,0.24)}
-body.lt-hud #wrEntry .wr-tile--dark .t-ic{color:#3de7ff;background:rgba(25,227,255,0.16);box-shadow:inset 0 0 0 1px rgba(61,231,255,0.34)}body.lt-hud #wrEntry .wr-tile--dark .t-deco{color:rgba(25,227,255,0.3)}
-body.lt-hud #wrEntry .wr-tile--dark::before{background:linear-gradient(160deg,rgba(25,227,255,0.16) 0%,rgba(0,0,0,0) 38%)}
-body.lt-hud #wrEntry .wr-tile--dark{box-shadow:inset 0 1px 0 rgba(61,231,255,0.22),inset 0 0 0 1px rgba(255,255,255,.03),var(--wr-sh-dark);border-color:rgba(110,237,255,0.1)}
-body.lt-hud #wrEntry .wr-chip:not(.wr-chip--primary){color:var(--wr-ink-2);background:rgba(226,251,255,0.08);border-color:rgba(226,251,255,0.18)}
-body.lt-hud #wrEntry .wr-badge{border-color:rgba(226,251,255,0.14)}body.lt-hud #wrEntry .wr-badge--soft{color:#81f0ff;background:rgba(25,227,255,0.22);border-color:rgba(61,231,255,0.25)}
-body.lt-hud #wrEntry .wr-badge--opt{color:var(--wr-cream)}
-body.lt-hud #wrEntry .wr-tabbar{background:rgba(16,26,37,0.92);border-color:rgba(110,237,255,0.22)}
-body.lt-hud #wrEntry .wr-tab:not(.is-active){color:var(--wr-ink-3)}
-@media (hover:hover){body.lt-hud #wrEntry .wr-tab:not(.is-active):hover{background:rgba(25,227,255,0.14);color:var(--wr-ink)}}
-body.lt-hud #wrEntry .wr-press:focus-visible{outline-color:#3de7ff}
-body.lt-hud #wrEntry .wr-badge--ok{color:#1f6b45;background:#e3f2e8}body.lt-hud #wrEntry .wr-badge--wait{color:#8a4b00;background:#fff1dc}
-body.lt-hud #wrEntry .wr-gyro{color:var(--wr-cream)}
-body.lt-hud #wrEntry .wr-skel :is(.sk-ic,.sk-b i){background-image:linear-gradient(90deg,rgba(226,251,255,0.08) 0%,rgba(226,251,255,0.16) 50%,rgba(226,251,255,0.08) 100%)}
-body.lt-hud #wrEntry .wr-state--error .r-ic{color:#ffb4ab;background:rgba(179,38,30,.28)}
+
 /* ===== glass（玻璃漸層）===== */
 body.lt-glass #wrEntry{--wr-w1:rgba(74,26,41,.10);--wr-w2:rgba(74,26,41,.08);--wr-w3:rgba(74,26,41,.12);--wr-w4:rgba(74,26,41,.14);--wr-w5:rgba(74,26,41,.16);--wr-w6:rgba(74,26,41,.20);--wr-w7:rgba(20,8,11,.30);--wr-w8:rgba(154,49,80,.30);--wr-w9:rgba(194,63,102,.30);--wr-w10:rgba(255,201,213,.22);--wr-w11:rgba(255,136,167,.16);--wr-w12:rgba(255,136,167,0);--wr-w13:rgba(239,89,129,.16);--wr-w14:rgba(255,136,167,.34);--wr-w15:rgba(255,136,167,.30);--wr-w16:rgba(255,172,192,.30);--wr-w17:rgba(255,201,213,.55);--wr-w18:rgba(80,25,42,.35);--wr-w19:rgba(90,28,47,.26);--wr-w20:rgba(239,89,129,.22);--wr-w21:rgba(239,89,129,.18);--wr-w22:rgba(255,201,213,.45);--wr-w23:rgba(194,63,102,.16);--wr-w24:rgba(239,89,129,.2);--wr-w25:rgba(74,26,41,.06);--wr-w26:rgba(255,201,213,.5);--wr-w27:rgba(154,49,80,.25);--wr-w28:rgba(80,25,42,.3);--wr-w29:rgba(154,49,80,.32);--wr-w30:rgba(239,89,129,.08);--wr-w31:rgba(255,137,163,.72);--wr-w32:rgba(20,8,11,.76);--wr-w33:rgba(68,23,35,.20);--wr-w34:rgba(255,136,162,0);--wr-w35:rgba(255,202,212,.85);--wr-w36:rgba(255,123,154,0);--wr-w37:rgba(74,60,63,.10);--wr-w38:rgba(74,60,63,.18);--wr-w39:rgba(179,72,114,.2);--wr-w40:#ef5981;--wr-w41:#c23f66;--wr-w42:#9a3150;--wr-w43:#ff88a7;--wr-w44:#7a2e41;--wr-w45:#4a3c3f;--wr-w46:#6b585c;--wr-w47:#b1395d;--wr-w48:#ff9bb0;--wr-w49:#ff688f;--wr-w50:#b8385f;--wr-w51:#1a0a0f;--wr-w52:#ff82a0;--wr-w53:#521a2b;--wr-w54:#b34872}
 /* ===== glass（玻璃漸層）：主題色 #ff5f8a ===== */
@@ -565,3 +531,139 @@ html.wr-lang-en #wrEntry .wr-title--sub{font-size:28px;letter-spacing:.02em}
 #wrEntry .pg-players{margin-top:2px}
 #wrEntry .pg-danger{display:flex;justify-content:center;padding:8px 0 4px}
 #wrEntry .r-meta--2{-webkit-line-clamp:unset}
+
+/* ========== v4.7.0 主題調整（賽車 1、運動風 1、鋼琴烤漆 2）：放在檔尾，蓋過上面同主題的舊值；ISSF 靶面色、彈著／統計色、--hm-* 漸層、--xh-* 都沒動 ========== */
+/* ---- v4.7.0 賽車 方向 1（輕調「降亮度」）：White 2026-12-12 選定，CSS 原樣取自 Figma仔 /workspace/wr-theme-tune/css/racing_v1.css（規格 spec.md） ---- */
+body.lt-racing #wrEntry{--wr-w1:rgba(55,10,5,0.1);--wr-w2:rgba(55,10,5,0.08);--wr-w3:rgba(55,10,5,0.12);--wr-w4:rgba(55,10,5,0.14);--wr-w5:rgba(55,10,5,0.16);--wr-w6:rgba(55,10,5,0.2);--wr-w7:rgba(15,3,2,0.3);--wr-w8:rgba(113,21,10,0.3);--wr-w9:rgba(143,26,12,0.3);--wr-w10:rgba(246,170,155,0.22);--wr-w11:rgba(236,65,37,0.16);--wr-w12:rgba(236,65,37,0);--wr-w13:rgba(176,42,22,0.16);--wr-w14:rgba(236,65,37,0.34);--wr-w15:rgba(236,65,37,0.3);--wr-w16:rgba(242,126,104,0.3);--wr-w17:rgba(246,170,155,0.55);--wr-w18:rgba(59,10,5,0.35);--wr-w19:rgba(66,11,6,0.26);--wr-w20:rgba(176,42,22,0.22);--wr-w21:rgba(176,42,22,0.18);--wr-w22:rgba(246,170,155,0.45);--wr-w23:rgba(143,26,12,0.16);--wr-w24:rgba(176,42,22,0.2);--wr-w25:rgba(55,10,5,0.06);--wr-w26:rgba(246,170,155,0.5);--wr-w27:rgba(113,21,10,0.25);--wr-w28:rgba(59,10,5,0.3);--wr-w29:rgba(113,21,10,0.32);--wr-w30:rgba(176,42,22,0.08);--wr-w31:rgba(236,75,39,0.72);--wr-w32:rgba(15,3,2,0.76);--wr-w33:rgba(50,10,4,0.2);--wr-w34:rgba(236,73,37,0);--wr-w35:rgba(246,177,157,0.85);--wr-w36:rgba(230,54,20,0);--wr-w39:rgba(133,23,22,0.2);--wr-w40:#b02a16;--wr-w41:#8f1a0c;--wr-w42:#71150a;--wr-w43:#ec4125;--wr-w44:#5a170b;--wr-w47:#82170b;--wr-w48:#ef6648;--wr-w49:#cd2d12;--wr-w50:#87180c;--wr-w51:#130403;--wr-w52:#eb3d1b;--wr-w53:#3c0b05;--wr-w54:#851716}
+body.lt-racing #wrEntry{--wr-orange:#c32811;--wr-orange-deep:#c32811;--wr-orange-deeper:#b1240f;--wr-metal-grad:linear-gradient(152deg,#c32811 0%,#b72914 48%,#b1240f 100%);--wr-sh-orange:0 3px 8px rgba(177,36,15,0.38),0 14px 30px rgba(195,40,17,0.34)}
+body.lt-racing #wrEntry .wr-tile--accent{border-color:rgba(241,114,94,0.23);box-shadow:inset 0 1px 0 rgba(245,153,139,0.34),inset 0 -1px 0 rgba(71,15,6,0.24),var(--wr-sh-orange)}
+body.lt-racing #wrEntry .wr-tab.is-active{box-shadow:inset 0 1px 0 rgba(245,153,139,0.34),inset 0 -1px 0 rgba(71,15,6,0.2),0 4px 12px rgba(177,36,15,0.23)}
+body.lt-racing #wrEntry{--wr-orange-hi:#eb3418;--wr-orange-tint:rgba(195,40,17,0.18);--wr-orange-ink:#f5afa4;--wr-glass:rgba(50,23,19,0.88);--wr-glass-strong:rgba(50,23,19,0.92);--wr-glass-bd:rgba(240,102,82,0.22);--wr-hl:inset 0 1px 0 rgba(240,102,82,0.12);--wr-dark-a:rgba(57,32,28,0.94);--wr-dark-b:rgba(12,5,5,0.96);background:linear-gradient(168deg,#1d0d0b 0%,#120907 54%,#0d0605 100%)}
+body.lt-racing #wrEntry .wr-frost{background:rgba(8,4,3,0.1)}
+body.lt-racing #wrEntry .wr-metal-fb{background:linear-gradient(168deg,#1d0d0b 0%,#120907 54%,#0d0605 100%)}
+body.lt-racing #wrEntry :is(.wr-pill,.wr-chip) .wr-ic,body.lt-racing #wrEntry .wr-tile--glass .t-ic,body.lt-racing #wrEntry :is(.wr-row,.wr-event,.wr-state) .r-ic{color:#f2634d}
+body.lt-racing #wrEntry .wr-tile--glass .t-ic,body.lt-racing #wrEntry :is(.wr-row,.wr-event) .r-ic{background:rgba(195,40,17,0.16);box-shadow:inset 0 0 0 1px rgba(235,52,24,0.2)}
+body.lt-racing #wrEntry .wr-tile--glass .t-deco{color:rgba(246,60,32,0.24)}
+body.lt-racing #wrEntry .wr-tile--dark .t-ic{color:#f2634d;background:rgba(195,40,17,0.16);box-shadow:inset 0 0 0 1px rgba(235,52,24,0.23)}
+body.lt-racing #wrEntry .wr-tile--dark .t-deco{color:rgba(246,60,32,0.3)}
+body.lt-racing #wrEntry .wr-tile--dark::before{background:linear-gradient(160deg,rgba(195,40,17,0.16) 0%,rgba(0,0,0,0) 38%)}
+body.lt-racing #wrEntry .wr-tile--dark{box-shadow:inset 0 1px 0 rgba(235,52,24,0.15),inset 0 0 0 1px rgba(255,255,255,.03),var(--wr-sh-dark);border-color:rgba(240,102,82,0.07)}
+body.lt-racing #wrEntry .wr-badge--soft{color:#f3978a;background:rgba(195,40,17,0.22);border-color:rgba(235,52,24,0.17)}
+body.lt-racing #wrEntry .wr-tabbar{background:rgba(37,17,14,0.92);border-color:rgba(240,102,82,0.15)}
+body.lt-racing #wrEntry .wr-tab:not(.is-active):hover{background:rgba(195,40,17,0.14)}
+body.lt-racing #wrEntry .wr-press:focus-visible{outline-color:#eb3418}
+body.lt-racing #wrEntry .wr-badge--wait{color:#854e0c;background:#fae5c5}
+body.lt-racing #wrEntry .wr-state--error .r-ic{color:#f6b8b0;background:rgba(134,39,34,0.28)}
+body.lt-racing #wrEntry{--wr-on:#ffffff}
+body.lt-racing #wrEntry .wr-tile--accent .t-ic{background:rgba(255,255,255,.16);box-shadow:inset 0 0 0 1px rgba(255,255,255,.30)}
+body.lt-racing #wrEntry .wr-tile--accent .t-go{background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28)}
+body.lt-racing #wrEntry .wr-tile--accent .t-deco{color:rgba(255,255,255,.14)}
+/* ---- v4.7.0 運動風 方向 1（輕調「飽和度 −28%」）：White 2026-12-12 選定，CSS 原樣取自 Figma仔 /workspace/wr-theme-tune/css/sport_v1.css（規格 spec.md） ---- */
+body.lt-sport #wrEntry{--wr-w1:rgba(64,29,16,0.1);--wr-w2:rgba(64,29,16,0.08);--wr-w3:rgba(64,29,16,0.12);--wr-w4:rgba(64,29,16,0.14);--wr-w5:rgba(64,29,16,0.16);--wr-w6:rgba(64,29,16,0.2);--wr-w7:rgba(17,9,5,0.3);--wr-w8:rgba(133,57,25,0.3);--wr-w9:rgba(168,72,31,0.3);--wr-w10:rgba(244,208,188,0.22);--wr-w11:rgba(231,149,108,0.16);--wr-w12:rgba(231,149,108,0);--wr-w13:rgba(209,104,53,0.16);--wr-w14:rgba(231,149,108,0.34);--wr-w15:rgba(231,149,108,0.3);--wr-w16:rgba(238,183,153,0.3);--wr-w17:rgba(244,208,188,0.55);--wr-w18:rgba(69,29,12,0.35);--wr-w19:rgba(78,31,13,0.26);--wr-w20:rgba(209,104,53,0.22);--wr-w21:rgba(209,104,53,0.18);--wr-w22:rgba(244,208,188,0.45);--wr-w23:rgba(168,72,31,0.16);--wr-w24:rgba(209,104,53,0.2);--wr-w25:rgba(64,29,16,0.06);--wr-w26:rgba(244,208,188,0.5);--wr-w27:rgba(133,57,25,0.25);--wr-w28:rgba(69,29,12,0.3);--wr-w29:rgba(133,57,25,0.32);--wr-w30:rgba(209,104,53,0.08);--wr-w31:rgba(231,155,110,0.72);--wr-w32:rgba(17,9,5,0.76);--wr-w33:rgba(59,27,13,0.2);--wr-w34:rgba(231,154,108,0);--wr-w35:rgba(244,212,190,0.85);--wr-w36:rgba(228,140,92,0);--wr-w37:rgba(71,62,56,0.1);--wr-w38:rgba(71,62,56,0.18);--wr-w39:rgba(157,68,47,0.2);--wr-w40:#d16835;--wr-w41:#a8481f;--wr-w42:#853919;--wr-w43:#e7956c;--wr-w44:#6b361b;--wr-w45:#473e38;--wr-w46:#675a53;--wr-w47:#99421d;--wr-w48:#ebaa83;--wr-w49:#e17844;--wr-w50:#9e411b;--wr-w51:#170b06;--wr-w52:#e69265;--wr-w53:#471e0d;--wr-w54:#9d442f}
+body.lt-sport #wrEntry{--wr-orange:#df6e39;--wr-orange-deep:#df6e39;--wr-orange-deeper:#c55520;--wr-metal-grad:linear-gradient(152deg,#df6e39 0%,#d3622d 48%,#c55520 100%);--wr-sh-orange:0 3px 8px rgba(197,85,32,0.38),0 14px 30px rgba(223,110,57,0.34)}
+body.lt-sport #wrEntry .wr-tile--accent{border-color:rgba(237,175,146,0.34);box-shadow:inset 0 1px 0 rgba(242,197,176,0.5),inset 0 -1px 0 rgba(79,34,13,0.35),var(--wr-sh-orange)}
+body.lt-sport #wrEntry .wr-tab.is-active{box-shadow:inset 0 1px 0 rgba(242,197,176,0.5),inset 0 -1px 0 rgba(79,34,13,0.3),0 4px 12px rgba(197,85,32,0.34)}
+body.lt-sport #wrEntry{--wr-orange-hi:#e48658;--wr-orange-tint:rgba(223,110,57,0.18);--wr-orange-ink:#f1c2ab;--wr-ink:#f2f6f9;--wr-ink-2:#ccd1d9;--wr-ink-3:#b0c3d1;--wr-cream:#f3f7fa;--wr-cream-2:#c4cad2;--wr-glass:rgba(31,44,71,0.88);--wr-glass-strong:rgba(31,44,71,0.92);--wr-glass-bd:rgba(235,163,130,0.22);--wr-hl:inset 0 1px 0 rgba(235,163,130,0.12);--wr-dark-a:rgba(42,55,81,0.94);--wr-dark-b:rgba(10,20,39,0.96);--wr-ok-bg:#e5f0e9;--wr-ok-fg:#2a6045;background:linear-gradient(168deg,#13264b 0%,#101e3c 54%,#0b152b 100%)}
+body.lt-sport #wrEntry .wr-frost{background:rgba(7,13,27,0.1)}
+body.lt-sport #wrEntry .wr-metal-fb{background:linear-gradient(168deg,#13264b 0%,#101e3c 54%,#0b152b 100%)}
+body.lt-sport #wrEntry :is(.wr-pill,.wr-chip) .wr-ic,body.lt-sport #wrEntry .wr-tile--glass .t-ic,body.lt-sport #wrEntry :is(.wr-row,.wr-event,.wr-state) .r-ic{color:#e9895b}
+body.lt-sport #wrEntry .wr-tile--glass .t-ic,body.lt-sport #wrEntry :is(.wr-row,.wr-event) .r-ic{background:rgba(223,110,57,0.16);box-shadow:inset 0 0 0 1px rgba(228,134,88,0.3)}
+body.lt-sport #wrEntry .wr-tile--glass .t-go{background:rgba(243,247,250,0.08)}
+body.lt-sport #wrEntry .wr-tile--glass .t-deco{color:rgba(234,116,60,0.24)}
+body.lt-sport #wrEntry .wr-tile--dark .t-ic{color:#e9895b;background:rgba(223,110,57,0.16);box-shadow:inset 0 0 0 1px rgba(228,134,88,0.34)}
+body.lt-sport #wrEntry .wr-tile--dark .t-deco{color:rgba(234,116,60,0.3)}
+body.lt-sport #wrEntry .wr-tile--dark::before{background:linear-gradient(160deg,rgba(223,110,57,0.16) 0%,rgba(0,0,0,0) 38%)}
+body.lt-sport #wrEntry .wr-tile--dark{box-shadow:inset 0 1px 0 rgba(228,134,88,0.22),inset 0 0 0 1px rgba(255,255,255,.03),var(--wr-sh-dark);border-color:rgba(235,163,130,0.1)}
+body.lt-sport #wrEntry .wr-chip:not(.wr-chip--primary){background:rgba(243,247,250,0.08);border-color:rgba(243,247,250,0.18)}
+body.lt-sport #wrEntry .wr-badge{border-color:rgba(243,247,250,0.14)}
+body.lt-sport #wrEntry .wr-badge--soft{color:#eeb193;background:rgba(223,110,57,0.22);border-color:rgba(228,134,88,0.25)}
+body.lt-sport #wrEntry .wr-tabbar{background:rgba(23,33,53,0.92);border-color:rgba(235,163,130,0.22)}
+body.lt-sport #wrEntry .wr-tab:not(.is-active):hover{background:rgba(223,110,57,0.14)}
+body.lt-sport #wrEntry .wr-press:focus-visible{outline-color:#e48658}
+body.lt-sport #wrEntry .wr-badge--ok{color:#2e694c;background:#e5f0e9}
+body.lt-sport #wrEntry .wr-badge--wait{color:#815016;background:#faf0e1}
+body.lt-sport #wrEntry .wr-skel :is(.sk-ic,.sk-b i){background-image:linear-gradient(90deg,rgba(243,247,250,0.08) 0%,rgba(243,247,250,0.16) 50%,rgba(243,247,250,0.08) 100%)}
+body.lt-sport #wrEntry .wr-state--error .r-ic{color:#efbab4;background:rgba(158,57,51,0.28)}
+/* ---- v4.7.0 鋼琴烤漆 方向 2（重調「琴鍵象牙」）：White 2026-12-12 選定，CSS 原樣取自 Figma仔 /workspace/wr-theme-tune/css/piano_v2.css（規格 spec.md） ---- */
+body.lt-piano #wrEntry{--wr-w1:rgba(71,72,74,0.1);--wr-w2:rgba(71,72,74,0.08);--wr-w3:rgba(71,72,74,0.12);--wr-w4:rgba(71,72,74,0.14);--wr-w5:rgba(71,72,74,0.16);--wr-w6:rgba(71,72,74,0.2);--wr-w7:rgba(19,20,20,0.3);--wr-w8:rgba(151,150,145,0.3);--wr-w9:rgba(192,189,177,0.3);--wr-w18:rgba(77,78,80,0.35);--wr-w19:rgba(86,88,90,0.26);--wr-w23:rgba(192,189,177,0.16);--wr-w25:rgba(71,72,74,0.06);--wr-w27:rgba(151,150,145,0.25);--wr-w28:rgba(77,78,80,0.3);--wr-w29:rgba(151,150,145,0.32);--wr-w32:rgba(19,20,20,0.76);--wr-w33:rgba(65,66,68,0.2);--wr-w37:rgba(73,73,74,0.1);--wr-w38:rgba(73,73,74,0.18);--wr-w39:rgba(178,175,164,0.2);--wr-w41:#c0bdb1;--wr-w42:#979691;--wr-w44:#777777;--wr-w46:#6b6a69;--wr-w47:#afaca3;--wr-w50:#b7b3a8;--wr-w54:#b2afa4}
+body.lt-piano #wrEntry{--wr-orange:#bfbbaf;--wr-orange-deep:#bfbbaf;--wr-orange-deeper:#a2a19c;--wr-metal-grad:linear-gradient(152deg,#bfbbaf 0%,#b1aea5 48%,#a2a19c 100%);--wr-sh-orange:0 3px 8px rgba(162,161,156,0.38),0 14px 30px rgba(191,187,175,0.34)}
+body.lt-piano #wrEntry .wr-tile--accent{border-color:rgba(224,218,201,0.34);box-shadow:inset 0 1px 0 rgba(234,228,210,0.5),inset 0 -1px 0 rgba(63,64,67,0.35),var(--wr-sh-orange)}
+body.lt-piano #wrEntry .wr-tab.is-active{box-shadow:inset 0 1px 0 rgba(234,228,210,0.5),inset 0 -1px 0 rgba(63,64,67,0.3),0 4px 12px rgba(162,161,156,0.34)}
+body.lt-piano #wrEntry{--wr-orange-hi:#bfbbaf;--wr-orange-tint:rgba(191,187,175,0.18);--wr-orange-ink:#e3ddcd;--wr-ink:#fdf5e0;--wr-ink-2:#d5cfbd;--wr-ink-3:#aea99f;--wr-cream:#fef6e1;--wr-cream-2:#cdc7b6;--wr-glass-bd:rgba(209,204,190,0.22);--wr-hl:inset 0 1px 0 rgba(209,204,190,0.12);--wr-sh-1:0 1px 2px rgba(0,0,0,0.34),0 4px 10px rgba(0,0,0,0.28);--wr-sh-2:0 2px 6px rgba(0,0,0,0.36),0 12px 26px rgba(0,0,0,0.38);--wr-sh-3:0 4px 10px rgba(0,0,0,0.4),0 20px 40px rgba(0,0,0,0.46);--wr-sh-dark:0 3px 8px rgba(0,0,0,0.4),0 16px 34px rgba(0,0,0,0.4)}
+body.lt-piano #wrEntry .wr-title{text-shadow:0 1px 0 rgba(0,0,0,0.65),0 0 22px rgba(0,0,0,0.7)}
+body.lt-piano #wrEntry .wr-sec-title{text-shadow:0 0 2px rgba(0,0,0,0.95),0 0 6px rgba(0,0,0,0.95),0 0 12px rgba(0,0,0,0.9),0 0 24px rgba(0,0,0,0.8)}
+body.lt-piano #wrEntry :is(.wr-pill,.wr-chip) .wr-ic,body.lt-piano #wrEntry .wr-tile--glass .t-ic,body.lt-piano #wrEntry :is(.wr-row,.wr-event,.wr-state) .r-ic{color:#bfbbaf}
+body.lt-piano #wrEntry .wr-tile--glass .t-ic,body.lt-piano #wrEntry :is(.wr-row,.wr-event) .r-ic{background:rgba(191,187,175,0.16);box-shadow:inset 0 0 0 1px rgba(191,187,175,0.3)}
+body.lt-piano #wrEntry .wr-tile--glass .t-go{background:rgba(254,246,225,0.08)}
+body.lt-piano #wrEntry .wr-tile--glass .t-deco{color:rgba(191,187,175,0.24)}
+body.lt-piano #wrEntry .wr-tile--dark .t-ic{color:#bfbbaf;background:rgba(191,187,175,0.16);box-shadow:inset 0 0 0 1px rgba(191,187,175,0.34)}
+body.lt-piano #wrEntry .wr-tile--dark .t-deco{color:rgba(191,187,175,0.3)}
+body.lt-piano #wrEntry .wr-tile--dark::before{background:linear-gradient(160deg,rgba(191,187,175,0.16) 0%,rgba(0,0,0,0) 38%)}
+body.lt-piano #wrEntry .wr-tile--dark{box-shadow:inset 0 1px 0 rgba(191,187,175,0.22),inset 0 0 0 1px rgba(255,255,233,0.03),var(--wr-sh-dark);border-color:rgba(209,204,190,0.1)}
+body.lt-piano #wrEntry .wr-chip:not(.wr-chip--primary){background:rgba(254,246,225,0.08);border-color:rgba(254,246,225,0.18)}
+body.lt-piano #wrEntry .wr-badge{border-color:rgba(254,246,225,0.14)}
+body.lt-piano #wrEntry .wr-badge--soft{color:#d9d3c3;background:rgba(191,187,175,0.22);border-color:rgba(191,187,175,0.25)}
+body.lt-piano #wrEntry .wr-tabbar{border-color:rgba(209,204,190,0.22)}
+body.lt-piano #wrEntry .wr-tab:not(.is-active):hover{background:rgba(191,187,175,0.14)}
+body.lt-piano #wrEntry .wr-press:focus-visible{outline-color:#bfbbaf}
+body.lt-piano #wrEntry .wr-skel :is(.sk-ic,.sk-b i){background-image:linear-gradient(90deg,rgba(254,246,225,0.08) 0%,rgba(254,246,225,0.16) 50%,rgba(254,246,225,0.08) 100%)}
+
+/* ===== v4.7.0 選手入口頁（White 2026-12-12 定稿；來源 /workspace/wr-player-entry：common.css＋c.css＋c2.css＋v3.css＋final/final.css，順序照疊）。
+   host 加 class pl pl-c pl-c2 pl-v3 pl-v3a（app-entry.js plClass）。顏色只用主題變數，10 款主題自動跟著換 ===== */
+/* 選手入口頁共用（Figma仔 common.css）：「回選手」藏起來、頁首縮小、施工中列 */
+#wrEntry.pl #entryPlayer{display:none!important}
+/* 頁首縮小：跟上午新聞頁預覽同一套（大標 50→38px、副標膠囊小一點）；選手頁本身就是「選手」，右上「回選手」藏起來，只留返回＋首頁 */
+#wrEntry.pl .wr-head{margin-top:6px}
+#wrEntry.pl .wr-title{font-size:38px;line-height:1.1}
+#wrEntry.pl .wr-sub{margin-top:6px;padding:5px 12px;font-size:13px}
+#wrEntry.pl .wr-tiles{margin-top:16px}
+#wrEntry.pl .wr-screen{padding-bottom:104px}
+/* 小標題底下墊玻璃底（同新聞頁 C）*/
+#wrEntry.pl .wr-sec-title{display:inline-block;font-size:15px;padding:4px 12px;border-radius:var(--wr-r-pill);background:var(--wr-glass-strong);border:1px solid var(--wr-glass-bd);text-shadow:none!important;letter-spacing:.06em}
+/* 施工中：同一套玻璃卡，但是虛線邊、細斜紋底、圖示塊只留虛線框、不放 > 與靶環，右側（或右上）放「施工中」膠囊。顏色全走主題變數，10 款主題自動跟著換 */
+#wrEntry.pl .pl-wip{border:1.5px dashed color-mix(in srgb,var(--wr-ink) 34%,transparent);background-image:repeating-linear-gradient(135deg,transparent 0 9px,color-mix(in srgb,var(--wr-ink) 5%,transparent) 9px 10px),linear-gradient(var(--wr-glass),var(--wr-glass));box-shadow:none!important}
+#wrEntry.pl .pl-wip .t-deco{display:none}
+#wrEntry.pl .pl-wip .t-ic,#wrEntry.pl .pl-wip .nv-chip{background:transparent;color:var(--wr-ink-2);box-shadow:none;border:1.5px dashed color-mix(in srgb,var(--wr-ink) 34%,transparent)}
+#wrEntry.pl .pl-wip .t-name,#wrEntry.pl .pl-wip .nv-name{color:var(--wr-ink)}
+#wrEntry.pl .pl-badge{background:var(--wr-glass-strong);color:var(--wr-ink);border:1px dashed color-mix(in srgb,var(--wr-ink) 45%,transparent);height:24px;padding:0 10px}
+/* C 分組小卡：「賽場工具」（1–4）與「我的紀錄」（5–6）各一塊玻璃面板，列與列之間細線；金屬／深色只出現在左邊圖示塊。跟新聞頁 C 同一套 */
+#wrEntry.pl-c .wr-tiles{display:grid;gap:14px;margin-top:14px}
+#wrEntry.pl-c .nv-gt{margin:0 0 8px;font:800 15px/1.3 var(--wr-font);letter-spacing:.08em}
+#wrEntry.pl-c .nv-panel{display:block;padding:0;margin:0;border-radius:var(--wr-r-lg);overflow:hidden;background:var(--wr-glass);border:1px solid var(--wr-glass-bd);box-shadow:var(--wr-hl),var(--wr-sh-1);-webkit-backdrop-filter:blur(var(--wr-card-blur)) saturate(1.2);backdrop-filter:blur(var(--wr-card-blur)) saturate(1.2)}
+#wrEntry.pl-c .nv-row{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:10px 12px;color:var(--wr-ink);text-align:left;box-sizing:border-box}
+#wrEntry.pl-c .nv-row+.nv-row{border-top:1px solid var(--wr-glass-bd)}
+#wrEntry.pl-c .nv-chip{position:relative;overflow:hidden;isolation:isolate;display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:14px}
+#wrEntry.pl-c .nv-chip.wr-tile--dark{color:var(--wr-orange-hi)}
+#wrEntry.pl-c .nv-chip .wr-ic{position:relative;z-index:2;width:22px;height:22px}
+#wrEntry.pl-c .nv-body{display:block;flex:1;min-width:0}
+#wrEntry.pl-c .nv-name{display:block;font:800 16.5px/1.3 var(--wr-font);letter-spacing:.04em;color:var(--wr-ink);overflow-wrap:anywhere}
+#wrEntry.pl-c .nv-desc{display:block;margin-top:2px;font:500 12.5px/1.35 var(--wr-font);color:var(--wr-ink-3);overflow-wrap:anywhere}
+#wrEntry.pl-c .nv-go{flex:none;display:grid;place-items:center;width:28px;height:28px;color:var(--wr-ink-3)}
+#wrEntry.pl-c .nv-go .wr-ic{width:18px;height:18px}
+#wrEntry.pl-c .nv-tag{flex:none}
+/* C 的施工中是「列」，不是整張卡：只在列上放細斜紋，邊框不用虛線（面板已有框），圖示塊用虛線 */
+#wrEntry.pl-c .nv-row.pl-wip{border:0;border-top:1px solid var(--wr-glass-bd);background-image:repeating-linear-gradient(135deg,transparent 0 9px,color-mix(in srgb,var(--wr-ink) 5%,transparent) 9px 10px);background-color:transparent}
+#wrEntry.pl-c .nv-row.pl-wip:first-child{border-top:0}
+/* C2（White 12/12 15:09）：拿掉頁首副標；組名文字膠囊改成圖示。放在原本膠囊的位置，改成小圓底。
+   原本組名膠囊的玻璃底（--wr-glass-strong）在亮色主題上幾乎看不出來（文字膠囊也一樣），所以小圓底改用主題文字色 8% 疊在玻璃底上，邊線用文字色 22%，深淺主題都看得到；顏色只取主題變數 */
+#wrEntry.pl-c2 .wr-sub{display:none!important}
+#wrEntry.pl-c2 .wr-tiles{margin-top:14px}
+#wrEntry.pl-c2 .nv-gicon{display:inline-grid;place-items:center;width:36px;height:36px;padding:0;margin:0 0 8px 2px;border-radius:50%;color:var(--wr-ink);box-sizing:border-box;
+  background:linear-gradient(color-mix(in srgb,var(--wr-ink) 8%,transparent),color-mix(in srgb,var(--wr-ink) 8%,transparent)),var(--wr-glass-strong);
+  border:1px solid color-mix(in srgb,var(--wr-ink) 22%,transparent);box-shadow:var(--wr-hl)}
+#wrEntry.pl-c2 .nv-gicon .wr-ic{width:20px;height:20px;stroke-width:1.8}
+/* v3（White 12/12 15:20）：組頭圖示放大、不要圓框、要有設計感。三版共用。圖示＝工具箱（賽場工具）、筆記本（我的紀錄），不出字，副標拿掉。顏色只用主題變數 */
+#wrEntry.pl-v3 .nv-gh{margin:0;padding:0;background:none!important;border:0!important;box-shadow:none!important;display:flex;align-items:center}
+#wrEntry.pl-v3 .v3-ic{display:block;flex:none}
+/* 甲 雜誌章節頁首：56px 大線條圖示靠左（主題強調色描邊），後面接一條由強調色漸淡到透明的細線，線尾一個小方點，當成分隔 */
+#wrEntry.pl-v3a .nv-gh-a{gap:14px;margin:0 2px 10px 2px;height:60px}
+#wrEntry.pl-v3a .nv-gh-a .v3-ic{width:56px;height:56px;color:var(--wr-orange-deep);stroke-width:1.5}
+#wrEntry.pl-v3a .v3-rule{flex:1;height:1.5px;background:linear-gradient(90deg,var(--wr-orange-deep) 0%,color-mix(in srgb,var(--wr-orange-deep) 45%,transparent) 45%,transparent 100%)}
+#wrEntry.pl-v3a .v3-end{flex:none;width:6px;height:6px;background:var(--wr-orange-deep);transform:rotate(45deg);margin-left:-4px}
+#wrEntry.pl-v3a .wr-tiles{gap:18px}
+/* v4（四方圖示）：背景液態金屬光球會從圖示後面飄過去（430 寬的簡約亮色、瞄準鏡第二組實測圖示對背景只剩 1.5–2.1）。
+   跟大標「選手」同一招：圖示外圍加一圈柔光暈（顏色取 --wr-glass-strong，亮主題是奶白、暗主題是深色），不是圓框、不是底色塊 */
+/* 定稿（White 12/12 22:00）：光暈再加強。顏色仍取 --wr-glass-strong，疊 19 層 drop-shadow：1px×8、1.5px×4、2px×3、3px×2、4px、6px */
+#wrEntry.pl-v3a .nv-gh-a .v3-ic{filter: drop-shadow(0 0 1px var(--wr-glass-strong)) drop-shadow(0 0 1px var(--wr-glass-strong)) drop-shadow(0 0 1px var(--wr-glass-strong)) drop-shadow(0 0 1px var(--wr-glass-strong)) drop-shadow(0 0 1px var(--wr-glass-strong)) drop-shadow(0 0 1px var(--wr-glass-strong)) drop-shadow(0 0 1px var(--wr-glass-strong)) drop-shadow(0 0 1px var(--wr-glass-strong)) drop-shadow(0 0 1.5px var(--wr-glass-strong)) drop-shadow(0 0 1.5px var(--wr-glass-strong)) drop-shadow(0 0 1.5px var(--wr-glass-strong)) drop-shadow(0 0 1.5px var(--wr-glass-strong)) drop-shadow(0 0 2px var(--wr-glass-strong)) drop-shadow(0 0 2px var(--wr-glass-strong)) drop-shadow(0 0 2px var(--wr-glass-strong)) drop-shadow(0 0 3px var(--wr-glass-strong)) drop-shadow(0 0 3px var(--wr-glass-strong)) drop-shadow(0 0 4px var(--wr-glass-strong)) drop-shadow(0 0 6px var(--wr-glass-strong))}
+/* v4.7.0 雙子意見：新聞頁分組標題的 role="img"／aria-label 從 h2 移到包圖示的 span（h2 保留標題語意）；inline-flex 讓圖示對位跟原本一樣 */
+#wrEntry .nv-gh .nv-ghi{display:inline-flex}

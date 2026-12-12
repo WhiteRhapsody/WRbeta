@@ -13,11 +13,14 @@
 
   // ---------- 7) 管理員畫面（admins/{uid} 存在才顯示） ----------
   function loadAdmin() {
-    if (!MP.ownerMe()) return Promise.resolve();
+    if (!MP.bossMe()) return Promise.resolve();
     S.adm = S.adm || { codes: [], pending: [], granted: [], roles: [] };
     var A = S.adm, BE = MP.BE, errs = [];
     // v2.6.0：每一項各自接錯誤（站長沒有 admins 文件時，會員清單等會被規則拒絕，但紀錄碼權限照樣能用）
     function step(p, f) { return p.then(f).catch(function (e) { errs.push(errText(e)); }); }
+    // v4.7.0 副站長：只讀會員清單（規則 profiles list 開給 midBoss）；作弊碼、群組、停權、紀錄碼權限都不讀
+    if (MP.viceMe()) return step(BE.listProfiles(), function (a) { A.people = a.sort(function (x, y) { return String(x.mid).localeCompare(String(y.mid)); }); })
+      .then(function () { if (errs.length) toast(wrT('member.couldnt_load_admin_data', [errs[0]]), 3600); renderAdmin(true); });
     return Promise.all([
       step(BE.listCodes(), function (a) { A.codes = a.sort(function (x, y) { return y.createdMs - x.createdMs; }); }),
       step(BE.listRedemptions('pending'), function (a) { A.pending = a; }),
@@ -34,6 +37,12 @@
   function renderAdmin(on) {
     var c = show('mbAdmin', on); if (!c || !on) return;
     if (!S.adm) { c.innerHTML = wrT('member.admin_only_you_can_see'); $('mbAdmOpen').onclick = function () { S.adm = { codes: [], pending: [], granted: [], roles: [] }; loadAdmin(); }; return; }
+    if (MP.viceMe()) { // v4.7.0 副站長：只有會員清單＋改會員 ID
+      c.innerHTML = '<p class="mb-note">' + esc(wrT('member.vice_scope')) + ' <button type="button" id="mbAdmReload">' + esc(wrT('member.vice_reload')) + '</button></p>' + peopleHTML(true);
+      $('mbAdmReload').onclick = loadAdmin;
+      c.querySelectorAll('.mb-person').forEach(function (row) { bindPerson(row); });
+      return;
+    }
     var A = S.adm, gchk = function (name) { return Object.keys(GROUPS).map(function (g) { return '<label class="mb-ck"><input type="checkbox" name="' + name + '" value="' + g + '">' + GROUPS[g] + '</label>'; }).join(''); };
     // v2.3.0：標題（🛠 管理員 · 只有你看得到 · 重新整理）放最上面，會員區塊接在標題下面
     var h = wrT('member.admin_only_you_can_see_2', [gchk('admG')]), cut = h.indexOf('</div>') + 6;
@@ -77,11 +86,14 @@
     }).join('');
     return rows ? '<div class="mb-pfv-in">' + rows + '</div>' : '<p class="mb-note">' + esc(wrT('member.pf_none')) + '</p>';
   }
-  function peopleHTML() {
+  function peopleHTML(vice) { // v4.7.0 vice＝副站長：每列只有「新會員 ID＋改 ID」
     var list = (S.adm && S.adm.people) || [], held = {};
     ((S.adm && S.adm.held) || []).forEach(function (x) { held[x.id] = true; });
     var rows = list.map(function (p) {
       var on = !!held[p.id], self = p.id === uid(), rc = !!(S.adm && S.adm.perms && S.adm.perms[p.id] && S.adm.perms[p.id].recordCode === true);
+      if (vice) return '<div class="mb-fr mb-person" data-uid="' + esc(p.id) + '" data-low="' + esc(p.midLower || '') + '"><span class="mb-sht"><b>' + esc(p.mid) + '</b>' + (self ? '<small>' + esc(wrT('member.admin_thats_you')) + '</small>' : '') + '</span>'
+        + '<input data-act="newid" maxlength="20" placeholder="' + esc(wrT('member.new_id')) + '" aria-label="' + esc(wrT('member.new_id')) + '">'
+        + '<button type="button" data-act="id">' + esc(wrT('member.change_id')) + '</button></div>';
       return '<div class="mb-fr mb-person" data-uid="' + esc(p.id) + '" data-low="' + esc(p.midLower || '') + '" data-held="' + (on ? '1' : '0') + '"><span class="mb-sht"><b>' + esc(p.mid) + '</b><small>' + esc(p.id) + (on ? ' · ' + esc(wrT('member.suspended_badge')) : '') + (self ? ' · ' + esc(wrT('member.admin_thats_you')) : '') + '</small></span>'
         + (self ? '' : '<button type="button" data-act="hold">' + esc(wrT(on ? 'member.unsuspend' : 'member.suspend')) + '</button>')
         + '<input data-act="newid" maxlength="20" placeholder="' + esc(wrT('member.new_id')) + '" aria-label="' + esc(wrT('member.new_id')) + '">'
@@ -111,7 +123,8 @@
       if (!midCheck(v).ok) { toast(wrT('member.invalid_member_id_format')); return; }
       MP.BE.adminSetMid(uid, low, v).then(function () { toast(wrT('member.id_changed', [v])); return loadAdmin(); }, fail);
     };
-    row.querySelector('[data-act=shares]').onclick = function () {
+    var shBtn = row.querySelector('[data-act=shares]');
+    if (shBtn) shBtn.onclick = function () {
       ask(wrT('member.revoke_confirm', [mid]), function () {
         MP.BE.revokeOwnedShares(uid).then(function (n) { toast(wrT('member.shares_revoked', [n])); return loadAdmin(); }, fail);
       }, null, { yes: wrT('member.revoke_shares'), danger: true });
