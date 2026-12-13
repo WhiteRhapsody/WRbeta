@@ -129,6 +129,8 @@
   --wr-maxw:430px;--wr-safe-t:env(safe-area-inset-top,0px);--wr-safe-b:env(safe-area-inset-bottom,0px);--wr-gut:max(20px,calc((100% - var(--wr-maxw)) / 2 + 20px))}
 #wrEntry[hidden]{display:none}
 body.entry-open{overflow:hidden}
+/* v4.7.2：入口頁開著時，底下的分頁（分析頁等）整個不畫（visibility:hidden），關掉入口頁就恢復；不佔合成器、也不可能從縫隙露出來 */
+body.entry-open>header,body.entry-open>main,body.entry-open>#wrNav{visibility:hidden}
 #wrEntry .wr-screen{padding:calc(var(--wr-safe-t) + 10px) var(--wr-gut) calc(112px + var(--wr-safe-b));overscroll-behavior:contain}
 /* 底部安全區（spec §4 建議值） */
 #wrEntry .wr-tabbar{left:max(16px,calc((100% - var(--wr-maxw)) / 2 + 16px));right:max(16px,calc((100% - var(--wr-maxw)) / 2 + 16px));bottom:calc(18px + var(--wr-safe-b))}
@@ -668,11 +670,8 @@ body.lt-piano #wrEntry .wr-skel :is(.sk-ic,.sk-b i){background-image:linear-grad
 /* v4.7.0 雙子意見：新聞頁分組標題的 role="img"／aria-label 從 h2 移到包圖示的 span（h2 保留標題語意）；inline-flex 讓圖示對位跟原本一樣 */
 #wrEntry .nv-gh .nv-ghi{display:inline-flex}
 
-/* ===== v4.7.1（White 2026-12-13 hotfix）=====
-   首頁點「選手」：進板畫面整頁蓋在首頁上面，0.15 秒從右滑入（首頁留在底下，不露出分析頁、也沒有空白）；背景掛上時淡入 */
-#wrEntry.wr-over{z-index:200}
-#wrEntry.wr-sl-h{animation:wr-slh .15s cubic-bezier(.2,.7,.3,1) both;box-shadow:-10px 0 22px rgba(0,0,0,.22)}
-@keyframes wr-slh{from{transform:translateX(100%)}to{transform:none}}
+/* ===== v4.7.1／v4.7.2 =====
+   背景（液態金屬）在頁面滑完之後才掛，掛上時淡入（v4.7.2 起所有入口頁都一樣；選手頁不再有整頁蓋住首頁的特殊滑入） */
 #wrEntry .wr-bg-late>.wr-metal,#wrEntry .wr-bg-late>.wr-metal-fb{animation:wr-bgin .22s ease-out both}
 @keyframes wr-bgin{from{opacity:0}to{opacity:1}}
-@media (prefers-reduced-motion:reduce){#wrEntry.wr-sl-h,#wrEntry .wr-bg-late>.wr-metal,#wrEntry .wr-bg-late>.wr-metal-fb{animation:none!important}}
+@media (prefers-reduced-motion:reduce){#wrEntry .wr-bg-late>.wr-metal,#wrEntry .wr-bg-late>.wr-metal-fb{animation:none!important}}

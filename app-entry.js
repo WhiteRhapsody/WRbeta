@@ -495,9 +495,10 @@
     try { bg = W.WRBgMetal.mount(bgEl, { parallaxEl: host, palette: pal().pal }); bgEl.classList.add('wr-bg-late'); } catch (e) { bg = null; }
   }
   function stopFx() {
-    fxOn = false; bgSeq++; clearTimeout(slide.t); var pend = slide.cb; slide.cb = null;
+    fxOn = false; bgSeq++; clearTimeout(slide.t); slide.fin = null; var pend = slide.cb; slide.cb = null;
     if (pend) { try { pend(); } catch (e) {} } // 滑動途中被關掉／換頁：滑完要做的事（首頁收掉、掛背景〔fxOn 已關＝不掛〕）照樣做完，不留半套
-    if (host) host.classList.remove('wr-over', 'wr-sl-h');
+    if (host) host.classList.remove('wr-sl-f', 'wr-sl-b');
+    slideEnd();
     if (raf) cancelAnimationFrame(raf); raf = 0;
     offs.forEach(function (f) { f(); }); offs = [];
     if (bg) { try { bg.destroy(); } catch (e) {} bg = null; }
@@ -592,11 +593,12 @@
     if (!host || host.hidden || !role) return;
     host.querySelector('.wr-sec-body').innerHTML = listHTML(PAGES[role]);
   }
-  function open(k, p, o) {
+  function open(k, p) {
     if (PAGES[k] == null && k !== 'forum' && !isSub(k)) k = 'coach';
     if (host && !host.hidden) stopFx();
     if (!host) {
       host = D.createElement('div'); host.id = 'wrEntry'; host.className = 'wr-entry'; host.setAttribute('role', 'region'); D.body.appendChild(host);
+      host.addEventListener('animationend', function (e) { if (e.target && e.target.matches && e.target.matches('.wr-view>.wr-screen') && (e.animationName === 'wr-slf' || e.animationName === 'wr-slb') && slide.fin) slide.fin(); }); // v4.7.2：滑完收尾
       host.addEventListener('click', function (e) {
         var x = e.target.closest('[data-act="sheet-x"]'); if (x && sheetEl && sheetEl.contains(x)) { var f = sheetEl._onClose; closeSheet(); if (f) f(); return; }
         var y = e.target.closest('[data-act]'); if (y && sheetEl && sheetEl.contains(y) && /^(ss:|sched-retry$)/.test(y.dataset.act)) act(y.dataset.act); // 賽程清單裡的國內／國際切換、重試
@@ -606,10 +608,9 @@
     host.dataset.page = k; host.setAttribute('aria-label', T(k === 'forum' ? 'entry.s_forum' : 'home.' + k));
     themeSeen = themeId(); host.setAttribute('data-wr-theme', themeSeen);
     host.innerHTML = html(k); host.hidden = false; D.body.classList.add('entry-open'); plClass(); dockAttach(); bind(); dockSet(k);
-    var over = !!(o && o.over && !fromRestore && !motionOff()); // v4.7.1：從首頁進來＝整頁蓋在首頁上面從右滑入（首頁留在底下，不露出分析頁、不出現空白）
-    if (over) host.classList.add('wr-over');
+    // v4.7.2：所有入口頁（含選手）都走同一條路：首頁先收掉 → 開入口頁 → slide（只動 .wr-screen）→ 滑完才掛背景
     startFx();
-    slide(over ? 'h' : fromRestore ? 'b' : 'f', function () { if (host) host.classList.remove('wr-over'); if (o && o.done) { try { o.done(); } catch (e) {} } mountBgLater(); });
+    slide(fromRestore ? 'b' : 'f', function () { mountBgLater(); });
     setMeta();
     if (App.back) App.back.push('entry', goHome); // 返回＝回首頁（同 v2.9.5 教練版）
     if (App.coachCtx && !fromRestore) App.coachCtx.end(); // 從首頁重新進來：結束「幫選手記錄」
@@ -640,18 +641,24 @@
   function goBack() { var t = trail.pop(); if (!t) { goHome(); return; } go(t.k, t.p, true); }
   // v4.6.0 頁面切換：不用淡入淡出，約 0.15 秒滑動（往下一層從右滑入、上一頁從左滑回）；系統「減少動態效果」或主題動畫關閉＝直接切換
   function motionOff() { return reduce() || !!(App.prefs && App.prefs.fxAnim === false); }
-  // dir：'f' 下一頁（內容從右滑入）、'b' 上一頁（從左）、'h' 從首頁進來（整個進板畫面從右滑入蓋住首頁）；cb 在滑完（或動態關閉時馬上）呼叫
+  // dir：'f' 下一頁（內容從右滑入）、'b' 上一頁（從左）；cb 在滑完（或動態關閉時馬上）呼叫
+  // v4.7.2：收尾改用 animationend（動畫真的播完才收），不再用固定 260ms 的計時（主執行緒卡住時，固定計時會比動畫先到＝直接硬切）；
+  //   animationend 沒來（分頁在背景、元素被拿掉）時用 600ms 當保險。whenSlid(fn)：滑完（或沒在滑）就呼叫 fn。
+  var sliding = false, slideW = [];
+  function slideEnd() { sliding = false; var w = slideW; slideW = []; w.forEach(function (f) { try { f(); } catch (e) {} }); }
   function slide(dir, cb) {
     if (!host) return;
-    host.classList.remove('wr-sl-f', 'wr-sl-b', 'wr-sl-h'); clearTimeout(slide.t);
+    host.classList.remove('wr-sl-f', 'wr-sl-b'); clearTimeout(slide.t); slide.fin = null;
     var prev = slide.cb; slide.cb = null; if (prev) { try { prev(); } catch (e) {} } // 前一段還沒滑完就又換頁：先把前一段的收尾做完
     slide.cb = cb || null;
     if (bgPend) { bgPend = false; bgSeq++; mountBg(); } // 上一段排好的背景還沒掛就又換頁：先掛上，免得 WebGL 工作插在這一段滑動中間
-    var fin = function () { clearTimeout(slide.t); var f = slide.cb; slide.cb = null; if (host) host.classList.remove('wr-sl-f', 'wr-sl-b', 'wr-sl-h'); if (f) f(); };
-    if (motionOff()) { fin(); return; }
-    void host.offsetWidth; host.classList.add(dir === 'b' ? 'wr-sl-b' : dir === 'h' ? 'wr-sl-h' : 'wr-sl-f');
-    slide.t = setTimeout(fin, 260);
+    var fin = function () { if (slide.fin !== fin) return; slide.fin = null; clearTimeout(slide.t); var f = slide.cb; slide.cb = null; if (host) host.classList.remove('wr-sl-f', 'wr-sl-b'); if (f) f(); slideEnd(); };
+    if (motionOff()) { sliding = true; slide.fin = fin; fin(); return; }
+    sliding = true; slide.fin = fin;
+    void host.offsetWidth; host.classList.add(dir === 'b' ? 'wr-sl-b' : 'wr-sl-f');
+    slide.t = setTimeout(fin, 600);
   }
+  function whenSlid(fn) { if (!sliding) fn(); else slideW.push(fn); }
   // 教練幫選手記錄：離開進板畫面去分析／小白單前存下目前位置，回來（上一頁）時原樣還原
   function snapshot() { return { k: role, p: param, trail: trail.slice() }; }
   function restore(snap) {
@@ -685,7 +692,7 @@
   if (W.WRCloud && W.WRCloud.on) W.WRCloud.on(function () { if (disp.st === 'wait' || disp.st === 'off') { disp.st = 'idle'; paintDisp(); } });
   D.addEventListener('wr-member', function () { paintDisp(); }, true);
   App.entry = {
-    open: open, close: close, home: goHome, state: setState, ROLES: ROLES, go: go, api: api, back: goBack, get trail() { return trail.slice(); }, get param() { return param; }, _sched: sched, _disp: function () { return disp; }, reloadDisputes: function () { disp.st = 'idle'; paintDisp(); },
+    open: open, close: close, home: goHome, whenSlid: whenSlid, state: setState, ROLES: ROLES, go: go, api: api, back: goBack, get trail() { return trail.slice(); }, get param() { return param; }, _sched: sched, _disp: function () { return disp; }, reloadDisputes: function () { disp.st = 'idle'; paintDisp(); },
     get dock() { return dock; },
     get on() { return !!host && !host.hidden; }, get role() { return host && !host.hidden ? role : null; }, get bg() { return bg; },
     freeze: function (x, y) { px.mode = 'frozen'; px.tx = px.cx = x; px.ty = px.cy = y; if (host) writePx(); if (bg) bg.redraw(); } // 截圖用：固定視差

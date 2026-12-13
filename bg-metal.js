@@ -190,7 +190,7 @@ function mount(host,opts){
   function useFallback(){ok=false;cv.style.display='none';fb.hidden=false;if(raf)cancelAnimationFrame(raf);raf=0;}
   function init(){
     if(/[?&]nogl=1/.test(location.search)||opts.noGL)return false;
-    try{gl=cv.getContext('webgl',{antialias:true,alpha:false,powerPreference:'low-power'})||cv.getContext('experimental-webgl',{antialias:true,alpha:false});}catch(e){gl=null;}
+    try{gl=cv.getContext('webgl',{antialias:false,depth:false,stencil:false,alpha:false,powerPreference:'low-power'})||cv.getContext('experimental-webgl',{antialias:false,depth:false,stencil:false,alpha:false});}catch(e){gl=null;}
     if(!gl)return false;
     function sh(tp,s){var o=gl.createShader(tp);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS)){console.warn('[bg-metal]',gl.getShaderInfoLog(o));return null;}return o;}
     var v=sh(gl.VERTEX_SHADER,VS),f=sh(gl.FRAGMENT_SHADER,FS);if(!v||!f)return false;
@@ -202,7 +202,7 @@ function mount(host,opts){
     var a=gl.getAttribLocation(prog,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
     U.res=gl.getUniformLocation(prog,'res');U.t=gl.getUniformLocation(prog,'t');U.par=gl.getUniformLocation(prog,'par');
     KEYS.forEach(function(k){U[k]=gl.getUniformLocation(prog,k);});setPal(opts.palette);
-    cv.addEventListener('webglcontextlost',function(e){e.preventDefault();useFallback();});
+    cv.addEventListener('webglcontextlost',function(e){e.preventDefault();if(dead)return;useFallback();});
     return true;
   }
   function setPal(p){
@@ -247,9 +247,55 @@ function mount(host,opts){
     pause:function(p){paused=!!p;if(paused){if(raf)cancelAnimationFrame(raf);raf=0;}else start();},
     setPalette:function(p){if(ok){setPal(p);api.redraw();}},
     redraw:function(){if(ok)drawAt(reduce?T_BASE:((T0==null?0:(performance.now()-T0)/1000)+T_BASE));},
-    destroy:function(){dead=true;if(raf)cancelAnimationFrame(raf);if(ro)ro.disconnect();else removeEventListener('resize',onResize);document.removeEventListener('visibilitychange',onVisibility);cv.remove();fb.remove();}
+    destroy:function(){dead=true;if(raf)cancelAnimationFrame(raf);if(ro)ro.disconnect();else removeEventListener('resize',onResize);document.removeEventListener('visibilitychange',onVisibility);try{var lc=gl&&gl.getExtension('WEBGL_lose_context');if(lc)lc.loseContext();}catch(e){}cv.remove();fb.remove();}
   };
   return api;
 }
-global.WRBgMetal={mount:mount,version:'1.1.0'};
+/* v1.2（v4.7.2）prewarm()：用 1×1 隱形畫布先把這支 shader 編譯＋連結（有 KHR_parallel_shader_compile 就不卡主執行緒），畫一個點讓驅動真的編完，然後把 context 釋放。
+ * 目的：進入選手頁／各入口頁真的 mount 時，瀏覽器的 shader 程式快取已經有了，不用再編一次。外觀不變（mount 的參數、解析度、fps 都沒動）。回傳 Promise（只給測試看，失敗也 resolve）。 */
+var warmP=null;
+function prewarm(){
+  if(warmP)return warmP;
+  warmP=new Promise(function(res){
+    var t0=performance.now(),cv=null,gl=null,lc=null,done=false;
+    function fin(ok){
+      if(done)return;done=true;
+      try{if(lc)lc.loseContext();}catch(e){}
+      cv=null;gl=null;res({ok:ok,ms:Math.round(performance.now()-t0)});
+    }
+    try{
+      if(/[?&]nogl=1/.test(location.search)||(global.matchMedia&&global.matchMedia('(prefers-reduced-motion: reduce)').matches))return res({ok:false,ms:0,skip:true});
+      cv=document.createElement('canvas');cv.width=1;cv.height=1;
+      gl=cv.getContext('webgl',{antialias:false,depth:false,stencil:false,alpha:false,powerPreference:'low-power'})||cv.getContext('experimental-webgl',{antialias:false,depth:false,stencil:false,alpha:false});
+      if(!gl)return fin(false);
+      lc=gl.getExtension('WEBGL_lose_context');
+      var par=gl.getExtension('KHR_parallel_shader_compile');
+      var v=gl.createShader(gl.VERTEX_SHADER);gl.shaderSource(v,VS);gl.compileShader(v);
+      var f=gl.createShader(gl.FRAGMENT_SHADER);gl.shaderSource(f,FS);gl.compileShader(f);
+      var p=gl.createProgram();gl.attachShader(p,v);gl.attachShader(p,f);gl.linkProgram(p);
+      var tries=0;
+      (function wait(){
+        if(done)return;
+        try{ // 雙子 PR #41 第 1 則：非同步輪詢裡的 WebGL 呼叫拋錯時也要收尾，Promise 不會永遠 pending
+        var ready=par?gl.getProgramParameter(p,par.COMPLETION_STATUS_KHR):true;
+        if(!ready&&++tries<400)return void setTimeout(wait,16);
+        try{
+          if(gl.getProgramParameter(p,gl.LINK_STATUS)){
+            gl.useProgram(p);var b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);
+            gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+            var a=gl.getAttribLocation(p,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
+            var u=gl.getUniformLocation(p,'res');if(u)gl.uniform2f(u,1,1);
+            gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
+            gl.deleteBuffer(b);
+          }
+          gl.deleteProgram(p);gl.deleteShader(v);gl.deleteShader(f);
+        }catch(e){}
+        fin(true);
+        }catch(e){fin(false);}
+      })();
+    }catch(e){fin(false);}
+  });
+  return warmP;
+}
+global.WRBgMetal={mount:mount,prewarm:prewarm,version:'1.2.0'};
 })(window);

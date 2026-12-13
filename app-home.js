@@ -16,7 +16,7 @@
   var D = document, H = D.documentElement, KEY = 'wr_home_seen', NS = 'http://www.w3.org/2000/svg';
   var host = D.getElementById('wrHome'); if (!host) return;
   var TG = (App.T && App.T.ap10) || null, C = App.C; if (!TG || !C) return;
-  var ENTER_MS = 1500, REVEAL_MS = 420;
+  var ENTER_MS = 800, REVEAL_MS = 420; // v4.7.2（White 2026-12-13）打中十環到進入選手頁 0.8 秒（原本 1.5 秒）；REVEAL_MS 只剩沒有進板畫面模組時的舊圓形揭開用
   // 版本更新紀錄：[版本, 日期, 條目 key…]（G1：資料在 src/version.js 的 WR_VERSION.log）
   var VLOG = (window.WR_VERSION && window.WR_VERSION.log) || [];
   var ICON = {
@@ -205,14 +205,16 @@
     var ty = Math.max(4, y - h * 0.95);
     e.style.left = lx.toFixed(1) + 'px'; e.style.top = ty.toFixed(1) + 'px';
     e.style.transformOrigin = (x < lx ? 0 : w) + 'px ' + h + 'px';
-    var ms = ten ? ENTER_MS + REVEAL_MS : POP_MS;
+    var ms = ten ? ENTER_MS : POP_MS; // v4.7.2：十環的浮字剛好飄到離開首頁
     e.style.setProperty('--hm-pop-ms', ms + 'ms');
     setTimeout(function () { e.remove(); }, ms + 80);
     return e;
   }
   function reveal(x, y) {
     if (!onNow) return;
-    if (enterPlayer()) return;
+    // v4.7.2：選手頁跟裁判／新聞／社群走同一條標準路線（先收首頁 → 開入口頁 → 同一套 slide 收尾）。圓形揭開會露出底下的分析頁，所以有進板畫面模組時不做揭開；
+    //   只有沒有進板畫面模組（舊路：直接進分析）才用圓形揭開。
+    if (App.entry && App.entry.open) { hide(goPlayer); return; }
     host.style.setProperty('--hm-x', x + 'px'); host.style.setProperty('--hm-y', y + 'px');
     if (reduced()) { hide(goPlayer); return; }
     host.classList.add('hm-reveal');
@@ -222,32 +224,19 @@
   function goAna() { try { App.showTab('analysis'); window.scrollTo(0, 0); } catch (e) {} }
   // v4.7.0（White 2026-12-12）：首頁點「選手」先進「選手入口頁」（跟新聞等角色入口頁一樣）；沒有進板畫面模組時才退回舊的直接進分析
   function goPlayer() { if (App.entry && App.entry.open) { try { App.entry.open('player'); return; } catch (e) {} } goAna(); }
-  // v4.7.1（White 2026-12-13 hotfix）：打中十環直接「選手入口頁整頁從右 0.15 秒滑進來蓋住首頁」，不再做圓形揭開（揭開會先露出底下的預報／分析頁，
-  //   而且入口頁是揭開以後才建、手機上建頁（含 WebGL 背景）很久，中間只剩背景）。入口頁先開在首頁上面，滑完才把首頁收掉。回傳 false＝沒有進板畫面模組，走舊路。
-  function enterPlayer() {
-    if (!(App.entry && App.entry.open)) return false;
-    clearTimeout(enterT); clearTimeout(revealT);
-    // 狀態先切成「已離開首頁」（返回鍵、App.home.on 都照入口頁已經開了處理；滑動中按返回也能馬上回首頁），首頁畫面留在底下，滑完才收
-    seenSet(); onNow = false; busy = false; host.classList.remove('hm-reveal'); // html.wr-home 這個 class 是首頁樣式的總開關，滑完才拿掉
-    try {
-      App.entry.open('player', null, { over: true, done: function () {
-        if (onNow) return; // 滑動中按了返回＝首頁已經重新顯示，不要收
-        H.classList.remove('wr-home'); host.hidden = true;
-        try { if (App.back) App.back.sync(); } catch (e) {}
-        try { if (window.WRLayout && App.liteLayout && D.body.classList.contains('lite')) App.liteLayout(); } catch (e) {}
-        try { window.dispatchEvent(new Event('resize')); } catch (e) {}
-      } });
-    } catch (e) { hide(goPlayer); }
-    return true;
-  }
   function hide(go) {
     clearTimeout(enterT); clearTimeout(revealT);
     seenSet(); onNow = false; busy = false;
     H.classList.remove('wr-home'); host.classList.remove('hm-reveal'); host.hidden = true;
     if (go) go();
     try { if (App.back) App.back.sync(); } catch (e) {}
-    try { if (window.WRLayout && App.liteLayout && D.body.classList.contains('lite')) App.liteLayout(); } catch (e) {}
-    try { window.dispatchEvent(new Event('resize')); } catch (e) {}
+    // v4.7.2：liteLayout／resize 會強制整頁重排，不要擠在入口頁開始滑入的那一格；等入口頁滑完再多等兩格畫面才做（沒開入口頁就照舊馬上做）
+    var layout = function () {
+      try { if (window.WRLayout && App.liteLayout && D.body.classList.contains('lite')) App.liteLayout(); } catch (e) {}
+      try { window.dispatchEvent(new Event('resize')); } catch (e) {}
+    };
+    if (App.entry && App.entry.on && App.entry.whenSlid) App.entry.whenSlid(function () { requestAnimationFrame(function () { requestAnimationFrame(layout); }); });
+    else layout();
   }
   function show() {
     if (!built) build();
@@ -258,6 +247,21 @@
     var sc = host.querySelector('.hm-vsc'); if (sc) sc.scrollTop = 0;
     draw(); els.xh.classList.remove('out');
     try { if (App.back) App.back.sync(); } catch (e) {}
+    warmLater();
+  }
+  // v4.7.2：首頁閒置時用 1×1 隱形畫布先把液態金屬背景的 shader 編譯好（預熱完就釋放），進入選手頁時真的掛背景會快很多。
+  //   不在瞄準／開槍後的 0.8 秒內做（busy／aiming 時略過，晚點再試）；只做一次；沒有 WebGL、減少動態、?nogl=1 都不做。
+  var warmed = false, warmTries = 0;
+  function warmLater() {
+    if (warmed || warmTries > 6) return;
+    var run = function () {
+      if (warmed) return;
+      if (!onNow || document.hidden || busy || aiming) { setTimeout(warmLater, 2500); return; }
+      warmed = true;
+      try { if (window.WRBgMetal && window.WRBgMetal.prewarm) window.WRBgMetal.prewarm(); } catch (e) {}
+    };
+    warmTries++;
+    if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 6000 }); else setTimeout(run, 3000);
   }
 
   // ---------- 瞄準與開槍 ----------
