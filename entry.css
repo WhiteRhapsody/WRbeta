@@ -667,3 +667,12 @@ body.lt-piano #wrEntry .wr-skel :is(.sk-ic,.sk-b i){background-image:linear-grad
 #wrEntry.pl-v3a .nv-gh-a .v3-ic{filter: drop-shadow(0 0 1px var(--wr-glass-strong)) drop-shadow(0 0 1px var(--wr-glass-strong)) drop-shadow(0 0 1px var(--wr-glass-strong)) drop-shadow(0 0 1px var(--wr-glass-strong)) drop-shadow(0 0 1px var(--wr-glass-strong)) drop-shadow(0 0 1px var(--wr-glass-strong)) drop-shadow(0 0 1px var(--wr-glass-strong)) drop-shadow(0 0 1px var(--wr-glass-strong)) drop-shadow(0 0 1.5px var(--wr-glass-strong)) drop-shadow(0 0 1.5px var(--wr-glass-strong)) drop-shadow(0 0 1.5px var(--wr-glass-strong)) drop-shadow(0 0 1.5px var(--wr-glass-strong)) drop-shadow(0 0 2px var(--wr-glass-strong)) drop-shadow(0 0 2px var(--wr-glass-strong)) drop-shadow(0 0 2px var(--wr-glass-strong)) drop-shadow(0 0 3px var(--wr-glass-strong)) drop-shadow(0 0 3px var(--wr-glass-strong)) drop-shadow(0 0 4px var(--wr-glass-strong)) drop-shadow(0 0 6px var(--wr-glass-strong))}
 /* v4.7.0 雙子意見：新聞頁分組標題的 role="img"／aria-label 從 h2 移到包圖示的 span（h2 保留標題語意）；inline-flex 讓圖示對位跟原本一樣 */
 #wrEntry .nv-gh .nv-ghi{display:inline-flex}
+
+/* ===== v4.7.1（White 2026-12-13 hotfix）=====
+   首頁點「選手」：進板畫面整頁蓋在首頁上面，0.15 秒從右滑入（首頁留在底下，不露出分析頁、也沒有空白）；背景掛上時淡入 */
+#wrEntry.wr-over{z-index:200}
+#wrEntry.wr-sl-h{animation:wr-slh .15s cubic-bezier(.2,.7,.3,1) both;box-shadow:-10px 0 22px rgba(0,0,0,.22)}
+@keyframes wr-slh{from{transform:translateX(100%)}to{transform:none}}
+#wrEntry .wr-bg-late>.wr-metal,#wrEntry .wr-bg-late>.wr-metal-fb{animation:wr-bgin .22s ease-out both}
+@keyframes wr-bgin{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){#wrEntry.wr-sl-h,#wrEntry .wr-bg-late>.wr-metal,#wrEntry .wr-bg-late>.wr-metal-fb{animation:none!important}}

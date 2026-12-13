@@ -212,6 +212,7 @@
   }
   function reveal(x, y) {
     if (!onNow) return;
+    if (enterPlayer()) return;
     host.style.setProperty('--hm-x', x + 'px'); host.style.setProperty('--hm-y', y + 'px');
     if (reduced()) { hide(goPlayer); return; }
     host.classList.add('hm-reveal');
@@ -221,6 +222,24 @@
   function goAna() { try { App.showTab('analysis'); window.scrollTo(0, 0); } catch (e) {} }
   // v4.7.0（White 2026-12-12）：首頁點「選手」先進「選手入口頁」（跟新聞等角色入口頁一樣）；沒有進板畫面模組時才退回舊的直接進分析
   function goPlayer() { if (App.entry && App.entry.open) { try { App.entry.open('player'); return; } catch (e) {} } goAna(); }
+  // v4.7.1（White 2026-12-13 hotfix）：打中十環直接「選手入口頁整頁從右 0.15 秒滑進來蓋住首頁」，不再做圓形揭開（揭開會先露出底下的預報／分析頁，
+  //   而且入口頁是揭開以後才建、手機上建頁（含 WebGL 背景）很久，中間只剩背景）。入口頁先開在首頁上面，滑完才把首頁收掉。回傳 false＝沒有進板畫面模組，走舊路。
+  function enterPlayer() {
+    if (!(App.entry && App.entry.open)) return false;
+    clearTimeout(enterT); clearTimeout(revealT);
+    // 狀態先切成「已離開首頁」（返回鍵、App.home.on 都照入口頁已經開了處理；滑動中按返回也能馬上回首頁），首頁畫面留在底下，滑完才收
+    seenSet(); onNow = false; busy = false; host.classList.remove('hm-reveal'); // html.wr-home 這個 class 是首頁樣式的總開關，滑完才拿掉
+    try {
+      App.entry.open('player', null, { over: true, done: function () {
+        if (onNow) return; // 滑動中按了返回＝首頁已經重新顯示，不要收
+        H.classList.remove('wr-home'); host.hidden = true;
+        try { if (App.back) App.back.sync(); } catch (e) {}
+        try { if (window.WRLayout && App.liteLayout && D.body.classList.contains('lite')) App.liteLayout(); } catch (e) {}
+        try { window.dispatchEvent(new Event('resize')); } catch (e) {}
+      } });
+    } catch (e) { hide(goPlayer); }
+    return true;
+  }
   function hide(go) {
     clearTimeout(enterT); clearTimeout(revealT);
     seenSet(); onNow = false; busy = false;

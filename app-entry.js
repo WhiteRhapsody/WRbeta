@@ -107,7 +107,7 @@
   var ROLES = ['judge', 'coach', 'news', 'social'];
   var CHIPS = [['calendar', 'entry.n_sched'], ['list', 'entry.n_draw'], ['trophy', 'entry.n_result']];
 
-  var host = null, role = null, state = 'ok', bg = null, raf = 0, toastT = 0, metaPrev = null, offs = [];
+  var host = null, role = null, state = 'ok', bg = null, fxOn = false, raf = 0, toastT = 0, metaPrev = null, offs = [];
   var reduce = function () { return !!(W.matchMedia && W.matchMedia('(prefers-reduced-motion: reduce)').matches); };
   // 目前的 WRbeta 佈景主題（body.lt-<id>）；沒有或不認得＝簡約亮色（跟 CSS 預設值一致）。明暗只看主題，不看系統深色。
   var themeId = function () { var c = D.body.classList; for (var i = 0; i < c.length; i++) { if (c[i].indexOf('lt-') === 0 && PALETTES[c[i].slice(3)]) return c[i].slice(3); } return 'light'; };
@@ -459,7 +459,7 @@
     raf = requestAnimationFrame(loop);
   }
   function startFx() {
-    px.cx = px.tx = .22; px.cy = px.ty = .08; px.mode = 'auto'; px.t0 = performance.now(); writePx();
+    px.cx = px.tx = .22; px.cy = px.ty = .08; px.mode = 'auto'; px.t0 = performance.now(); writePx(); fxOn = true;
     var red = reduce();
     on(W, 'pointermove', function (e) { if (e.pointerType === 'touch') return; setTarget(e.clientX / innerWidth - .5, e.clientY / innerHeight - .5, 'pointer'); });
     var gy = host.querySelector('.wr-gyro');
@@ -476,11 +476,28 @@
     on(host, 'pointerdown', function (e) { var el = e.target.closest && e.target.closest('.wr-press'); if (el) el.classList.add('is-pressed'); });
     var unpress = function () { [].forEach.call(host.querySelectorAll('.is-pressed'), function (e) { e.classList.remove('is-pressed'); }); };
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { on(D, n, unpress); }); on(W, 'blur', unpress);
-    if (W.WRBgMetal) { try { bg = W.WRBgMetal.mount(host.querySelector('.wr-bg'), { parallaxEl: host, palette: pal().pal }); } catch (e) { bg = null; } }
     if (W.MutationObserver) { var mo = new MutationObserver(onTheme); mo.observe(D.body, { attributes: true, attributeFilter: ['class'] }); offs.push(function () { mo.disconnect(); }); }
     if (!red) raf = requestAnimationFrame(loop);
   }
+  // v4.7.1：液態金屬背景（WebGL：建 context、編 shader、第一張圖）會卡住主執行緒、也會讓合成器等 GPU，之前是在 open() 裡同步做，
+  //   頁面內容要等它做完才開始滑入（手機上變成只看到背景、整頁空白好幾秒）。改成「頁面先滑進來看得到內容，再掛背景」，掛上時淡入。
+  var bgSeq = 0, bgPend = false;
+  // 滑完、首頁收掉之後，再等兩格畫面＋一個 setTimeout 才掛背景：確保「滑完的選手頁」先畫出來，WebGL 的同步工作不會卡住最後一格
+  function mountBgLater() {
+    var seq = ++bgSeq; bgPend = true;
+    var go = function () { if (seq === bgSeq && bgPend) { bgPend = false; mountBg(); } };
+    requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(go, 0); }); });
+    setTimeout(go, 1500); // 保險：畫面不在前景、rAF 不跑時也會掛上（go 只會真的掛一次）
+  }
+  function mountBg() {
+    if (!fxOn || bg || !host || host.hidden || !W.WRBgMetal) return;
+    var bgEl = host.querySelector('.wr-bg'); if (!bgEl) return;
+    try { bg = W.WRBgMetal.mount(bgEl, { parallaxEl: host, palette: pal().pal }); bgEl.classList.add('wr-bg-late'); } catch (e) { bg = null; }
+  }
   function stopFx() {
+    fxOn = false; bgSeq++; clearTimeout(slide.t); var pend = slide.cb; slide.cb = null;
+    if (pend) { try { pend(); } catch (e) {} } // 滑動途中被關掉／換頁：滑完要做的事（首頁收掉、掛背景〔fxOn 已關＝不掛〕）照樣做完，不留半套
+    if (host) host.classList.remove('wr-over', 'wr-sl-h');
     if (raf) cancelAnimationFrame(raf); raf = 0;
     offs.forEach(function (f) { f(); }); offs = [];
     if (bg) { try { bg.destroy(); } catch (e) {} bg = null; }
@@ -575,7 +592,7 @@
     if (!host || host.hidden || !role) return;
     host.querySelector('.wr-sec-body').innerHTML = listHTML(PAGES[role]);
   }
-  function open(k, p) {
+  function open(k, p, o) {
     if (PAGES[k] == null && k !== 'forum' && !isSub(k)) k = 'coach';
     if (host && !host.hidden) stopFx();
     if (!host) {
@@ -589,9 +606,11 @@
     host.dataset.page = k; host.setAttribute('aria-label', T(k === 'forum' ? 'entry.s_forum' : 'home.' + k));
     themeSeen = themeId(); host.setAttribute('data-wr-theme', themeSeen);
     host.innerHTML = html(k); host.hidden = false; D.body.classList.add('entry-open'); plClass(); dockAttach(); bind(); dockSet(k);
-    slide(fromRestore ? 'b' : 'f');
-    setMeta();
+    var over = !!(o && o.over && !fromRestore && !motionOff()); // v4.7.1：從首頁進來＝整頁蓋在首頁上面從右滑入（首頁留在底下，不露出分析頁、不出現空白）
+    if (over) host.classList.add('wr-over');
     startFx();
+    slide(over ? 'h' : fromRestore ? 'b' : 'f', function () { if (host) host.classList.remove('wr-over'); if (o && o.done) { try { o.done(); } catch (e) {} } mountBgLater(); });
+    setMeta();
     if (App.back) App.back.push('entry', goHome); // 返回＝回首頁（同 v2.9.5 教練版）
     if (App.coachCtx && !fromRestore) App.coachCtx.end(); // 從首頁重新進來：結束「幫選手記錄」
   }
@@ -621,12 +640,17 @@
   function goBack() { var t = trail.pop(); if (!t) { goHome(); return; } go(t.k, t.p, true); }
   // v4.6.0 頁面切換：不用淡入淡出，約 0.15 秒滑動（往下一層從右滑入、上一頁從左滑回）；系統「減少動態效果」或主題動畫關閉＝直接切換
   function motionOff() { return reduce() || !!(App.prefs && App.prefs.fxAnim === false); }
-  function slide(dir) {
+  // dir：'f' 下一頁（內容從右滑入）、'b' 上一頁（從左）、'h' 從首頁進來（整個進板畫面從右滑入蓋住首頁）；cb 在滑完（或動態關閉時馬上）呼叫
+  function slide(dir, cb) {
     if (!host) return;
-    host.classList.remove('wr-sl-f', 'wr-sl-b');
-    if (motionOff()) return;
-    void host.offsetWidth; host.classList.add(dir === 'b' ? 'wr-sl-b' : 'wr-sl-f');
-    clearTimeout(slide.t); slide.t = setTimeout(function () { if (host) host.classList.remove('wr-sl-f', 'wr-sl-b'); }, 260);
+    host.classList.remove('wr-sl-f', 'wr-sl-b', 'wr-sl-h'); clearTimeout(slide.t);
+    var prev = slide.cb; slide.cb = null; if (prev) { try { prev(); } catch (e) {} } // 前一段還沒滑完就又換頁：先把前一段的收尾做完
+    slide.cb = cb || null;
+    if (bgPend) { bgPend = false; bgSeq++; mountBg(); } // 上一段排好的背景還沒掛就又換頁：先掛上，免得 WebGL 工作插在這一段滑動中間
+    var fin = function () { clearTimeout(slide.t); var f = slide.cb; slide.cb = null; if (host) host.classList.remove('wr-sl-f', 'wr-sl-b', 'wr-sl-h'); if (f) f(); };
+    if (motionOff()) { fin(); return; }
+    void host.offsetWidth; host.classList.add(dir === 'b' ? 'wr-sl-b' : dir === 'h' ? 'wr-sl-h' : 'wr-sl-f');
+    slide.t = setTimeout(fin, 260);
   }
   // 教練幫選手記錄：離開進板畫面去分析／小白單前存下目前位置，回來（上一頁）時原樣還原
   function snapshot() { return { k: role, p: param, trail: trail.slice() }; }

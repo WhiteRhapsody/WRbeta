@@ -2305,6 +2305,8 @@
   "home.v460_3": "Judge page gets Rules in effect (under construction); News page gets Domestic news and International news.",
   "home.v460_4": "Back always returns to the page you came from — the on-screen button, the phone back key and the back gesture all behave the same and never exit the app.",
   "home.v460_5": "Page changes now slide quickly instead of fading; long titles wrap instead of being cut off.",
+  "home.v471_1": "Fix: tapping \"Athlete\" on the home screen no longer flashes the Forecast page or shows an empty screen; the Athlete page slides in from the right in 0.15 s.",
+  "home.v471_2": "The liquid-metal background of the Athlete page now loads after the page has slid in (it no longer stalls the page on phones).",
   "home.v470_1": "Tapping \"Athlete\" on the home screen now opens a new Athlete page: scan score sheet, forecast, analysis and personal records (match simulation and extra records are coming); it also has a bottom bar that tucks into a small ball.",
   "home.v470_2": "The News page now uses grouped cards (events, news, upcoming events); the Judge page keeps only ISSF rules, domestic events and the exclusive channel.",
   "home.v470_3": "Settings has a new Themes tab (Settings / Themes / Account / Help); the Tactical HUD theme is gone, leaving 10, with refined colors for Racing, Sport and Piano.",
