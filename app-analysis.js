@@ -911,10 +911,6 @@
     if (cmp && cmp.length) h += M.callactCard(t, cmp) + M.centersCard(t, cmp) + M.calltrendCard(cmp);
     if (!st.n) return h;
     var shots = set.map(function (x) { return x.q; });
-    // 3 校正建議
-    var a = st.advice;
-    h += card(wrT('app.sight_correction'), wrT('app.group_center_mean_point_of', [a.centered ? wrT('core.centered') : wrT.dir(a.offsetDir) + ' ' + f1(a.dist) + 'mm', esc(a.text), a.excluded ? wrT('app.after_excluding_outliers_the', [a.excluded]) : '', f2(a.threshold)]), 'adv', 'adv');
-    // v2.5.0 潛在分數熱圖（數字先出，熱圖之後補上）
     h += M.heatCard(t, shots);
     // 6 穩定度
     h += card(wrT('app.consistency'), wrT('app.std_dev_decimal_integer_avg', [f2(st.sdDec), f2(st.sdRing), f2(st.avgDecExWorst), f2(st.avgExWorst), st.worstIdx >= 0 ? wrT('app.worst', [set[st.worstIdx].sheet && !single ? wrT('app.target', [set[st.worstIdx].sheet]) : '', set[st.worstIdx].i, f1(st.shots[st.worstIdx].dec)]) : '']), '', 'stab');
@@ -1063,8 +1059,8 @@
       var tx = el('text', { x: q.x, y: -q.y, 'font-size': fs, 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: '#fff', stroke: '#0b1a2e', 'stroke-width': fs * 0.18, 'paint-order': 'stroke', 'font-weight': 'bold', 'font-family': 'Arial,sans-serif' }, gg);
       tx.textContent = sh ? x.i : x.sheet;
     });
-    if ($('anaShowCenter').checked && st.n && st.advice) {
-      var a = st.advice, cs = Math.max(1.2, E * 0.03), sw = Math.max(0.15, E * 0.005);
+    if ($('anaShowCenter').checked && st.n && st.groupCenter) {
+      var a = st.groupCenter, cs = Math.max(1.2, E * 0.03), sw = Math.max(0.15, E * 0.005);
       el('line', { x1: 0, y1: 0, x2: a.dx, y2: -a.dy, stroke: '#00c853', 'stroke-width': sw, 'stroke-dasharray': (E * 0.01) + ' ' + (E * 0.006) }, lines);
       el('line', { x1: a.dx - cs, y1: -a.dy, x2: a.dx + cs, y2: -a.dy, stroke: '#00c853', 'stroke-width': sw * 1.6 }, lines);
       el('line', { x1: a.dx, y1: -a.dy - cs, x2: a.dx, y2: -a.dy + cs, stroke: '#00c853', 'stroke-width': sw * 1.6 }, lines);

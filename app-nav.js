@@ -36,7 +36,7 @@
     sh.querySelectorAll('[data-th]').forEach(function (b) { b.onclick = function () { setLiteTheme(b.dataset.th); liteLayout(); toast(wrT('app.theme_2', [names[b.dataset.th]])); close(); }; });
     sh.querySelector('.lt-sheet-x').onclick = close;
     sh.addEventListener('click', function (e) { if (e.target === sh) close(); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Tab') keyboard = true; if (e.key === 'Escape' && !sh.hidden) close(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !sh.hidden) close(); });
   })();
 
   // 選照片：「從檔案選」可以選到任何檔案，先確認是圖片；HEIC（三星「高效率相片」）Chrome 多半無法解碼，給清楚的說明

@@ -36,7 +36,10 @@
   }
 
   var A = null, active = false, BE = null, mocked = false, pickHook = null;
-  var st = { cat: '', posts: [], hidden: [], cursor: null, more: false, loading: false, err: '', cats: [], profs: {}, rate: {}, gen: 0 };
+  function newState(viewer) {
+    return { viewer: viewer, cat: '', posts: [], hidden: [], cursor: null, more: false, loading: false, err: '', cats: [], profs: {}, rate: {}, gen: 0 };
+  }
+  var st = newState(null);
   var ov = [];     // 打開的全頁（文章、留言串、發文、看大圖）
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var IC = {
@@ -93,9 +96,10 @@
     return '<span class="fm-av ' + (cls || '') + (w.gone ? ' fm-av--gone' : '') + '" aria-hidden="true">' + esc(Array.from(w.nick || '?')[0] || '?') + '</span>';
   }
   function loadProfs(uids) {
+    var profiles = st.profs;
     var need = uids.filter(function (u, i) { return u && uids.indexOf(u) === i && !(u in st.profs); });
     if (!need.length) return Promise.resolve();
-    return BE.profiles(need).then(function (m) { need.forEach(function (u) { st.profs[u] = m[u] || null; }); }, function () {});
+    return BE.profiles(need).then(function (m) { need.forEach(function (u) { profiles[u] = m[u] || null; }); }, function () {});
   }
 
   // ---------- 門檻：沒登入／沒會員資料／沒暱稱 ----------
@@ -112,6 +116,30 @@
     return '';
   }
 
+  // 會員或權限變更時，先清掉前一位使用者的清單與面板，再產生畫面。
+  function syncViewer(g) {
+    var prev = st.viewer, viewer = { uid: me(), gate: g, admin: admin(), owner: owner() };
+    var same = prev && prev.uid === viewer.uid && prev.gate === g;
+    if (same && prev.admin === viewer.admin && prev.owner === viewer.owner) return false;
+    if (active && root('.fm-sheet-wrap .fm-sheet') && A.closeSheet) A.closeSheet();
+    // 同帳號增加角色時保留輸入。撤銷角色時先清除受限內容，僅保留自己尚未送出的文字。
+    if (same && !g && (!prev.admin || viewer.admin) && (!prev.owner || viewer.owner)) {
+      st.viewer = viewer;
+      return true;
+    }
+    var next = newState(viewer);
+    if (same && !g) {
+      next.rate = st.rate;
+      var o = topOv('thread') || topOv('post'), ta = o && o.el.querySelector('#fmReply');
+      if (ta && ta.value && cur && !cur.sending) {
+        next.draft = { pid: cur.post.id, to: cur.to || o.cid || null, text: ta.value };
+      }
+    }
+    if (!(same && !g && cmp)) while (ov.length) closeOv(true);
+    st = next;
+    return true;
+  }
+
   // ---------- 列表頁 ----------
   function topbar() {
     return '<div class="wr-topbar wr-in" style="--i:0"><button type="button" class="wr-iconbtn wr-press" data-f="social" aria-label="' + esc(wrT('forum.back_social')) + '">' + ic('left') + '</button>' +
@@ -120,7 +148,7 @@
   // v4.5.0：討論區列表頁的分頁列改由進板畫面的 dock（#entryDock，app-entry.js FORUM_TABS）顯示
   function html(api) {
     if (api) A = api; if (!A) return '';
-    var g = gate();
+    var g = gate(); syncViewer(g);
     if (g === 'nick') return nickHTML();
     var head = '<div class="wr-head wr-head--row wr-in" style="--i:1"><h1 class="wr-title fm-h1">' + esc(wrT('entry.s_forum')) + '</h1>' +
       (!g && admin() ? '<button type="button" class="wr-chip wr-press fm-adm-chip" data-f="reports">' + ic('shield', 'wr-ic wr-ic--sm') + esc(wrT('forum.reports')) + '</button>' : '') + '</div>';
@@ -164,21 +192,31 @@
     v.innerHTML = html(); wire();
   }
 
-  function loadCats() { return BE.cats().then(function (a) { st.cats = a; var s = root('#fmSeg'); if (s) s.innerHTML = segHTML(); }, function () {}); }
+  function loadCats() { var state = st; return BE.cats().then(function (a) { if (state !== st) return; st.cats = a; var s = root('#fmSeg'); if (s) s.innerHTML = segHTML(); }, function () {}); }
   function loadList(reset) {
     if (st.loading && !reset) return Promise.resolve();
-    var my = ++st.gen;
+    var state = st, my = ++state.gen;
+    function current() { return state === st && my === state.gen; }
     if (reset) { st.posts = []; st.cursor = null; st.more = false; st.err = ''; }
     st.loading = true; paintList();
     var jobs = [BE.list({ catKey: st.cat, cursor: st.cursor, admin: admin() })];
     if (reset && !admin()) jobs.push(BE.myHidden(me()).catch(function () { return []; }));
     return Promise.all(jobs).then(function (r) {
-      if (my !== st.gen) return;
+      if (!current()) return;
       st.posts = st.posts.concat(r[0].items); st.cursor = r[0].cursor; st.more = r[0].more;
       if (reset) st.hidden = r[1] || [];
-    }, function (e) { if (my === st.gen) st.err = errOf(e); }).then(function () { if (my === st.gen) { st.loading = false; paintList(); } });
+    }, function (e) { if (current()) st.err = errOf(e); }).then(function () { if (current()) { st.loading = false; paintList(); } });
   }
-  function loadRate() { return BE.rate().then(function (r) { st.rate = r || {}; }, function () {}); }
+  function loadRate() {
+    var state = st, before = Object.assign({}, st.rate);
+    return BE.rate().then(function (r) {
+      if (state !== st) return;
+      ['lastCm', 'lastPost'].forEach(function (k) {
+        // 讀取期間剛送出成功的時間優先。
+        if (st.rate[k] === before[k]) st.rate[k] = (r && r[k]) || 0;
+      });
+    }, function () {});
+  }
   // 雙子 PR #27：手機時間跟伺服器不準時，最多只讓人等一個間隔（不會被鎖很久）；真正的限制由 Firestore 規則把關
   function waitLeft(k, gap) { var t = st.rate[k] || 0; return Math.min(gap, Math.ceil(gap - (Date.now() - t) / 1000)); }
 
@@ -198,8 +236,13 @@
     var v = (root('#fmNick').value || '').trim();
     if (len(v) < 1 || len(v) > CFG.nickMax) { toast(wrT('forum.nick_bad', [CFG.nickMax])); return; }
     btn.disabled = true;
+    var state = st;
+    function current() { return active && st === state && A.host.contains(btn); }
     var p = mocked ? BE.setNick(v) : M().setNick(v);
-    p.then(function () { toast(wrT('forum.nick_saved', [v])); rerender(); start(); }, function (e) { btn.disabled = false; fail(e); });
+    p.then(function () {
+      if (!current()) return;
+      toast(wrT('forum.nick_saved', [v])); rerender(); start();
+    }, function (e) { if (current()) { btn.disabled = false; fail(e); } });
   }
 
   // ---------- 綁定 ----------
@@ -217,9 +260,8 @@
   function leave() { active = false; while (ov.length) closeOv(true); if (App.back) App.back.drop('forum-ov'); }
   D.addEventListener('wr-member', function () {
     if (!active) return;
-    var g = gate(), was = A && A.host && A.host.querySelector('.fm-gate, .fm-idfield') ? 'g' : '';
-    if ((g ? 'g' : '') !== was || (g === '' && !st.posts.length && !st.loading)) { rerender(); if (!g) start(); }
-    else if (!g) { var h = A.host.querySelector('.wr-head'); if (h && admin() && !h.querySelector('.fm-adm-chip')) rerender(); }
+    var g = gate();
+    if (syncViewer(g) || (!g && !st.posts.length && !st.loading)) { rerender(); if (!g) start(); }
   }, true);
 
   function onClick(e) {
@@ -237,19 +279,17 @@
       case 'nick-go': saveNick(t); break;
       case 'reload': loadList(true); break;
       case 'more': loadList(false); break;
-      case 'open': if (li) openPost(li.dataset.pid, t); break;
+      case 'open': if (li) openPost(li.dataset.pid); break;
       case 'compose': openCompose(); break;
       case 'reports': openReports(); break;
     }
   }
 
   // ---------- 全頁（原地撐開／縮回） ----------
-  function hostRect() { return A.host.getBoundingClientRect(); }
-  function clipOf(r) { var h = hostRect(); return 'inset(' + Math.max(0, r.top - h.top) + 'px ' + Math.max(0, h.right - r.right) + 'px ' + Math.max(0, h.bottom - r.bottom) + 'px ' + Math.max(0, r.left - h.left) + 'px round 16px)'; }
-  function openOv(kind, inner, from, onClose) {
+  function openOv(kind, inner, onClose) {
     var el = D.createElement('div'); el.className = 'fm-open fm-open--' + kind; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
     el.innerHTML = inner; A.host.appendChild(el);
-    var o = { el: el, kind: kind, from: from || null, onClose: onClose };
+    var o = { el: el, kind: kind, onClose: onClose };
     ov.push(o); A.host.classList.add('fm-is-open');
     // v4.6.0（White 2026-12-11）：頁面切換不用淡入淡出 → 約 0.15 秒從右滑入；減少動態效果／主題動畫關閉時直接切換
     if (!(A.motionOff ? A.motionOff() : A.reduce()) && el.animate) {
@@ -263,7 +303,6 @@
     var o = ov.pop(); if (!o) return;
     if (o.onClose) { try { o.onClose(); } catch (e) {} }
     if (!ov.length) A.host.classList.remove('fm-is-open');
-    var from = o.from && D.body.contains(o.from) ? o.from : null;
     if (!quiet && !(A.motionOff ? A.motionOff() : A.reduce()) && o.el.animate) { // v4.6.0：上一頁＝往右滑出（約 0.15 秒）
       try { var an = o.el.animate([{ transform: 'none' }, { transform: 'translateX(100%)' }], { duration: 150, easing: 'cubic-bezier(.4,0,.2,1)' }); an.onfinish = function () { o.el.remove(); }; setTimeout(function () { o.el.remove(); }, 400); } catch (er) { o.el.remove(); }
     } else o.el.remove();
@@ -283,10 +322,10 @@
   // ---------- 文章展開頁（C_open_v5） ----------
   var cur = null; // { post, cms:[], votes:{}, thumbs:{}, dis:{}, rep:0, to:null }
   function findPost(pid) { return shown().filter(function (p) { return p.id === pid; })[0] || null; }
-  function openPost(pid, bar, post) {
+  function openPost(pid, post) {
     var p = post || findPost(pid); if (!p) return;
-    cur = { post: p, cms: [], votes: {}, thumbs: {}, dis: {}, rep: null, to: null, loaded: false };
-    var o = openOv('post', postHTML(), bar, function () { cur = null; });
+    cur = { post: p, cms: [], votes: {}, voting: Object.create(null), thumbs: {}, dis: {}, rep: null, to: null, loaded: false };
+    var o = openOv('post', postHTML(), function () { cur = null; });
     bindOv(o);
     loadPost();
   }
@@ -371,7 +410,7 @@
       if (o.kind === 'thread') { var u = o.el.querySelector('#fmCms'); if (u) u.innerHTML = cmsHTML(o.cid); }
       if (!keepReply && (o.kind === 'post' || o.kind === 'thread')) {
         var bar = o.el.querySelector('.th-reply'), ta = bar && bar.querySelector('textarea'), val = ta ? ta.value : '';
-        if (bar) { bar.outerHTML = replyBar(); var nt = o.el.querySelector('#fmReply'); if (nt) { nt.value = val; grow(nt); } }
+        if (bar) { bar.outerHTML = replyBar(); var nt = o.el.querySelector('#fmReply'); if (nt) { nt.value = val; grow(nt); o.el.querySelector('#fmReplyN').textContent = glen(val) + ' / ' + CFG.cmMax; } }
       }
     });
   }
@@ -380,18 +419,33 @@
   function loadPost() {
     var p = cur.post, c0 = cur, dm = null, p0 = Object.assign({}, p, { cmN: p.cmN || 0 });
     var opt = function (post) { return { admin: admin(), uid: me(), post: post }; };
-    var pj = BE.post(p.id).then(function (x) { if (x && c0 === cur) { cur.post = x; syncList(x); } return x; }, function () { return null; });
+    var pj = BE.post(p.id).then(function (x) {
+      if (x && c0 === cur) {
+        if (cur.savedStatus) x.status = cur.savedStatus;
+        cur.post = x; syncList(x);
+      }
+      return x;
+    }, function () { return null; });
     var cj = BE.comments(p.id, opt(p0)).then(function (a) { return { a: a }; }, function (e) { return { e: e }; });
     var jobs = [
       Promise.all([pj, cj]).then(function (r) {
+        if (c0 !== cur) return;
         var x = r[0], got = r[1];
         var again = x && ((x.cmN || 0) > p0.cmN || ((x.commentCount || 0) > (p0.commentCount || 0) && (!got.a || got.a.length < (x.commentCount || 0))));
         return (again ? BE.comments(p.id, opt(Object.assign({}, x, { cmN: x.cmN || 0 }))).then(function (a) { return { a: a }; }, function (e) { return { e: e }; }) : Promise.resolve(got)).then(function (g) {
           if (c0 !== cur) return;
+          cur.commentsReady = true;
           if (g.a) cur.cms = g.a; else { cur.cms = []; fail(g.e); }
+          var d = st.draft;
+          if (d && x && d.pid === x.id && x.status === 'visible' &&
+              (!d.to || cur.cms.some(function (c) { return c.id === d.to && c.status === 'visible'; }))) {
+            var ta = topOv('post').el.querySelector('#fmReply');
+            if (ta && !ta.value) { cur.to = d.to; ta.value = d.text; }
+            st.draft = null;
+          }
         });
       }),
-      BE.myVotes(p.id).then(function (v) { if (c0 !== cur) return; cur.votes.p = v.p || 0; Object.keys(v.c || {}).forEach(function (k) { cur.votes[k] = v.c[k]; }); }, function () {})
+      BE.myVotes(p.id).then(function (v) { if (c0 !== cur) return; cur.votesReady = true; cur.votes.p = v.p || 0; Object.keys(v.c || {}).forEach(function (k) { cur.votes[k] = v.c[k]; }); }, function () {})
     ];
     if (p.photos > 0) jobs.push(BE.imgs(p.id, p.photos > 1 ? ['t0', 't1'] : ['t0']).then(function (m) { if (c0 === cur) cur.thumbs = m; }, function () {}));
     if (owner()) { // v4.5.0：倒讚數只有站長
@@ -409,7 +463,8 @@
         var ids = cur.cms.filter(function (c) { return c._L && c.status === 'visible'; }).map(function (c) { return c.id; });
         if (!ids.length) return;
         return Promise.all(ids.map(function (id) {
-          return Promise.all([BE.myVote(p.id, id).then(function (v) { cur.votes[id] = v; }, function () {}), owner() ? BE.dislikes(p.id, id).then(function (n) { cur.dis[id] = n; }, function () {}) : null]);
+          c0.voting[id] = true;
+          return Promise.all([BE.myVote(p.id, id).then(function (v) { if (c0 === cur) cur.votes[id] = v; }, function () {}).then(function () { delete c0.voting[id]; }), owner() ? BE.dislikes(p.id, id).then(function (n) { if (c0 === cur) cur.dis[id] = n; }, function () {}) : null]);
         })).then(function () { if (c0 === cur) paintPost(true); });
       });
     });
@@ -430,7 +485,7 @@
         case 'creply': setTo(cid); break;
         case 'noto': setTo(null); break;
         case 'send': sendCm(o, t); break;
-        case 'thread': openThread(cid, t); break;
+        case 'thread': openThread(cid); break;
         case 'zoom': zoom(+t.dataset.i); break;
         case 'pmore': moreMenu(''); break;
         case 'cmore': moreMenu(cid); break;
@@ -444,48 +499,72 @@
     cur.to = cid || null; paintPost();
     var o = topOv(), ta = o && o.el.querySelector('#fmReply'); if (ta && !ta.disabled) ta.focus();
   }
-  function openThread(cid, from) {
+  function openThread(cid) {
     var o = openOv('thread', '<div class="wr-screen fm-oscreen"><div class="th-top"><button type="button" class="th-back wr-press" data-o="close" aria-label="' + esc(wrT('forum.back')) + '">' + ic('left') + '</button><span class="th-name">' + esc(wrT('forum.thread')) + '</span></div>' +
-      '<div class="th-cmhead fm-th-title"><span>' + esc(cur.post.title) + '</span></div><ul class="fm-thlist" id="fmCms">' + cmsHTML(cid) + '</ul></div>' + replyBar(), from);
+      '<div class="th-cmhead fm-th-title"><span>' + esc(cur.post.title) + '</span></div><ul class="fm-thlist" id="fmCms">' + cmsHTML(cid) + '</ul></div>' + replyBar());
     o.cid = cid; bindOv(o);
   }
 
   // 讚／倒讚（樂觀更新，失敗就還原）
   function vote(cid, kind) {
-    var p = cur.post, tgt = cid ? cur.cms.filter(function (c) { return c.id === cid; })[0] : p; if (!tgt) return;
+    var c0 = cur, p = cur.post, tgt = cid ? cur.cms.filter(function (c) { return c.id === cid; })[0] : p; if (!tgt) return;
     if (tgt.status !== 'visible') { toast(wrT('forum.vote_off')); return; }
     var key = cid || 'p', from = cur.votes[key] || 0, to = from === kind ? 0 : kind;
+    if (!cur.loaded || cur.voting[key]) return;
+    // 沒有讀到自己的舊票時，不可把「未知」當成 0 寫回。
+    if (cid && tgt._L ? cur.votes[key] == null : !cur.votesReady) { toast(wrT('forum.err_offline')); return; }
     if (to === 1 && tgt.uid === me() && (!cid || !CFG.likeOwnComment)) { toast(wrT(cid ? 'forum.no_self_like_cm' : 'forum.no_self_like')); return; }
     var delta = (to === 1 ? 1 : 0) - (from === 1 ? 1 : 0);
+    cur.voting[key] = true;
     cur.votes[key] = to; tgt.likeCount = (tgt.likeCount || 0) + delta; paintPost(true);
     BE.vote(p.id, cid, from, to, cid && !tgt._L ? tgt._s : '').then(function () {
+      if (c0 !== cur) return;
+      delete cur.voting[key];
       if (!cid) syncList(p);
       if (owner() && cid && !tgt._L) { cur.dis[key] = Math.max(0, (cur.dis[key] || 0) + (to === -1 ? 1 : 0) - (from === -1 ? 1 : 0)); paintPost(true); }
-      else if (owner()) BE.dislikes(p.id, cid).then(function (n) { cur.dis[key] = n; paintPost(true); }, function () {});
-    }, function (e) { cur.votes[key] = from; tgt.likeCount -= delta; paintPost(true); fail(e); });
+      else if (owner()) BE.dislikes(p.id, cid).then(function (n) { if (c0 !== cur) return; cur.dis[key] = n; paintPost(true); }, function () {});
+    }, function (e) {
+      tgt.likeCount -= delta;
+      if (c0 !== cur) return;
+      delete cur.voting[key];
+      cur.votes[key] = from; paintPost(true); fail(e);
+    });
   }
 
   // 留言
   function sendCm(o, btn) {
     var ta = o.el.querySelector('#fmReply'); if (!ta) return;
-    var body = ta.value.trim(), p = cur.post;
+    if (cur.sending) return;
+    if (!cur.commentsReady) { toast(wrT('entry.loading')); return; }
+    var raw = ta.value, body = raw.trim(), c0 = cur, p = cur.post, to = cur.to, state = st;
     if (!body) { ta.focus(); return; }
     if (!gok(body, CFG.cmMax)) { toast(wrT('forum.too_long', [CFG.cmMax])); return; }
     var w = waitLeft('lastCm', CFG.cmGap); if (w > 0) { toast(wrT('forum.wait_cm', [w])); return; }
     var parentId = cur.to || (o.kind === 'thread' ? o.cid : ''), parent = parentId ? cur.cms.filter(function (c) { return c.id === parentId; })[0] : null;
     if (parentId && (!parent || parent.status !== 'visible')) { toast(wrT('forum.cm_parent_gone')); return; }
     var pf = prof() || {};
-    btn.disabled = true;
+    cur.sending = true; btn.disabled = true;
     BE.addComment(p.id, { body: body, parent: parentId, depth: parent ? (parent.depth || 0) + 1 : 0, ps: parent ? (parent._L ? 'L' : parent._s) : '', mid: pf.mid, nick: myNick(pf) }).then(function (c) {
+      if (state !== st) return;
       st.rate.lastCm = Date.now();
-      cur.cms.push(c); p.commentCount = (p.commentCount || 0) + 1; if (parent) parent.replyCount = (parent.replyCount || 0) + 1;
-      cur.to = null; ta.value = ''; syncList(p); paintPost(); toast(wrT('forum.cm_sent'));
-    }, function (e) { if (errOf(e) === 'permission-denied' && waitLeft('lastCm', CFG.cmGap) <= 0) { loadRate(); } fail(e); }).then(function () { btn.disabled = false; });
+      p.commentCount = (p.commentCount || 0) + 1;
+      if (c0 !== cur) { if (active && !gate()) paintList(); return; }
+      cur.cms.push(c); if (parent) parent.replyCount = (parent.replyCount || 0) + 1;
+      var live = o.el.querySelector('#fmReply');
+      if (ov.indexOf(o) >= 0 && live && live.value === raw && cur.to === to) { cur.to = null; live.value = ''; }
+      cur.sending = false;
+      syncList(p); paintPost(); toast(wrT('forum.cm_sent'));
+    }, function (e) {
+      if (c0 !== cur) return;
+      cur.sending = false; btn.disabled = false;
+      if (errOf(e) === 'permission-denied' && waitLeft('lastCm', CFG.cmGap) <= 0) loadRate();
+      fail(e);
+    });
   }
 
   // ⋮ 選單：檢舉／刪除自己的／管理員隱藏、恢復
   function moreMenu(cid) {
-    var p = cur.post, t = cid ? cur.cms.filter(function (c) { return c.id === cid; })[0] : p; if (!t) return;
+    var c0 = cur, t = cid ? cur.cms.filter(function (c) { return c.id === cid; })[0] : cur.post; if (!t) return;
     var mine = t.uid === me(), btns = [];
     if (!mine) btns.push(['report', 'forum.m_report']);
     if (mine && t.status !== 'deleted') btns.push(['del', cid ? 'forum.m_del_cm' : 'forum.m_del']);
@@ -498,19 +577,32 @@
       '<button type="button" class="wr-btn wr-press" data-act="sheet-x">' + esc(wrT('entry.cancel')) + '</button></div></section>');
     el.addEventListener('click', function (e) {
       var b = e.target.closest('[data-m]'); if (!b) return;
+      if (c0 !== cur || !currentSheet(el)) return;
       var m = b.dataset.m; A.closeSheet();
       if (m === 'report') report(cid);
       else if (m === 'del') { if (W.confirm(wrT(mine ? (cid ? 'forum.del_cm_q' : 'forum.del_q') : (cid ? 'forum.adel_cm_q' : 'forum.adel_q')))) setStatus(cid, t, 'deleted'); }
       else setStatus(cid, t, m === 'hide' ? 'hidden' : 'visible');
     });
   }
-  function setStatus(cid, t, s) {
-    var p = cur.post;
-    BE.setStatus(p.id, cid, s, cid ? t : null).then(function () {
-      t.status = s; toast(wrT({ deleted: 'forum.st_deleted', hidden: 'forum.st_hidden', visible: 'forum.st_visible' }[s]));
-      if (!cid) { syncList(p); if (s === 'deleted') closeOv(); else paintPost(); } else paintPost();
-    }, fail);
+  // 分片留言隱藏後原文另存。讀不到時不可用空字串覆寫，或刪掉唯一的原文。
+  function canRestore(c) {
+    return c._L || !c._s || (c.status === 'hidden' && typeof c.body === 'string' && c.body.trim().length > 0);
   }
+  function setStatus(cid, t, s) {
+    var c0 = cur, p = cur.post;
+    if (cid && s === 'visible' && !canRestore(t)) { fail({ code: 'unavailable' }); return; }
+    BE.setStatus(p.id, cid, s, cid ? t : null).then(function () {
+      if (cid) t.status = s;
+      else { c0.savedStatus = s; c0.post.status = s; }
+      if (c0 !== cur) { if (active && !gate()) paintList(); return; }
+      toast(wrT({ deleted: 'forum.st_deleted', hidden: 'forum.st_hidden', visible: 'forum.st_visible' }[s]));
+      if (!cid) syncList(cur.post);
+      if (!cid && s === 'deleted') {
+        while (ov.length && cur === c0) closeOv();
+      } else paintPost();
+    }, function (e) { if (c0 === cur) fail(e); });
+  }
+  function currentSheet(el) { return active && A.host.contains(el); }
   function report(cid) {
     var p = cur.post;
     var el = A.openSheet('<section class="fm-sheet fm-sheet--form" role="dialog" aria-modal="true" aria-labelledby="fmRpH"><div class="grab"></div><h2 id="fmRpH">' + esc(wrT(cid ? 'forum.rp_h_cm' : 'forum.rp_h')) + '</h2><p>' + esc(wrT('forum.rp_p')) + '</p>' +
@@ -521,7 +613,14 @@
     el.querySelector('#fmRpGo').onclick = function () {
       var r = ta.value.trim(); if (!r) { ta.focus(); return; }
       var b = this; b.disabled = true;
-      BE.report(p.id, cid, r).then(function () { A.closeSheet(); toast(wrT('forum.rp_done')); }, function (e) { b.disabled = false; if (errOf(e) === 'permission-denied') { A.closeSheet(); toast(wrT('forum.rp_dup')); } else fail(e); });
+      BE.report(p.id, cid, r).then(function () {
+        if (!currentSheet(el)) return;
+        A.closeSheet(); toast(wrT('forum.rp_done'));
+      }, function (e) {
+        if (!currentSheet(el)) return;
+        b.disabled = false;
+        if (errOf(e) === 'permission-denied') { A.closeSheet(); toast(wrT('forum.rp_dup')); } else fail(e);
+      });
     };
     setTimeout(function () { try { ta.focus(); } catch (e) {} }, 60);
   }
@@ -545,7 +644,7 @@
       '<div class="fm-grp"><div class="fm-lab"><label for="fmBody">' + esc(wrT('forum.body')) + '</label><small id="fmBodyN">0 / ' + CFG.bodyMax + '</small></div><textarea class="fm-input fm-in fm-ta" id="fmBody" maxlength="' + CFG.bodyMax * 4 + '" rows="6" placeholder="' + esc(wrT('forum.body_ph')) + '"></textarea></div>' +
       '<div class="fm-grp"><div class="fm-lab"><span>' + esc(wrT('forum.photos')) + '</span><small id="fmPhN">' + esc(wrT('forum.photos_n', [0, CFG.photosMax])) + '</small></div><div class="fm-photos" id="fmPhotos"></div>' +
       '<div class="fm-hint">' + ic('img') + esc(wrT('forum.photo_hint')) + '</div><input type="file" id="fmFile" accept="image/*" multiple hidden></div></section></div>' +
-      '<nav class="wr-tabbar fm-bar" aria-label="' + esc(wrT('forum.actions')) + '" style="padding:8px"><button type="button" class="wr-btn wr-press" data-c="x">' + esc(wrT('entry.cancel')) + '</button><button type="button" class="wr-btn wr-btn--primary wr-press" data-c="go" style="flex:1.5">' + ic('send') + esc(wrT('forum.send')) + '</button></nav>', null, function () { cmp = null; });
+      '<nav class="wr-tabbar fm-bar" aria-label="' + esc(wrT('forum.actions')) + '" style="padding:8px"><button type="button" class="wr-btn wr-press" data-c="x">' + esc(wrT('entry.cancel')) + '</button><button type="button" class="wr-btn wr-btn--primary wr-press" data-c="go" style="flex:1.5">' + ic('send') + esc(wrT('forum.send')) + '</button></nav>', function () { cmp = null; });
     paintPhotos(o);
     o.el.addEventListener('click', function (e) {
       var t = e.target.closest('[data-c]'); if (!t) return;
@@ -588,6 +687,7 @@
     o.el.querySelector('#fmFile').click();
   }
   function takeFiles(o, files) {
+    if (!cmp || topOv('compose') !== o) return;
     files = files.filter(function (f) { return f && /^image\//.test(f.type || 'image/'); }).slice(0, CFG.photosMax - cmp.photos.length);
     if (!files.length) return;
     toast(wrT('forum.photo_busy'));
@@ -631,28 +731,51 @@
     if (!gok(title, CFG.titleMax) || !gok(body, CFG.bodyMax)) { toast(wrT('forum.too_long', [!gok(title, CFG.titleMax) ? CFG.titleMax : CFG.bodyMax])); return; }
     var w = waitLeft('lastPost', CFG.postGap); if (w > 0) { toast(wrT('forum.wait_post', [w])); return; }
     var pf = prof() || {};
+    var my = cmp, state = st, photos = cmp.photos.slice();
+    var fields = ['#fmCat', '#fmTitle', '#fmBody'].map(function (id) { return o.el.querySelector(id); });
+    var values = fields.map(function (el) { return el.value; });
     cmp.busy = true; btn.disabled = true;
-    BE.addPost({ cat: cat, title: title, body: body, photos: cmp.photos, mid: pf.mid, nick: myNick(pf) }).then(function () {
-      st.rate.lastPost = Date.now(); closeOv(); toast(wrT('forum.posted')); st.cat = ''; loadCats(); loadList(true);
-    }, function (e) { if (cmp) cmp.busy = false; btn.disabled = false; if (errOf(e) === 'permission-denied') loadRate(); fail(e); });
+    BE.addPost({ cat: cat, title: title, body: body, photos: photos, mid: pf.mid, nick: myNick(pf) }).then(function () {
+      if (state !== st && cmp !== my) return;
+      st.rate.lastPost = Date.now();
+      if (cmp !== my) {
+        if (active && !gate()) { loadCats(); loadList(true); }
+        return;
+      }
+      var edited = fields.some(function (el, i) { return el.value !== values[i]; }) || my.zip ||
+        photos.length !== my.photos.length || photos.some(function (ph, i) { return ph !== my.photos[i]; });
+      if (edited) { my.busy = false; btn.disabled = false; } else closeOv();
+      toast(wrT('forum.posted')); st.cat = ''; loadCats(); loadList(true);
+    }, function (e) { if (cmp !== my) return; cmp.busy = false; btn.disabled = false; if (errOf(e) === 'permission-denied') loadRate(); fail(e); });
   }
 
   // ---------- 管理員：檢舉清單 ----------
   function openReports() {
     if (!admin()) return;
     var el = A.openSheet('<section class="fm-sheet fm-sheet--form fm-rp-sheet" role="dialog" aria-modal="true" aria-labelledby="fmRpsH"><div class="grab"></div><div class="fm-sheet-h"><h2 id="fmRpsH">' + esc(wrT('forum.reports')) + '</h2><button type="button" class="wr-iconbtn wr-press" data-act="sheet-x" aria-label="' + esc(wrT('entry.close')) + '">' + ic('x') + '</button></div><ul class="fm-rp-list" role="status">' + esc(wrT('entry.loading')) + '</ul></section>');
-    var ul = el.querySelector('.fm-rp-list');
+    var ul = el.querySelector('.fm-rp-list'), request = 0;
+    function current() { return currentSheet(el) && admin(); }
+    function onError(e) { if (current()) fail(e); }
     BE.reports().then(function (a) {
+      if (!current()) return;
       ul.innerHTML = a.length ? a.map(function (r) {
         return '<li class="fm-rp" data-id="' + esc(r.id) + '" data-pid="' + esc(r.pid) + '"><div class="fm-rp-m">' + esc(r.cid ? wrT('forum.rp_kind_cm') : wrT('forum.rp_kind_p')) + esc(wrT('entry.dot')) + esc(ago(r.created)) + '</div><p>' + esc(r.reason) + '</p>' +
           '<div class="fm-rp-b"><button type="button" class="wr-chip wr-chip--primary wr-press" data-r="view">' + esc(wrT('forum.rp_view')) + '</button><button type="button" class="wr-chip wr-press" data-r="done">' + esc(wrT('forum.rp_handled')) + '</button></div></li>';
       }).join('') : '<li class="fm-cm-st">' + esc(wrT('forum.rp_none')) + '</li>';
-    }, function (e) { ul.textContent = errOf(e); });
+    }, function (e) { if (current()) ul.textContent = errOf(e); });
     el.addEventListener('click', function (e) {
       var b = e.target.closest('[data-r]'); if (!b) return;
       var li = b.closest('.fm-rp');
-      if (b.dataset.r === 'done') BE.delReport(li.dataset.id).then(function () { li.remove(); toast(wrT('forum.rp_removed')); }, fail);
-      else BE.post(li.dataset.pid).then(function (p) { if (!p) { toast(wrT('forum.rp_gone')); return; } A.closeSheet(); openPost(p.id, null, p); }, fail);
+      if (b.dataset.r === 'done') {
+        BE.delReport(li.dataset.id).then(function () { if (current()) { li.remove(); toast(wrT('forum.rp_removed')); } }, onError);
+        return;
+      }
+      var id = ++request;
+      BE.post(li.dataset.pid).then(function (p) {
+        if (!current() || id !== request || !el.contains(li)) return;
+        if (!p) { toast(wrT('forum.rp_gone')); return; }
+        A.closeSheet(); openPost(p.id, p);
+      }, function (e) { if (id === request) onError(e); });
     });
   }
 
@@ -780,6 +903,7 @@
         return P(function () {
           var f = F();
           if (!cid || !c || c._L || !c._s) return f.updateDoc(cid ? dr('forumPosts', pid, 'comments', cid) : dr('forumPosts', pid), { status: s });
+          if (s === 'visible' && !canRestore(c)) throw { code: 'unavailable' };
           var b = f.writeBatch(C().db), sh = dr('forumPosts', pid, 'cm', c._s), off = dr('forumPosts', pid, 'cmOff', cid), u = { op: { k: 'st', cid: cid } };
           u['c.' + cid + '.status'] = s;
           if (c.status === 'visible') { b.set(off, { uid: c.uid, body: c.body, s: c._s }); u['c.' + cid + '.body'] = ''; }

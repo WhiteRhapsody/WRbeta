@@ -238,8 +238,8 @@
         var gg = liteDot(g, a, res.hasForecast ? (lab[i] || '?') : an, 'act-c', R);
         if (i === liteShotSel) el('circle', { cx: a.x, cy: -a.y, r: R + E * 0.014, fill: 'none', 'class': 'lite-selring', 'stroke-width': Math.max(0.2, E * 0.006) }, gg);
       });
-      if (res.st.n && res.st.advice) { // 群中心十字
-        var ad = res.st.advice, cs = Math.max(1.2, E * 0.03), sw = Math.max(0.15, E * 0.005);
+      if (res.st.n && res.st.groupCenter) { // 群中心十字
+        var ad = res.st.groupCenter, cs = Math.max(1.2, E * 0.03), sw = Math.max(0.15, E * 0.005);
         el('line', { x1: ad.dx - cs, y1: -ad.dy, x2: ad.dx + cs, y2: -ad.dy, 'class': 'lite-mpi', 'stroke-width': sw * 1.6 }, lines);
         el('line', { x1: ad.dx, y1: -ad.dy - cs, x2: ad.dx, y2: -ad.dy + cs, 'class': 'lite-mpi', 'stroke-width': sw * 1.6 }, lines);
       }
@@ -361,7 +361,7 @@
       } else {
         setPanelLabels(wrT('app.actual_total', [lbl]), wrT('app.shots'), wrT('app.60_shot_projection'), wrT('app.decimal_total'));
         $('lpEst').textContent = st.proj60; $('lpSum').textContent = f1(st.totalDec);
-        $('liteHint').textContent = st.advice ? wrT('app.group_center', [st.advice.centered ? wrT('core.centered') : wrT.dir(st.advice.offsetDir) + ' ' + f1(st.advice.dist) + 'mm', st.n > 1 ? wrT('app.group_size_mm', [f1(st.groupSize)]) : '']) : wrT('app.score_analysis');
+        $('liteHint').textContent = st.groupCenter ? wrT('app.group_center', [st.groupCenter.centered ? wrT('core.centered') : wrT.dir(st.groupCenter.offsetDir) + ' ' + f1(st.groupCenter.dist) + 'mm', st.n > 1 ? wrT('app.group_size_mm', [f1(st.groupSize)]) : '']) : wrT('app.score_analysis');
       }
     }
     if (liteShotSel >= 0 && App.cur.actuals[liteShotSel]) {
@@ -391,7 +391,7 @@
     }
     h += card('score', wrT('app.actual_score', [lbl]), kv(wrT('app.total'), st.total, wrT('app.decimal', [f1(st.totalDec)])) + kv(wrT('app.average_2'), f2(st.avgDec), wrT('app.integer', [f2(st.avg)])) + kv(wrT('app.60_shot_projection'), st.proj60, wrT('app.decimal', [f1(st.proj60Dec)])) +
       kv(wrT('app.s', [t.innerTen.label]), st.inner) + (st.n > 1 ? kv(wrT('app.group_size'), f1(st.groupSize) + ' mm') : '') +
-      (st.advice ? kv(wrT('app.group_center_2'), st.advice.centered ? wrT('core.centered') : wrT.dir(st.advice.offsetDir) + ' ' + f1(st.advice.dist) + 'mm', App.esc(st.advice.text)) : '') +
+      (st.groupCenter ? kv(wrT('app.group_center_2'), st.groupCenter.centered ? wrT('core.centered') : wrT.dir(st.groupCenter.offsetDir) + ' ' + f1(st.groupCenter.dist) + 'mm') : '') +
       (st.n > 1 ? kv(wrT('app.consistency_std_dev'), f2(st.sdDec)) : ''));
     if (res.perRound.length > 1) {
       var tb = wrT('app.round_calls_holes_total_decimal');

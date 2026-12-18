@@ -9,13 +9,15 @@
  *   「新增」＝帶著「目前選手」去共用的分析／小白單畫面（分析頁內部不改）：那裡的「新增至個人紀錄」改存到這位選手（App.coachCtx）；上一頁回選手詳情。 */
 (function (App) {
   'use strict';
-  var W = window, D = document;
+  var W = window;
   var KEYS = ['ndom', 'nintl', 'art', 'cplayers', 'cplayer'];
   var files = {}, cp = { st: 'idle', list: [], recs: {} };
   function T(k, a) { return W.wrT ? W.wrT(k, a) : k; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function has(k) { return KEYS.indexOf(k) >= 0; }
   function body(A) { return A.host && A.host.querySelector('.wr-view .wr-subbody'); }
+  // 切頁或重試時 render 會換掉 .wr-view。同類型頁面也不可沿用上一頁的請求。
+  function current(A, b, role) { return A.role === role && body(A) === b; }
   function stateHTML(A, kind, msg, retry) {
     if (kind === 'loading') return '<ul class="wr-list" aria-busy="true"><li class="wr-skel" aria-hidden="true"><span class="sk-ic"></span><span class="sk-b"><i></i><i></i></span></li><li class="wr-skel" aria-hidden="true"><span class="sk-ic"></span><span class="sk-b"><i></i><i></i></span></li></ul><p class="wr-sr" role="status">' + esc(T('entry.loading')) + '</p>';
     return '<div class="wr-state wr-state--' + (kind === 'error' ? 'error" role="alert"' : 'empty" role="status"') + '><span class="r-ic">' + A.svg(kind === 'error' ? 'alert' : 'empty') + '</span><span class="r-body"><span class="r-title">' + esc(msg) + '</span></span>' +
@@ -44,13 +46,14 @@
   function zhNews(A, x) { var z = A._zhData && A._zhData.n; return z && z[x.id] && z[x.id].t ? z[x.id] : null; } // 中文版才有（A.zh() 在英文版回 null）
   function paintNews(A, scope) {
     var b = body(A); if (!b) return;
+    var role = scope === 'intl' ? 'nintl' : 'ndom';
     b.innerHTML = stateHTML(A, 'loading');
     Promise.all([A.news(), A.zh()]).then(function (r) {
+      if (!current(A, b, role)) return;
       A._zhData = r[1] || null;
-      var b2 = body(A); if (!b2 || A.role !== (scope === 'intl' ? 'nintl' : 'ndom')) return;
       var list = (r[0] && Array.isArray(r[0][scope]) ? r[0][scope] : []).filter(function (x) { return x && x.title && x.id; });
-      b2.innerHTML = newsRows(A, scope, list) + footHTML(A, r[0] && r[0].updated, scope);
-    }, function () { var b2 = body(A); if (b2 && A.role === (scope === 'intl' ? 'nintl' : 'ndom')) b2.innerHTML = stateHTML(A, 'error', T('pg.news_err'), 'pg-retry'); });
+      b.innerHTML = newsRows(A, scope, list) + footHTML(A, r[0] && r[0].updated, scope);
+    }, function () { if (current(A, b, role)) b.innerHTML = stateHTML(A, 'error', T('pg.news_err'), 'pg-retry'); });
   }
   function footHTML(A, upd, scope) {
     var src = scope === 'intl' ? T('pg.foot_intl') : T('pg.foot_dom');
@@ -79,8 +82,8 @@
     var b = body(A); if (!b) return;
     b.innerHTML = stateHTML(A, 'loading');
     Promise.all([A.schedLoad(), A.news(), A.zh()]).then(function (r) {
+      if (!current(A, b, 'art')) return;
       A._zhData = r[2] || null;
-      var b2 = body(A); if (!b2 || A.role !== 'art') return;
       var h = '', title = '';
       if (p.t === 'iev') {
         var e = A.intlFind(p.name); if (!e) throw new Error('missing');
@@ -92,9 +95,9 @@
         h = '<article class="pg-item"><p class="pg-meta">' + esc([ymd(x.date), srcName(x.src)].filter(Boolean).join(T('entry.dot'))) + '</p>' + (z.h ? '<p class="pg-p">' + esc(z.h) + '</p>' : '') +
           (/^https:\/\//.test(x.img || '') ? '<img class="pg-img" src="' + esc(x.img) + '" alt="" loading="lazy" decoding="async">' : '') + linkHTML(A, x.url) + '</article>';
       }
-      var t = b2.closest('.wr-screen').querySelector('.wr-title--sub'); if (t && title) t.textContent = title;
-      b2.innerHTML = h + footHTML(A, null, 'intl');
-    }).catch(function () { var b2 = body(A); if (b2 && A.role === 'art') b2.innerHTML = stateHTML(A, 'error', T('pg.art_err'), 'pg-retry'); });
+      var t = b.closest('.wr-screen').querySelector('.wr-title--sub'); if (t && title) t.textContent = title;
+      b.innerHTML = h + footHTML(A, null, 'intl');
+    }).catch(function () { if (current(A, b, 'art')) b.innerHTML = stateHTML(A, 'error', T('pg.art_err'), 'pg-retry'); });
   }
   function paintArt(A, p) {
     if (p.t === 'iev' || p.t === 'in') { paintIntl(A, p); return; }
@@ -105,16 +108,16 @@
       if (!fn || !/^[\w-]+$/.test(fn)) throw new Error('missing');
       return fileLoad(fn);
     }).then(function (d) {
-      var b2 = body(A); if (!b2 || A.role !== 'art') return;
+      if (!current(A, b, 'art')) return;
       if (p.t === 'ev') {
         var evs = A.schedFind(p.name);
         var sum = evs.length ? '<section class="pg-sum"><h2 class="pg-h">' + esc(T('pg.ev_when')) + '</h2><ul>' + evs.map(function (e) { return '<li><b>' + esc(e.title) + '</b><span>' + esc(A.evMeta(e, 'dom')) + '</span></li>'; }).join('') + '</ul></section>' : '';
-        b2.innerHTML = sum + (d.items || []).map(function (it) { return itemHTML(A, it, true); }).join('') + footHTML(A, null, 'dom');
+        b.innerHTML = sum + (d.items || []).map(function (it) { return itemHTML(A, it, true); }).join('') + footHTML(A, null, 'dom');
       } else {
-        var t = b2.closest('.wr-screen').querySelector('.wr-title--sub'); if (t && d.title) t.textContent = d.title;
-        b2.innerHTML = itemHTML(A, d, false) + footHTML(A, null, 'dom');
+        var t = b.closest('.wr-screen').querySelector('.wr-title--sub'); if (t && d.title) t.textContent = d.title;
+        b.innerHTML = itemHTML(A, d, false) + footHTML(A, null, 'dom');
       }
-    }).catch(function () { var b2 = body(A); if (b2 && A.role === 'art') b2.innerHTML = stateHTML(A, 'error', T('pg.art_err'), 'pg-retry'); });
+    }).catch(function () { if (current(A, b, 'art')) b.innerHTML = stateHTML(A, 'error', T('pg.art_err'), 'pg-retry'); });
   }
 
   // ---------- 教練：我的選手 ----------

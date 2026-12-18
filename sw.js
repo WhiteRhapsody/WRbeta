@@ -2,7 +2,7 @@
 // 更新策略：網頁本體（HTML、JS、CSS、manifest）一律「先抓網路，失敗才用快取」→ 有網路時永遠是最新版；
 // 圖示等靜態檔才用快取優先。安裝時用 cache:'reload' 跳過 HTTP 快取（GitHub Pages 會快取 10 分鐘），避免把舊檔存進新快取。
 // 新版啟用後：刪掉所有舊快取（含 bm-v3/v4 時代的），接管頁面，並讓開著的舊頁面自動重新載入一次。
-var VERSION = 'v4.7.3';
+var VERSION = 'v4.7.4';
 var CACHE = 'wrbeta-' + VERSION;
 var SHELL = ['./', 'index.html', 'version.js', 'i18n/zh-TW.js', 'i18n/en.js', 'i18n/i18n.js', 'privacy-en.html', 'licenses.html', 'licenses-en.html', 'style.css', 'core.js', 'threepos.js', 'vision50.js', 'recordcode.js', 'liteflow.js', 'vision.js', 'firebase-config.js', 'cloud.js', 'member.js', 'member-friends.js', 'member-admin.js', 'press.js', 'crosshair.js', 'themes.css', 'entry.css', 'forum.css', 'themefx.js', 'layout.js', 'dock.js', 'app-base.js', 'app-forecast.js', 'app-lite.js', 'app-photo.js', 'app-mods.js', 'app-analysis.js', 'sius.js', 'sius-x-parse.js', 'sius-x-align.js', 'sius-x-check.js', 'sius-x-img.js', 'sius-x-core.js', 'sius-arrow.js', 'sius-reread.js', 'sius-x.js', 'sius-x-img0.js', 'sius-reread0.js', 'sius-x0.js', 'sius-v3.js', 'sius-pp.js', 'sius-carbon-geom.js', 'sius-index.js', 'sius-carbon-rec.js', 'sius-carbon.js', 'sius-owner.js', 'sius-tri-lights.js', 'sius-3p.js', 'xbabies.js', 'app-sius.js', 'report.js', 'app-records.js', 'precords.js', 'matchsim.js', 'app-precords.js', 'app-match.js', 'app-nav.js', 'app.js', 'app-account.js', 'app-back.js', 'bg-metal.js', 'app-forum.js', 'app-entry.js', 'app-home.js', 'app-pages.js', 'pdf-report.js', 'pdf-export.js', 'pdf-glyphs.js', 'pdf-target.js', 'manifest.webmanifest', 'privacy.html'];
 // v2.9.3 小白單 OCR 引擎（vendor/tesseract/，約 7 MB）：第一次按「小白單」才下載，存在獨立的快取，換版時不刪（檔名不變＝內容不變；換 tesseract 版本就改 OCR_CACHE）
@@ -23,7 +23,7 @@ self.addEventListener('install', function (e) {
 });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
-    var old = ks.filter(function (k) { return k !== CACHE && k !== OCR_CACHE && k !== PP_CACHE && k !== CB_CACHE; });
+    var old = ks.filter(function (k) { return /^(?:wrbeta-|bm-v[34](?:-|$))/.test(k) && k !== CACHE && k !== OCR_CACHE && k !== PP_CACHE && k !== CB_CACHE; });
     return Promise.all(old.map(function (k) { return caches.delete(k); })).then(function () { return self.clients.claim(); }).then(function () {
       if (!old.length) return;
       // 從舊版升級：舊版的頁面不會自己更新，幫它重新載入一次
@@ -54,27 +54,28 @@ self.addEventListener('fetch', function (e) {
     e.respondWith(caches.open(OCR_CACHE).then(function (c) { return c.match(req, { ignoreSearch: true }).then(function (r) { return r || fetch(req).then(function (r2) { if (r2 && r2.ok) c.put(req, r2.clone()); return r2; }); }); }));
     return;
   }
-  // v4.6.0 國內外消息（news.json、news/*.json、intl_zh.json，每天更新）：先上網拿，沒網路才用上次存的
-  if (/\/(news\.json|intl_zh\.json|news\/[A-Za-z0-9_-]+\.json)$/.test(new URL(req.url).pathname)) {
-    var nk = new URL(req.url).pathname.replace(/^.*\/((news\/)?[^/]+)$/, '$1');
-    e.respondWith(fetch(req, { cache: 'no-store' }).then(function (r) { if (r && r.ok) { var cp = r.clone(); caches.open(CACHE).then(function (c) { c.put(nk, cp); }); } return r; })
-      .catch(function () { return caches.match(nk); }));
-    return;
-  }
-  // v4.4.0 賽程（schedule.json，每天更新）：一律先上網拿，沒網路才用上次存的
-  if (/\/schedule\.json$/.test(new URL(req.url).pathname)) {
-    e.respondWith(fetch(req, { cache: 'no-store' }).then(function (r) { if (r && r.ok) { var cp = r.clone(); caches.open(CACHE).then(function (c) { c.put('schedule.json', cp); }); } return r; })
-      .catch(function () { return caches.match('schedule.json'); }));
-    return;
-  }
-  if (isShell(req)) {
-    e.respondWith(fetch(req, { cache: 'no-cache' }).then(function (r) {
-      if (r && r.ok) { var cp = r.clone(), pth = new URL(req.url).pathname; var key = (req.mode === 'navigate' && /(\/|\/index\.html)$/.test(pth)) ? 'index.html' : req; caches.open(CACHE).then(function (c) { c.put(key, cp); }); } // v3.0 beta：只有首頁的導覽才存成 index.html（開隱私權頁不會蓋掉 App，離線照樣打得開；上線前 Gemini 審查抓到）
-      return r;
-    }).catch(function () {
-      return caches.match(req, { ignoreSearch: true }).then(function (r) { return r || caches.match('index.html'); });
+  var url = new URL(req.url), scope = new URL('./', self.location.href);
+  if (!url.pathname.startsWith(scope.pathname)) return;
+  var rel = url.pathname.slice(scope.pathname.length);
+  var data = /^(?:schedule\.json|news\.json|intl_zh\.json|news\/[A-Za-z0-9_-]+\.json)$/.test(rel);
+  var shell = isShell(req);
+  var inCache = function (key) { return caches.match(key, { cacheName: CACHE }); };
+  var home = req.mode === 'navigate' && (!rel || rel === 'index.html');
+  var current = url.searchParams.get('v') === VERSION && shell && /\.(?:js|css|webmanifest)$/.test(rel);
+  var key = home ? 'index.html' : data || current ? rel : req;
+  if (data || shell) {
+    var looked = fetch(req, { cache: data ? 'no-store' : 'no-cache' }).then(function (r) {
+      return { response: r, copy: r && r.ok ? r.clone() : null };
+    });
+    e.waitUntil(looked.then(function (x) {
+      if (x.copy) return caches.open(CACHE).then(function (c) { return c.put(key, x.copy); });
+    }).catch(function () {}));
+    e.respondWith(looked.then(function (x) { return x.response; }, function () {
+      return inCache(key).then(function (r) { return r || (home ? inCache('./') : undefined); }).then(function (r) {
+        return r || Response.error();
+      });
     }));
     return;
   }
-  e.respondWith(caches.match(req, { ignoreSearch: true }).then(function (r) { return r || fetch(req); }));
+  e.respondWith(caches.match(req, { cacheName: CACHE, ignoreSearch: true }).then(function (r) { return r || fetch(req); }));
 });

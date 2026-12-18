@@ -291,21 +291,6 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
     });
     return bins;
   }
-  /* 校正建議：只說「群中心偏哪裡、幾 mm」與「彈著要往哪個方向修正」，不換算成槍的格數。
-   * 各槍款每格移動量日後由 CLICK_PROFILES 提供（目前為空，見 adjustClicks）。 */
-  var CLICK_PROFILES = {}; // 預留：{ id: { name, mmPerClickX, mmPerClickY, note } }，資料來源需由使用者提供，勿自行假設
-  function adjustClicks(profileId, dx, dy) { var pf = CLICK_PROFILES[profileId]; if (!pf) return null; return { x: -dx / pf.mmPerClickX, y: -dy / pf.mmPerClickY, profile: pf }; }
-  function adjustAdvice(t, cx, cy) {
-    var th = ringWidth(t) * 0.1; // 小於 1/10 環寬視為置中（手槍 0.8mm、步槍 0.25mm）
-    var dist = Math.hypot(cx, cy);
-    var off = directionText(cx, cy, th), fix = directionText(-cx, -cy, th);
-    var parts = [];
-    if (Math.abs(cx) > th) parts.push((cx < 0 ? wrT('core.right_2') : wrT('core.left_2')) + round(Math.abs(cx), 1).toFixed(1) + 'mm');
-    if (Math.abs(cy) > th) parts.push((cy < 0 ? wrT('core.up') : wrT('core.down')) + round(Math.abs(cy), 1).toFixed(1) + 'mm');
-    var centered = off === '置中';
-    return { dx: cx, dy: cy, dist: dist, offsetDir: off, fixDir: centered ? '' : fix.replace('偏', ''), parts: parts, centered: centered, threshold: th,
-      text: centered ? wrT('core.group_center_is_already_near', [round(dist, 1).toFixed(1)]) : wrT('core.group_center_mm_move_shots', [wrT.dir(off), round(dist, 1).toFixed(1), wrT.dir(fix).replace('偏', ''), parts.join(wrT('core.x_3'))]) };
-  }
   /* 趨勢：最小平方斜率；整段變化量 = 斜率 ×（點數−1），|變化| < eps 視為持平 */
   function trend(vals, eps) {
     var n = vals.length; eps = eps == null ? 0.15 : eps;
@@ -315,7 +300,7 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
     var sl = sxy / sxx, ch = sl * (n - 1);
     return { slope: sl, change: ch, dir: Math.abs(ch) < eps ? '持平' : (ch > 0 ? '上升' : '下降') };
   }
-  /* 一組彈著的完整分析：computeStats ＋ 穩定度、離群、分布、校正建議、每10發平均 */
+  /* 一組彈著的完整分析：computeStats ＋ 穩定度、離群、分布、群中心、每10發平均 */
   function analyzeShots(t, shots) {
     var st = computeStats(t, shots), n = st.n;
     var decs = st.shots.map(function (q) { return q.dec; }), rings = st.shots.map(function (q) { return q.ring; });
@@ -328,9 +313,16 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
     } else { st.worstIdx = -1; st.avgDecExWorst = st.avgDec; st.avgExWorst = st.avg; }
     st.outliers = findOutliers(t, shots);
     st.hist = decimalHistogram(t, shots);
-    // 校正建議用「排除離群發」後的群中心（偶發的大偏差不該影響瞄具調整）
+    // 排除離群發後，只記錄實際群中心。
     var keep = shots.filter(function (p, i) { return st.outliers.idx.indexOf(i) < 0; });
-    if (n) { var ax = 0, ay = 0; keep.forEach(function (p) { ax += p.x; ay += p.y; }); st.advice = adjustAdvice(t, ax / keep.length, ay / keep.length); st.advice.excluded = n - keep.length; } else st.advice = null;
+    st.groupCenter = null;
+    if (keep.length) {
+      var x = 0, y = 0;
+      keep.forEach(function (p) { x += p.x; y += p.y; });
+      x /= keep.length; y /= keep.length;
+      var dir = directionText(x, y, ringWidth(t) * 0.1);
+      st.groupCenter = { dx: x, dy: y, dist: Math.hypot(x, y), offsetDir: dir, centered: dir === '置中' };
+    }
     st.per10 = st.series.map(function (s) { return { from: s.from, to: s.to, avgDec: s.totalDec / (s.to - s.from + 1), avg: s.total / (s.to - s.from + 1) }; });
     st.trend10 = trend(st.per10.map(function (s) { return s.avgDec; }));
     return st;
@@ -386,10 +378,8 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
   }
   /* 潛在分數：把整組彈著（形狀不變）平移到靶面各位置，算小數總分。
    *   群中心偏移失分＝最佳位置的總分 − 目前總分；群大小失分＝每發都 10.9 的總分 − 最佳位置的總分。
-   *   瞄具移動建議＝把群中心從現在的位置移到最佳位置（WRbeta 的練習參考，不是 ISSF 規則）。
    *   grid：網格每邊幾格（奇數）；range：群中心可移動的半徑範圍（mm），預設涵蓋目前群中心與靶心附近。 */
   function totalDecAt(t, shots, ox, oy) { var s = 0; for (var i = 0; i < shots.length; i++) s += Math.round(scoreShot(t, shots[i].x + ox, shots[i].y + oy).dec * 10); return s / 10; }
-  function potentialRange(t, mpi) { var w = ringWidth(t); return Math.max(1.5 * w, Math.hypot(mpi.x, mpi.y) * 1.25 + w * 0.5); }
   function potentialScore(t, shots, opt) {
     opt = opt || {}; var n = shots.length; if (!n) return null;
     var sp = spread(shots), mpi = sp.mpi, actual = totalDecAt(t, shots, 0, 0);
@@ -405,17 +395,9 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
     scan(0, 0, w * 1.2, 24);
     scan(best.x, best.y, w * 0.12, 12);
     var max = Math.round(n * 109) / 10;
-    var out = { n: n, actual: actual, potential: best.score, max: max, best: { x: best.x, y: best.y }, mpi: mpi,
-      lossCenter: Math.max(0, Math.round((best.score - actual) * 10) / 10), lossSize: Math.max(0, Math.round((max - best.score) * 10) / 10),
-      move: { dx: best.x - mpi.x, dy: best.y - mpi.y, dist: Math.hypot(best.x - mpi.x, best.y - mpi.y), dir: directionText(best.x - mpi.x, best.y - mpi.y, ringWidth(t) * 0.1) } };
+    var out = { n: n, actual: actual, potential: best.score, max: max,
+      lossCenter: Math.max(0, Math.round((best.score - actual) * 10) / 10), lossSize: Math.max(0, Math.round((max - best.score) * 10) / 10) };
     return out;
-  }
-  /* 熱圖網格：cells[j][i]＝群中心放在 (x_i, y_j) 時的小數總分（y_j 由上到下）。可以分段算（rows 參數），手機上不卡畫面 */
-  function potentialGrid(t, shots, size, range) {
-    var sp = spread(shots); if (!sp) return null;
-    var R = range || potentialRange(t, sp.mpi), xs = [], i;
-    for (i = 0; i < size; i++) xs.push(-R + 2 * R * i / (size - 1));
-    return { size: size, range: R, xs: xs, mpi: sp.mpi, row: function (j) { var y = R - 2 * R * j / (size - 1), out = []; for (var k = 0; k < size; k++) out.push(totalDecAt(t, shots, xs[k] - sp.mpi.x, y - sp.mpi.y)); return out; } };
   }
   /* 預報 vs 實際：兩個群中心與差距；每發誤差序列（依預報順序） */
   function callCenters(pairs) {
@@ -449,8 +431,8 @@ if (typeof wrT === 'undefined' && typeof require === 'function') { try { require
     TARGETS: TARGETS, ringWidth: ringWidth, scoreShot: scoreShot, computeStats: computeStats,
     comparePredictions: comparePredictions, matchOptimal: matchOptimal, hungarian: hungarian, directionText: directionText,
     fitAffine: fitAffine, applyAffine: applyAffine, invertAffine: invertAffine, scaleT: scaleT, mapT: mapT, calibTargets: calibTargets, round: round,
-    median: median, stdev: stdev, findOutliers: findOutliers, OUTLIER_RULE: OUTLIER_RULE, decimalHistogram: decimalHistogram, adjustAdvice: adjustAdvice, adjustClicks: adjustClicks, CLICK_PROFILES: CLICK_PROFILES, trend: trend, analyzeShots: analyzeShots,
-    teiler: teiler, shotDir: shotDir, minEnclosingCircle: minEnclosingCircle, spread: spread, potentialScore: potentialScore, potentialGrid: potentialGrid, potentialRange: potentialRange, totalDecAt: totalDecAt, callCenters: callCenters, dotMarks: dotMarks
+    median: median, stdev: stdev, findOutliers: findOutliers, OUTLIER_RULE: OUTLIER_RULE, decimalHistogram: decimalHistogram, trend: trend, analyzeShots: analyzeShots,
+    teiler: teiler, shotDir: shotDir, minEnclosingCircle: minEnclosingCircle, spread: spread, potentialScore: potentialScore, totalDecAt: totalDecAt, callCenters: callCenters, dotMarks: dotMarks
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.BMCore = api;
 })(typeof window !== 'undefined' ? window : this);

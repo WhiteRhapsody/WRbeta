@@ -100,7 +100,7 @@
   }
   function dirCard(t, st, set, single) {
     if (!st.n) return '';
-    var th = C.ringWidth(t) * 0.1; // 和校正建議同一個「置中」門檻（環寬的 1/10）
+    var th = C.ringWidth(t) * 0.1; // 沿用「置中」的統計門檻（環寬的 1/10）
     var h = '<div class="mod-chips dir">' + st.shots.map(function (q, i) {
       var d = C.shotDir(q, th); return '<span class="mod-chip"><i>' + esc(lab(set, i, single)) + '</i>' + arrowSVG(d.angle, d.centered) + '<span class="dc">' + (d.centered ? wrT('mods.centered_short') : wrT('mods.clock', [d.clock])) + '</span><b>' + f1(q.dec) + '</b></span>';
     }).join('') + '</div>';
@@ -135,17 +135,11 @@
   function heatCard(t, shots) {
     if (!shots.length) return '';
     var key = sig(t, shots), r = cached('p|' + key, function () { return C.potentialScore(t, shots); });
-    var mv = r.move, near = mv.dist < C.ringWidth(t) * 0.1;
     var h = '<div class="mod-kv">'
       + '<div><small>' + wrT('mods.score_now') + '</small><b>' + f1(r.actual) + '</b></div>'
       + '<div><small>' + wrT('mods.score_potential') + '</small><b>' + f1(r.potential) + '</b><em>' + wrT('mods.of_max', [f1(r.max)]) + '</em></div>'
       + '<div class="loss"><small>' + wrT('mods.loss_center') + '</small><b>−' + f1(r.lossCenter) + '</b></div>'
       + '<div class="loss"><small>' + wrT('mods.loss_size') + '</small><b>−' + f1(r.lossSize) + '</b></div></div>';
-    h += '<div class="mod-move">' + (near ? wrT('mods.move_none') : wrT('mods.move', [wrT.dir(mv.dir).replace(wrT.dir('偏'), ''), f1(mv.dist), offTxt(mv.dx, mv.dy)])) + '</div>';
-    h += '<div class="mod-fig heat"><canvas class="mod-heat" width="300" height="300" data-heat="' + esc(key) + '" role="img" aria-label="' + esc(wrT('mods.t_heat')) + '"></canvas><div class="mod-heat-wait">' + wrT('mods.heat_drawing') + '</div>'
-      + '<div class="mod-legend"><span><i class="lg now"></i>' + wrT('mods.legend_now') + '</span><span><i class="lg best">★</i>' + wrT('mods.legend_best') + '</span><span class="ramp"><i></i>' + wrT('mods.legend_ramp') + '</span></div></div>';
-    h += '<div class="s mod-note">' + wrT('mods.heat_note') + '</div>';
-    heatJobs[key] = { t: t, shots: shots.slice(), r: r };
     return card('heat', wrT('mods.t_heat'), h, 'lay-full');
   }
   function offTxt(dx, dy) {
@@ -154,53 +148,7 @@
     if (Math.abs(dy) >= 0.05) p.push((dy > 0 ? wrT('core.up') : wrT('core.down')) + f1(Math.abs(dy)) + 'mm');
     return p.join(wrT('core.x_3'));
   }
-  var heatJobs = {}, heatToken = 0, SIZE = 41;
-  function idle(fn) { if (window.requestIdleCallback) window.requestIdleCallback(fn, { timeout: 120 }); else setTimeout(fn, 16); }
-  function paintHeat(cv, job, rows) {
-    var g = C.potentialGrid(job.t, job.shots, SIZE), ctx = cv.getContext('2d'); if (!ctx || !g) return;
-    var W = cv.width, cell = W / SIZE, lo = Infinity, hi = -Infinity;
-    rows.forEach(function (row) { row.forEach(function (v) { lo = Math.min(lo, v); hi = Math.max(hi, v); }); });
-    var span = Math.max(0.1, hi - lo);
-    // 先畫在 41×41 的小畫布，再平滑放大（看起來像連續的熱圖；每格仍是實際算出來的分數）
-    var sm = document.createElement('canvas'); sm.width = SIZE; sm.height = SIZE; var sc = sm.getContext('2d'), img = sc.createImageData(SIZE, SIZE);
-    rows.forEach(function (row, j) { row.forEach(function (v, i) { var c = rampRGB((v - lo) / span), o = (j * SIZE + i) * 4; img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255; }); });
-    sc.putImageData(img, 0, 0); ctx.imageSmoothingEnabled = true; try { ctx.imageSmoothingQuality = 'high'; } catch (e) {}
-    ctx.drawImage(sm, 0, 0, SIZE, SIZE, -cell / 2, -cell / 2, W + cell, W + cell);
-    var R = g.range, X = function (x) { return (x + R) / (2 * R) * W; }, Y = function (y) { return (R - y) / (2 * R) * W; }, S = W / (2 * R);
-    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.55)';
-    for (var n = 1; n <= 10; n++) { var rr = job.t.ringDiam[n] / 2 * S; if (rr > W * 1.5) continue; ctx.beginPath(); ctx.arc(X(0), Y(0), rr, 0, Math.PI * 2); ctx.stroke(); }
-    ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.moveTo(X(0), 0); ctx.lineTo(X(0), W); ctx.moveTo(0, Y(0)); ctx.lineTo(W, Y(0)); ctx.stroke();
-    var m = job.r.mpi, b = job.r.best;
-    ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.beginPath(); ctx.arc(X(m.x), Y(m.y), 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(X(m.x), Y(m.y)); ctx.lineTo(X(b.x), Y(b.y)); ctx.setLineDash([5, 4]); ctx.stroke(); ctx.setLineDash([]);
-    star(ctx, X(b.x), Y(b.y), 9);
-  }
-  function star(ctx, x, y, r) { ctx.beginPath(); for (var k = 0; k < 10; k++) { var a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? r * 0.45 : r; ctx.lineTo(x + rr * Math.cos(a), y + rr * Math.sin(a)); } ctx.closePath(); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#111'; ctx.lineWidth = 1.5; ctx.fill(); ctx.stroke(); }
-  function rampRGB(u) { // 冷→暖：深藍、青、黃、橘、紅
-    var st = [[0, [30, 40, 110]], [0.35, [20, 150, 170]], [0.65, [245, 210, 60]], [0.85, [245, 120, 30]], [1, [215, 30, 40]]];
-    u = Math.max(0, Math.min(1, u));
-    for (var i = 1; i < st.length; i++) if (u <= st[i][0]) { var a = st[i - 1], b = st[i], k = (u - a[0]) / (b[0] - a[0]); return [0, 1, 2].map(function (c) { return Math.round(a[1][c] + (b[1][c] - a[1][c]) * k); }); }
-    return [215, 30, 40];
-  }
-  function ramp(u) { return 'rgb(' + rampRGB(u).join(',') + ')'; }
-  // 畫面重畫後：補上熱圖（有快取就直接畫，沒有就分段算，每次閒置算幾行）
-  function after(root) {
-    decorate(root);
-    var cvs = root ? root.querySelectorAll('canvas[data-heat]') : []; if (!cvs.length) return;
-    var token = ++heatToken;
-    cvs.forEach(function (cv) {
-      var key = cv.dataset.heat, job = heatJobs[key]; if (!job) return;
-      var rowsKey = 'g|' + key, done = potCache[rowsKey];
-      if (done) { paintHeat(cv, job, done); cv.parentNode.classList.add('ready'); return; }
-      var g = C.potentialGrid(job.t, job.shots, SIZE), rows = [], j = 0;
-      (function step() {
-        if (token !== heatToken || !cv.isConnected) return;
-        var t0 = Date.now(); while (j < SIZE && Date.now() - t0 < 12) rows.push(g.row(j++));
-        if (j < SIZE) { idle(step); return; }
-        cached(rowsKey, function () { return rows; }); paintHeat(cv, job, rows); cv.parentNode.classList.add('ready');
-      })();
-    });
-  }
+  function after(root) { decorate(root); }
 
   /* ---- 預報對照模塊（pairs＝C.comparePredictions 的 pairs，可以是多輪合起來的）---- */
   function callactCard(t, pairs) {
@@ -243,5 +191,5 @@
   }
 
   App.mods = { ICON: ICON, decorate: decorate, after: after, closePop: closePop, plain: plain, teilerCard: teilerCard, dirCard: dirCard, spreadCard: spreadCard, heatCard: heatCard,
-    callactCard: callactCard, centersCard: centersCard, calltrendCard: calltrendCard, ramp: ramp };
+    callactCard: callactCard, centersCard: centersCard, calltrendCard: calltrendCard };
 })(window.WRApp = window.WRApp || {});
