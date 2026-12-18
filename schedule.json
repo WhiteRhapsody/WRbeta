@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-12",
+ "updated": "2026-12-19",
  "note": "WRbeta 賽程佈告（v4.4.0 起；v4.5.0 排名賽各站分開、讀 PDF 補日期）。只放查得到官方出處的賽事；每天由例行工作更新。欄位：title, start(YYYY-MM-DD), end, place, url(https), src。",
  "dom": [
   {"title": "115年1月份全國射擊排名賽－東區", "start": "2026-01-16", "end": "2026-01-16", "place": "臺東體中", "url": "https://www.shootingsport.org.tw/m/404-1713-124681.php?Lang=zh-tw", "src": "CTSA"},
@@ -155,9 +155,10 @@
   {"title": "Open Las Gabias", "start": "2027-02-17", "end": "2027-02-21", "place": "Granada, Spain", "url": "https://www.issf-sports.org/competitions/3587", "src": "ISSF"},
   {"title": "4th Józef Zapędzki Memorial in Rapid Fire Pistol 2027", "start": "2027-02-23", "end": "2027-03-01", "place": "Wroclaw, Poland", "url": "https://www.esc-shooting.org/events/international-competition-4th-jozef-zapedzki-memorial-in-rapid-fire-pistol", "src": "ESC"},
   {"title": "Cyprus Grand Prix Trap - Skeet", "start": "2027-02-27", "end": "2027-03-09", "place": "Larnaka, Cyprus", "url": "https://www.issf-sports.org/competitions/3583", "src": "ISSF"},
-  {"title": "European Championship 10m", "start": "2027-03-06", "end": "2027-03-20", "place": "Granada, Spain", "url": "https://www.issf-sports.org/competitions/3535", "src": "ISSF"},
+  {"title": "European Championship 10m", "start": "2027-03-06", "end": "2027-03-13", "place": "Granada, Spain", "url": "https://www.issf-sports.org/competitions/3535", "src": "ISSF"},
   {"title": "ISSF World Cup Shotgun", "start": "2027-03-11", "end": "2027-03-20", "place": "Acapulco, Mexico", "url": "https://www.issf-sports.org/competitions/3463", "src": "ISSF"},
-  {"title": "European Qualification Tournament 25m/50m", "start": "2027-03-13", "end": "2027-03-20", "place": "Granada, Spain", "url": "https://www.esc-shooting.org/events/european-qualification-tournament-25m50m-893", "src": "ESC"},
+  {"title": "European Qualification Tournament 25/50m for the European Games", "start": "2027-03-13", "end": "2027-03-18", "place": "Granada, Spain", "url": "https://www.issf-sports.org/competitions/3621", "src": "ISSF"},
+  {"title": "European Championship Junior 10m", "start": "2027-03-13", "end": "2027-03-20", "place": "Granada, Spain", "url": "https://www.issf-sports.org/competitions/3620", "src": "ISSF"},
   {"title": "European Qualification Tournament Shotgun", "start": "2027-03-27", "end": "2027-04-04", "place": "Malakasa, Greece", "url": "https://www.esc-shooting.org/events/european-qualification-tournament-shotgun-897", "src": "ESC"},
   {"title": "ISSF Grand Prix Shotgun", "start": "2027-04-01", "end": "2027-04-09", "place": "Fethiye, TUR", "url": "https://www.asia-shooting.org/event/issf-grand-prix-shotgun-3/", "src": "ASC"},
   {"title": "19th APRIL 6th International Shooting Competition", "start": "2027-04-02", "end": "2027-04-04", "place": "Sarajevo, Bosnia and Herzegovina", "url": "https://www.issf-sports.org/competitions/3601", "src": "ISSF"},
