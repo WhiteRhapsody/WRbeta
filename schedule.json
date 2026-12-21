@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-20",
+ "updated": "2026-12-22",
  "note": "WRbeta 賽程佈告（v4.4.0 起；v4.5.0 排名賽各站分開、讀 PDF 補日期）。只放查得到官方出處的賽事；每天由例行工作更新。欄位：title, start(YYYY-MM-DD), end, place, url(https), src。",
  "dom": [
   {"title": "115年1月份全國射擊排名賽－東區", "start": "2026-01-16", "end": "2026-01-16", "place": "臺東體中", "url": "https://www.shootingsport.org.tw/m/404-1713-124681.php?Lang=zh-tw", "src": "CTSA"},
@@ -27,7 +27,12 @@
   {"title": "115年8月份全國射擊排名賽－飛靶", "start": "2026-08-28", "end": "2026-08-30", "place": "屏東恆春靶場", "url": "https://www.shootingsport.org.tw/m/404-1713-126305.php?Lang=zh-tw", "src": "CTSA"},
   {"title": "115年全國協會盃射擊錦標賽", "start": "2026-09-08", "end": "2026-09-20", "place": "國家運動訓練中心-公西靶場", "url": "https://www.shootingsport.org.tw/m/404-1713-126708.php?Lang=zh-tw", "src": "CTSA"},
   {"title": "115年第51屆全國中正盃射擊錦標賽暨2026年中星射擊邀請賽", "start": "2026-11-10", "end": "2026-11-22", "place": "國家運動訓練中心-公西靶場", "url": "https://www.shootingsport.org.tw/m/404-1713-127170.php?Lang=zh-tw", "src": "CTSA"},
-  {"title": "115年全國射擊排名總決賽", "start": "2026-12-09", "end": "2026-12-13", "place": "桃園市公西靶場", "url": "https://www.shootingsport.org.tw/m/404-1713-127392.php?Lang=zh-tw", "src": "CTSA"}
+  {"title": "115年全國射擊排名總決賽", "start": "2026-12-09", "end": "2026-12-13", "place": "桃園市公西靶場", "url": "https://www.shootingsport.org.tw/m/404-1713-127392.php?Lang=zh-tw", "src": "CTSA"},
+  {"title": "116年1月份全國射擊排名賽－火藥槍", "start": "2027-01-15", "end": "2027-01-15", "place": "桃園公西靶場", "url": "https://www.shootingsport.org.tw/m/404-1713-127479.php?Lang=zh-tw", "src": "CTSA"},
+  {"title": "116年1月份全國射擊排名賽－飛靶", "start": "2027-01-15", "end": "2027-01-17", "place": "嘉義田寮靶場", "url": "https://www.shootingsport.org.tw/m/404-1713-127479.php?Lang=zh-tw", "src": "CTSA"},
+  {"title": "116年1月份全國射擊排名賽－主場", "start": "2027-01-16", "end": "2027-01-16", "place": "桃園公西靶場", "url": "https://www.shootingsport.org.tw/m/404-1713-127479.php?Lang=zh-tw", "src": "CTSA"},
+  {"title": "116年1月份全國射擊排名賽－北區", "start": "2027-01-16", "end": "2027-01-16", "place": "桃園公西靶場", "url": "https://www.shootingsport.org.tw/m/404-1713-127479.php?Lang=zh-tw", "src": "CTSA"},
+  {"title": "116年1月份全國射擊排名賽－南區", "start": "2027-01-21", "end": "2027-01-21", "place": "高雄瑞豐國中", "url": "https://www.shootingsport.org.tw/m/404-1713-127479.php?Lang=zh-tw", "src": "CTSA"}
  ],
  "intl": [
   {"title": "Swedish Cup", "start": "2026-01-02", "end": "2026-01-05", "place": "Sävsjö, Sweden", "url": "https://www.esc-shooting.org/events/swedish-cup-818", "src": "ESC"},
@@ -145,8 +150,10 @@
   {"title": "ISSF Grand Prix 10m", "start": "2027-01-13", "end": "2027-01-18", "place": "Ruse, Slovenia", "url": "https://www.issf-sports.org/competitions/3462", "src": "ISSF"},
   {"title": "1th Open Fleury for U16-U18", "start": "2027-01-14", "end": "2027-01-16", "place": "Fleury Les Aubrais, France", "url": "https://www.issf-sports.org/competitions/3591", "src": "ISSF"},
   {"title": "Kuwait International Shooting Grand Prix", "start": "2027-01-15", "end": "2027-01-22", "place": "Kuwait City, Kuwait", "url": "https://www.issf-sports.org/competitions/3585", "src": "ISSF"},
+  {"title": "34th International Competition «1st Pohorski Battalion Ruše Cup»", "start": "2027-01-16", "end": "2027-01-16", "place": "Ruše, Slovenia", "url": "https://www.esc-shooting.org/events/34th-international-competition-1st-pohorski-battalion-ruse-cup", "src": "ESC"},
   {"title": "T9F Cup Tirol", "start": "2027-01-22", "end": "2027-01-26", "place": "Innsbruck, Austria", "url": "https://www.issf-sports.org/competitions/3610", "src": "ISSF"},
   {"title": "H&N Cup Rifle / Pistol Munich 2027", "start": "2027-01-26", "end": "2026-01-31", "place": "Munich. Germany", "url": "https://www.esc-shooting.org/events/h-and-n-cup-rifle-pistol-munich-2027", "src": "ESC"},
+  {"title": "H&N Cup Rifle / Pistol Munich 2027", "start": "2027-01-26", "end": "2026-01-31", "place": "Munich, Germany", "url": "https://www.esc-shooting.org/events/h-and-n-cup-2027", "src": "ESC"},
   {"title": "H&N Cup", "start": "2027-01-26", "end": "2027-01-31", "place": "Munich, Germany", "url": "https://www.issf-sports.org/competitions/3496", "src": "ISSF"},
   {"title": "InterShoot 2027 - Edition 49", "start": "2027-02-03", "end": "2027-02-06", "place": "The Hague, Netherlands", "url": "https://www.issf-sports.org/competitions/3586", "src": "ISSF"},
   {"title": "2027 European Championship 10m U16/U18", "start": "2027-02-07", "end": "2027-02-13", "place": "Warsaw, Poland", "url": "https://www.esc-shooting.org/events/european-championships-10m-u16-u18", "src": "ESC"},
