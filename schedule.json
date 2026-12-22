@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-22",
+ "updated": "2026-12-23",
  "note": "WRbeta 賽程佈告（v4.4.0 起；v4.5.0 排名賽各站分開、讀 PDF 補日期）。只放查得到官方出處的賽事；每天由例行工作更新。欄位：title, start(YYYY-MM-DD), end, place, url(https), src。",
  "dom": [
   {"title": "115年1月份全國射擊排名賽－東區", "start": "2026-01-16", "end": "2026-01-16", "place": "臺東體中", "url": "https://www.shootingsport.org.tw/m/404-1713-124681.php?Lang=zh-tw", "src": "CTSA"},
@@ -167,7 +167,6 @@
   {"title": "European Qualification Tournament 25/50m for the European Games", "start": "2027-03-13", "end": "2027-03-18", "place": "Granada, Spain", "url": "https://www.issf-sports.org/competitions/3621", "src": "ISSF"},
   {"title": "European Championship Junior 10m", "start": "2027-03-13", "end": "2027-03-20", "place": "Granada, Spain", "url": "https://www.issf-sports.org/competitions/3620", "src": "ISSF"},
   {"title": "European Qualification Tournament Shotgun", "start": "2027-03-27", "end": "2027-04-04", "place": "Malakasa, Greece", "url": "https://www.esc-shooting.org/events/european-qualification-tournament-shotgun-897", "src": "ESC"},
-  {"title": "ISSF Grand Prix Shotgun", "start": "2027-04-01", "end": "2027-04-09", "place": "Fethiye, TUR", "url": "https://www.asia-shooting.org/event/issf-grand-prix-shotgun-3/", "src": "ASC"},
   {"title": "19th APRIL 6th International Shooting Competition", "start": "2027-04-02", "end": "2027-04-04", "place": "Sarajevo, Bosnia and Herzegovina", "url": "https://www.issf-sports.org/competitions/3601", "src": "ISSF"},
   {"title": "2027 European Youth League Championship | West Region", "start": "2027-04-08", "end": "2027-04-11", "place": "Ljubljana, Slovenia", "url": "https://www.esc-shooting.org/events/2027-european-youth-league-championship-west-region", "src": "ESC"},
   {"title": "ISSF Junior World Cup Shotgun", "start": "2027-04-10", "end": "2027-04-19", "place": "Athens, Greece", "url": "https://www.issf-sports.org/competitions/3465", "src": "ISSF"},
@@ -201,6 +200,7 @@
   {"title": "African Games", "start": "2027-08-20", "end": "2027-09-03", "place": "Cairo, Egypt", "url": "https://www.issf-sports.org/competitions/3611", "src": "ISSF"},
   {"title": "VI Masped Cup 10-25-50m", "start": "2027-08-25", "end": "2027-08-28", "place": "Budapest, Hungary", "url": "https://www.issf-sports.org/competitions/3608", "src": "ISSF"},
   {"title": "Grand Prix Novi Sad 2027", "start": "2027-08-25", "end": "2027-08-29", "place": "Novi Sad, Serbia", "url": "https://www.esc-shooting.org/events/grand-prix-novi-sad-2027", "src": "ESC"},
+  {"title": "2027 European Championship 25/50m U18", "start": "2027-09-01", "end": "2027-09-06", "place": "Baku, Azerbaijan", "url": "https://www.esc-shooting.org/events/2027-european-championship-25-50m-u18", "src": "ESC"},
   {"title": "ISSF World Cup Shotgun", "start": "2027-09-03", "end": "2027-09-12", "place": "Hangzhou, People's Republic of China", "url": "https://www.issf-sports.org/competitions/3472", "src": "ISSF"},
   {"title": "European Championship 25m / 50m / 300m", "start": "2027-09-09", "end": "2027-09-25", "place": "Baku, Azerbaijan", "url": "https://www.issf-sports.org/competitions/3537", "src": "ISSF"},
   {"title": "2027 European Youth League Championship Shotgun", "start": "2027-09-13", "end": "2027-09-16", "place": "Osijek, Croatia", "url": "https://www.esc-shooting.org/events/2027-european-youth-league-championship-shotgun", "src": "ESC"},
