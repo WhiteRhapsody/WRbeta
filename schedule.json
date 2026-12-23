@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-23",
+ "updated": "2026-12-24",
  "note": "WRbeta 賽程佈告（v4.4.0 起；v4.5.0 排名賽各站分開、讀 PDF 補日期）。只放查得到官方出處的賽事；每天由例行工作更新。欄位：title, start(YYYY-MM-DD), end, place, url(https), src。",
  "dom": [
   {"title": "115年1月份全國射擊排名賽－東區", "start": "2026-01-16", "end": "2026-01-16", "place": "臺東體中", "url": "https://www.shootingsport.org.tw/m/404-1713-124681.php?Lang=zh-tw", "src": "CTSA"},
@@ -126,6 +126,7 @@
   {"title": "56th World Military Shooting Championship", "start": "2026-10-19", "end": "2026-10-24", "place": "Cameri, Italy", "url": "https://www.issf-sports.org/competitions/3595", "src": "ISSF"},
   {"title": "Angola International Grand Prix 2026 Shotgun", "start": "2026-10-20", "end": "2026-10-25", "place": "Luanda, Angola", "url": "https://www.issf-sports.org/competitions/3509", "src": "ISSF"},
   {"title": "2026 European Youth League Championship 10m Rifle/Pistol Final", "start": "2026-10-21", "end": "2026-10-25", "place": "Jūrmala, Latvia", "url": "https://www.esc-shooting.org/events/2026-european-youth-league-championships-rifle-pistol-final-851", "src": "ESC"},
+  {"title": "SALONA DC OPEN 2026", "start": "2026-10-22", "end": "2026-10-25", "place": "Solin, Croatia", "url": "https://www.esc-shooting.org/events/salona-dc-open-2026", "src": "ESC"},
   {"title": "2026 FISU World University Championship Shooting Sport", "start": "2026-10-27", "end": "2026-10-31", "place": "New Taipei, Chinese Taipei", "url": "https://www.fisu.net/2025/06/03/check-out-the-2026-fisu-world-university-championships-calendar/", "src": "FISU"},
   {"title": "Grand Prix of Semily", "start": "2026-10-30", "end": "2026-11-01", "place": "Semily, Czechia", "url": "https://www.esc-shooting.org/events/grand-prix-of-semily-899", "src": "ESC"},
   {"title": "ISSF World Championship Rifle / Pistol / Shotgun", "start": "2026-11-01", "end": "2026-11-14", "place": "Doha, Qatar", "url": "https://www.issf-sports.org/competitions/3421", "src": "ISSF"},
@@ -152,7 +153,6 @@
   {"title": "Kuwait International Shooting Grand Prix", "start": "2027-01-15", "end": "2027-01-22", "place": "Kuwait City, Kuwait", "url": "https://www.issf-sports.org/competitions/3585", "src": "ISSF"},
   {"title": "34th International Competition «1st Pohorski Battalion Ruše Cup»", "start": "2027-01-16", "end": "2027-01-16", "place": "Ruše, Slovenia", "url": "https://www.esc-shooting.org/events/34th-international-competition-1st-pohorski-battalion-ruse-cup", "src": "ESC"},
   {"title": "T9F Cup Tirol", "start": "2027-01-22", "end": "2027-01-26", "place": "Innsbruck, Austria", "url": "https://www.issf-sports.org/competitions/3610", "src": "ISSF"},
-  {"title": "H&N Cup Rifle / Pistol Munich 2027", "start": "2027-01-26", "end": "2026-01-31", "place": "Munich. Germany", "url": "https://www.esc-shooting.org/events/h-and-n-cup-rifle-pistol-munich-2027", "src": "ESC"},
   {"title": "H&N Cup Rifle / Pistol Munich 2027", "start": "2027-01-26", "end": "2026-01-31", "place": "Munich, Germany", "url": "https://www.esc-shooting.org/events/h-and-n-cup-2027", "src": "ESC"},
   {"title": "H&N Cup", "start": "2027-01-26", "end": "2027-01-31", "place": "Munich, Germany", "url": "https://www.issf-sports.org/competitions/3496", "src": "ISSF"},
   {"title": "InterShoot 2027 - Edition 49", "start": "2027-02-03", "end": "2027-02-06", "place": "The Hague, Netherlands", "url": "https://www.issf-sports.org/competitions/3586", "src": "ISSF"},
