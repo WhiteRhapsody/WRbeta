@@ -77,6 +77,7 @@
       // 這發已經有分數 ＝ 不再是「整行沒讀到」的缺發（只填分數、時間空著也一樣）：不再多亮一次缺發
       if (r.missing && q && q.dec != null && isFinite(q.dec)) r.missing = false;
       if (r.status !== 'bad') return;
+      if (q && q.unc && !q.okd && !q.man) { r.lt = r.lt || 'lt:unc'; red++; return; }
       if (r.lt) { red++; return; } // v3.6.0 節點 3：新燈號的紅＝沒讀到（含 X／Y 空白，White 2026-12-06 定），不再改成黃
       if (!q || q.dec == null || !isFinite(q.dec)) { red++; return; }
       r.status = 'near'; r.soft = 1; r.wasRed = 1; r.why = (r.why || []).slice();
@@ -104,6 +105,59 @@
    *   列對齊：區段＋印的發序；同一發不重複輸出，某引擎同一發序出現兩次則該引擎這發不算。 */
   function CB() { return window.WRSiusCarbon || null; }
   function cbDirs() { var b = window.location.href; return { ortDir: new URL('vendor/ppocr/', b).href, modelDir: new URL('vendor/carbon/', b).href }; }
+  // 離線辨識必要資源清單與前置完整性核對（sw.js 僅攔截 GET，故統一用 GET 檢查並即刻取消串流；不連雲端）
+  function requiredAssets(opt) {
+    opt = opt || {};
+    var list = [
+      'vendor/tesseract/tesseract.min.js',
+      'vendor/tesseract/worker.min.js',
+      'vendor/tesseract/eng.traineddata.gz'
+    ];
+    var usePP = opt.pp != null ? !!opt.pp : !!(window.WRSiusPP && (!window.WRSiusPP.supported || window.WRSiusPP.supported()));
+    var useCB = opt.cb != null ? !!opt.cb : !!CB();
+    if (usePP) {
+      list.push(
+        'vendor/ppocr/ort.wasm.min.js',
+        'vendor/ppocr/ort-wasm-simd-threaded.wasm',
+        'vendor/ppocr/PP-OCRv6_det_tiny.onnx',
+        'vendor/ppocr/PP-OCRv6_rec_tiny.onnx',
+        'vendor/ppocr/ppocrv6_tiny_keys.txt'
+      );
+    }
+    if (useCB) {
+      if (!usePP) list.push('vendor/ppocr/ort.wasm.min.js', 'vendor/ppocr/ort-wasm-simd-threaded.wasm');
+      list.push(
+        'vendor/carbon/carbon_parseq.onnx',
+        'vendor/carbon/carbon_crnn.onnx',
+        'vendor/carbon/carbon_slot.onnx'
+      );
+    }
+    return list;
+  }
+  function checkAssets(opt) {
+    opt = opt || {};
+    var fetcher = opt.fetch || (typeof window.fetch === 'function' ? window.fetch.bind(window) : null);
+    var baseHref = opt.baseHref || (window.location && window.location.href) || 'http://localhost/';
+    var list = opt.assets || requiredAssets(opt);
+    if (!fetcher) return Promise.resolve({ ok: true, missing: [], checked: [] });
+    return Promise.all(list.map(function (rel) {
+      var url = new URL(rel, baseHref).href;
+      return Promise.resolve().then(function () {
+        return fetcher(url, { method: 'GET' });
+      }).then(function (r) {
+        try { if (r && r.body && typeof r.body.cancel === 'function') Promise.resolve(r.body.cancel()).catch(function () {}); } catch (e) {}
+        if (!r || !r.ok) return rel;
+        var ct = (r.headers && typeof r.headers.get === 'function' ? (r.headers.get('content-type') || '') : '').toLowerCase();
+        var cl = r.headers && typeof r.headers.get === 'function' ? r.headers.get('content-length') : null;
+        if (cl === '0') return rel;
+        if (/\.(?:onnx|wasm|gz)$/i.test(rel) && ct.indexOf('text/html') >= 0) return rel;
+        return null;
+      }, function () { return rel; });
+    })).then(function (res) {
+      var miss = res.filter(Boolean);
+      return { ok: miss.length === 0, missing: miss, checked: list.slice() };
+    });
+  }
   var CB_WAIT = 60000; // 鷹眼＋槳讀完後，最多再等碳引擎 60 秒（逾時＝碳引擎失敗，其他引擎照常）
   var CB_RUN = 0; // v3.7.1：每次讀取一個編號；逾時回呼編號對不上就不 stop，避免誤停新的一輪
   function cbKey(sighter, pn) { return (sighter ? 'Q' : 'M') + pn; }
@@ -169,7 +223,7 @@
     });
     // rd/side-index（White 多次指定：側邊索引決定總發數、對齊每一發）：索引上的列都要出現；索引沒有的列任何引擎都不能綠
     var IXa = window.WRSiusIndex, ix = IXa && m.sideIndex && m.sideIndex.rows && m.sideIndex.rows.length ? m.sideIndex : null, drop = {};
-    if (ix) { info.ix = { sure: !!ix.sure, nS: ix.nSighter, nM: ix.nMatch, out: 0, weak: 0, drop: 0, addY: 0, addR: 0 }; ix.rows.forEach(function (r) { keys[cbKey(r.s, r.n)] = 1; }); }
+    if (ix) { info.ix = { sure: !!ix.sure, nS: ix.nSighter, nM: ix.nMatch, out: 0, weak: 0, drop: 0, addY: 0, addR: 0 }; ix.rows.forEach(function (r) { if (r.why === 'gap' || r.why === 'gapDrift') return; keys[cbKey(r.s, r.n)] = 1; }); }
     var adds = [];
     Object.keys(keys).forEach(function (k) {
       var sighter = k.charAt(0) === 'Q', pn = k.slice(1), lk = lt2Key(sighter, pn);
@@ -192,8 +246,10 @@
       var i = hy[k];
       if (i == null) {
         if (gk === 'out') return;
-        // 只有共識綠才新增列，避免單一引擎改總發數；索引上有的列例外：照讀值給黃，都沒讀到給紅（少一發一定要紅燈）
-        var byIx = !!gk && !(mrg.status === 'ok' && mrg.use);
+        // 只有共識綠才新增列，避免單一引擎改總發數；索引上「確有影像來源」的列例外：照讀值給黃，都沒讀到給紅（不為無來源 gap／大斷層漂移補空紅格）
+        var ixRow = ix ? IXa.has(ix, sighter, pn) : null;
+        var ixHasImg = !!(ixRow && ixRow.why !== 'gap' && ixRow.why !== 'gapDrift' && (!ixRow.src || ixRow.src.length > 0));
+        var byIx = !!gk && ixHasImg && !(mrg.status === 'ok' && mrg.use);
         if (!byIx && (mrg.status !== 'ok' || !mrg.use)) return;
         var src = cbm[k] || {};
         var sec = sighter ? 'Q' : 'M', n = src.n != null ? src.n : +pn;
@@ -359,6 +415,19 @@
     var eng = V3() && window.WRSiusX ? V3() : null; // v3.6.0：老眼（WRSiusOCR）拿掉，沒有主引擎就不能讀
     if (!eng) { done(new Error('OCR')); return; }
     var fin = false; my.abort = function () { done({ cancel: true }); };
+    // 前置離線資源完整性核對：必要模型或執行檔缺失時直接阻擋，不放行進空白／殘缺編輯頁
+    checkAssets().then(function (ar) {
+      if (fin || st !== my || my.cancel) return;
+      if (!ar.ok) {
+        var names = ar.missing.map(function (p) { return p.split('/').pop(); }).join(', ');
+        var err = new Error(wrT('sius.missing_assets', [names]));
+        err.missingAssets = ar.missing;
+        done(err);
+        return;
+      }
+      runThreeEngines();
+    }, function (e) { if (st === my) done(e); });
+    function runThreeEngines() {
     // rd/side-index：鷹眼第一步先排側邊索引（整張單的全部照片；主執行緒、不用模型），讀完跟三引擎一起等
     var ixT0 = Date.now(), ixP = !window.WRSiusIndex ? Promise.resolve(null) : window.WRSiusIndex.build(my.files.slice(), {}).then(function (ix) { ix.wallMs = Date.now() - ixT0; return ix; }, function (e) { return { rows: [], flags: ['err:' + String(e && e.message || e).slice(0, 60)] }; });
     opt.sideIndex = ixP;
@@ -395,6 +464,7 @@
       toast(my.ck.bad || my.ck.near ? wrT('sius.read_ok', [my.ck.nSighter, my.ck.nMatch, PROB(m, my.ck).length]) : wrT('sius.read_ok_all', [my.ck.nSighter, my.ck.nMatch]), 3600);
       if (!my.tgUser && !my.gunAsked && !(m.gun && m.gun.sure)) askGun(); else gunFlow();
     }, function (e) { if (st !== my) return; done(e); });
+    } // end runThreeEngines
     function done(e) {
       if (fin) return; fin = true; my.abort = null;
       my.busy = false; stopAll(); // v3.1.0：取消／失敗時照片留著（還沒讀），可以再按「開始分析」
@@ -1121,7 +1191,7 @@
     var saved = false, doSave = function (e) {
       if (saved) return; saved = true; if (e && e.preventDefault) e.preventDefault();
       box.querySelectorAll('input').forEach(function (inp) { if (inp.value !== inp.defaultValue && inp.onchange) { var f0 = inp.onchange; inp.onchange = null; try { f0.call(inp, { noRender: 1 }); } catch (er) {} } });
-      if (sel.type === 'row') { var q3 = m.shots[sel.i]; if (q3) { logEd((q3.n != null ? keyOf(q3) : '?') + '.ok', st.ck.rows[sel.i] ? st.ck.rows[sel.i].status : '', 'ok'); var wasR = st.ck.rows[sel.i] && st.ck.rows[sel.i].status === 'bad'; if (wasR && (q3.dec == null || !isFinite(q3.dec))) { toast(wrT('sius.red_need_score'), 2600); saved = false; return; } q3.ed = 1; q3.okd = 1; if (wasR) q3.man = 1; if (q3.n != null) { var k3 = keyOf(q3); (st.edits[k3] = st.edits[k3] || {}).ed = 1; st.edits[k3].okd = 1; if (wasR) st.edits[k3].man = 1; } } } // v3.4.7：紅燈要有分數才能存成綠燈，存了標「手動」
+      if (sel.type === 'row') { var q3 = m.shots[sel.i]; if (q3) { logEd((q3.n != null ? keyOf(q3) : '?') + '.ok', st.ck.rows[sel.i] ? st.ck.rows[sel.i].status : '', 'ok'); var wasR = st.ck.rows[sel.i] && st.ck.rows[sel.i].status === 'bad'; if (wasR && (q3.dec == null || !isFinite(q3.dec))) { toast(wrT('sius.red_need_score'), 2600); saved = false; return; } q3.ed = 1; q3.okd = 1; q3.unc = 0; delete q3.decCalc; if (wasR) q3.man = 1; if (q3.n != null) { var k3 = keyOf(q3); (st.edits[k3] = st.edits[k3] || {}).ed = 1; st.edits[k3].okd = 1; if (wasR) st.edits[k3].man = 1; } } } // v3.4.7：紅燈要有分數才能存成綠燈，存了標「手動」並單向解除 unc
       st.sel = null; st.ck = CHK(m); render();
     };
     $('siusEDone').onpointerdown = doSave; $('siusEDone').onclick = doSave;
@@ -1211,7 +1281,7 @@
       if (q.x !== xv) edit(q, 'x', xv);
       if (q.y !== yv) edit(q, 'y', yv);
       var g = sugOf(q), acc = !!(g && sc.dec === g.dec && sc.inner === g.inner) ? 1 : 0; // 原封照收小計反推的建議值 → 不回頭用小計核對同組
-      q.ed = 1; q.okd = 1; q.man = 1; q.subAcc = acc;
+      q.ed = 1; q.okd = 1; q.man = 1; q.unc = 0; delete q.decCalc; q.subAcc = acc;
       logEd((q.n != null ? keyOf(q) : '?') + '.man', 'bad', acc ? 'subAcc' : 'ok');
       if (q.n != null) { var k = keyOf(q), e = st.edits[k] = st.edits[k] || {}; e.ed = 1; e.okd = 1; e.man = 1; e.subAcc = acc; }
       nOk++;
@@ -1239,7 +1309,7 @@
       else rec = App.newAnalysis(m.targetId);
       if (!m.name && !rec.name) m.name = S.recName(m, wrT('sius.name_prefix'));
       var ck = st.ck, prevRep = rec.sius && rec.sius.rep;
-      m.shots.forEach(function (q, i) { var r = ck.rows[i]; q.lt = r ? ltOf(r) : null; q.why = r ? whyCodes(r, q) : ''; q.unc = ign && r && r.status === 'bad' ? 1 : 0; }); // v3.1.2：每發燈號＋原因寫進存檔；v3.4.7：無視錯誤存檔的紅燈＝未確認（unc，不算統計；建議值不存）
+      m.shots.forEach(function (q, i) { var r = ck.rows[i]; q.lt = r ? ltOf(r) : null; q.why = r ? whyCodes(r, q) : ''; var keepUnc = !!(q.unc && !q.okd && !q.man); q.unc = (keepUnc || (ign && r && r.status === 'bad')) ? 1 : 0; }); // v3.1.2：每發燈號＋原因寫進存檔；v3.4.7：unc 只能由逐筆人工確認（okd/man）單向解除
       S.toRecord(m, rec); rec.updated = new Date().toISOString();
       var nMiss = +((rec.sius && rec.sius.uncMiss) || 0); // toRecord 已把 shotShort.short 算進 uncMiss
       (ck.series || []).forEach(function (sr) { if (ign && sr.short) nMiss += sr.short; }); // v3.4.7：缺發（那組不足 10 發）也記成未確認
@@ -1266,7 +1336,7 @@
       st.saved = true; st.log = [];
       if (st.scanId && OWN()) try { OWN().scanMark(st.scanId, { sent: Date.now() }).catch(function () {}); } catch (e) {} // v3.1.2：原樣檔標「已送分析」
       App.showTab('analysis'); if (App.fillAnaCalRing) App.fillAnaCalRing(); App.renderAnalysis(); if (App.syncTargetSel) App.syncTargetSel(); window.scrollTo(0, 0);
-      var nU = (ign ? lights(ck).r : 0) + nMiss;
+      var nU = m.shots.filter(function (q) { return !!q.unc; }).length + nMiss;
       var unk = !!(rec.sius && rec.sius.shotShort && rec.sius.shotShort.unknown);
       toast(nU ? wrT('sius.saved_unc', [ck.nSighter, ck.nMatch, nU]) : unk ? wrT('sius.saved_unc_unknown', [ck.nSighter, ck.nMatch]) : wrT('sius.saved', [ck.nSighter, ck.nMatch]), 3600);
       freeUrls(); st.urls = []; fresh();
@@ -1277,7 +1347,7 @@
   // 測試用：addPasses 直接餵 OCR 文字（e2e 也會走真的照片 OCR）；addPasses(ps, fb) 第二個＝補漏引擎的讀法
   App.sius = { why0: why0, open: open, close: close, get state() { return st; }, addFiles: function (fs) { addFiles(fs); },
     addPasses: function (ps, fb, pp) { build(); if (!st) fresh(); st.passes = st.passes.concat(ps); st.fbPasses = st.fbPasses.concat(fb || []); st.ppPasses = (st.ppPasses || []).concat(pp || []); st.model = buildModel(st.passes, st.fbPasses); st.sel = null; recheck(); if (!st.tgUser && !st.gunAsked && !(st.model.gun && st.model.gun.sure)) askGun(); else gunFlow(); },
-    pickGun: function (g) { var b = $('siusAsk'); if (b) b.remove(); pickGun(g); }, save: save, recheck: recheck, pick: pick, openRed: openRed, applyRedForm: function () { var b = $('siusRedBg'); if (b) b.querySelector('.yes').click(); }, ignoreSave: ignoreSave, uiLights: uiLights, step: step, render: render,
+    pickGun: function (g) { var b = $('siusAsk'); if (b) b.remove(); pickGun(g); }, save: save, recheck: recheck, pick: pick, openRed: openRed, applyRedForm: function () { var b = $('siusRedBg'); if (b) b.querySelector('.yes').click(); }, ignoreSave: ignoreSave, uiLights: uiLights, cbMerge: cbMerge, checkAssets: checkAssets, requiredAssets: requiredAssets, step: step, render: render,
     get view() { return view; }, get dir8() { return dir8; }, cards: function () { return st && st.model ? cardList() : []; },
     keepScan: ownKeep, openScan: openScan, scanList: ownList, reviewPack: function (base) { var O = window.WRSiusOwner; return O && st && st.model ? reviewPack(O, base || 'rvtest') : null; } };
 

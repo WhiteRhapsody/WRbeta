@@ -220,27 +220,46 @@
     parts.forEach(function (pt) {
       pt.shots.forEach(function (s) {
         if (s.n == null) return;
-        var k = pt.sec + s.n, e = map[k] || (map[k] = { s: pt.sec === 'Q' ? 1 : 0, n: s.n, src: [], readOk: 0, dupIn: 0 });
+        var k = pt.sec + s.n, e = map[k] || (map[k] = { s: pt.sec === 'Q' ? 1 : 0, n: s.n, src: [], readOk: 0, dupIn: 0, hasPre: false });
+        if (pt.pre) e.hasPre = true;
         if (e.src.some(function (z) { return z.photo === pt.photo; })) e.dupIn = 1;
         e.src.push({ amb: !!pt.ambLeft, photo: pt.photo, ri: s.ri, y: s.y, read: s.rd ? s.rd.n : null, agree: pt.agree, drift: s.drift, edge: s.edge });
         if (s.rd && s.rd.ok && s.rd.n === s.n) e.readOk++;
       });
     });
-    var rows = [], cnt = { Q: 0, M: 0 };
+    var rows = [], cnt = { Q: 0, M: 0 }, BIG_GAP = 5;
     ['Q', 'M'].forEach(function (sec) {
-      var mx = 0; Object.keys(map).forEach(function (k) { if (k.charAt(0) === sec) mx = Math.max(mx, map[k].n); });
-      for (var n = 1; n <= mx; n++) {
-        var e = map[sec + n];
-        if (!e) { rows.push({ s: sec === 'Q' ? 1 : 0, n: n, conf: 'weak', why: 'gap', src: [] }); flags.push('gap:' + sec + n); continue; }
-        var good = e.src.some(function (z) { return !z.amb; }) && (e.readOk > 0 || e.src.some(function (z) { return z.agree >= 0.6 && !z.drift && !z.edge; }));
-        var why = e.dupIn ? 'dupInPhoto' : good ? '' : 'lowAgree';
-        rows.push({ s: e.s, n: n, conf: good && !e.dupIn ? 'ok' : 'weak', why: why, src: e.src, readOk: e.readOk });
+      var present = Object.keys(map).filter(function (k) { return k.charAt(0) === sec; }).map(function (k) { return map[k].n; }).sort(function (a, b) { return a - b; });
+      if (!present.length) return;
+      var bigGapAfter = false, secMax = 0, prevN = 0;
+      for (var pi2 = 0; pi2 < present.length; pi2++) {
+        var curN = present[pi2];
+        var gapLen = curN - prevN - 1;
+        if (gapLen >= BIG_GAP) {
+          // 大斷層（例如拆頁下半截無表頭漂移成 69–80）：不憑空補出數十個假 gap 列
+          flags.push('bigGap:' + sec + ':' + (prevN + 1) + '-' + (curN - 1));
+          // 序列開頭的大缺口＝只拍到後半截（例如只上傳 11–20），不是前面已有列之後的漂移段
+          if (prevN > 0) bigGapAfter = true;
+        } else if (gapLen > 0) {
+          for (var gn = prevN + 1; gn < curN; gn++) {
+            rows.push({ s: sec === 'Q' ? 1 : 0, n: gn, conf: 'weak', why: 'gap', src: [] });
+            flags.push('gap:' + sec + gn);
+            if (!bigGapAfter) secMax = Math.max(secMax, gn);
+          }
+        }
+        var e = map[sec + curN];
+        var drifted = bigGapAfter && !e.hasPre;
+        var good = !drifted && e.src.some(function (z) { return !z.amb; }) && (e.readOk > 0 || e.src.some(function (z) { return z.agree >= 0.6 && !z.drift && !z.edge; }));
+        var why = drifted ? 'gapDrift' : e.dupIn ? 'dupInPhoto' : good ? '' : 'lowAgree';
+        rows.push({ s: e.s, n: curN, conf: good && !e.dupIn ? 'ok' : 'weak', why: why, src: e.src, readOk: e.readOk });
+        if (!drifted) secMax = Math.max(secMax, curN);
+        prevN = curN;
       }
-      cnt[sec] = mx;
+      cnt[sec] = secMax || present.length;
     });
-    // 尾端把握度：最後一列只有推定／弱 → 那幾列 weak（已在上面）；整張單沒讀到任何發序 → 不可用
+    // 尾端把握度：最後一列只有推定／弱 → 那幾列 weak（已在上面）；整張單沒讀到任何發序或有大斷層 → 不可用
     var nOk = rows.filter(function (r) { return r.conf === 'ok'; }).length;
-    var sure = rows.length > 0 && nOk >= rows.length * 0.9 && !flags.some(function (f) { return /^noSeq/.test(f); });
+    var sure = rows.length > 0 && nOk >= rows.length * 0.9 && !flags.some(function (f) { return /^(?:noSeq|bigGap)/.test(f); });
     if (!rows.length) flags.push('empty');
     return {
       v: VERSION, sure: sure, nSighter: cnt.Q, nMatch: cnt.M, rows: rows, flags: flags, foreignShots: foreign,

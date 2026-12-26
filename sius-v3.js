@@ -294,6 +294,27 @@
     rows.forEach(function (r) { var q = shots[r.i]; if (q && q.ocr && q.ocr.rowsBack && !r._ed) { r.status = 'bad'; r.orange = false; r.why = (r.why || []).concat(['rowsBack']); } });
     if (RD_FLAGS.X0_ROWS_ONLY) try { subSuggest(model, ck); } catch (e) { model.subSuggestErr = String(e && e.message || e).slice(0, 80); }
     if (RULES.lt2 && model.lt2) try { lights2(model, ck); } catch (e) { model.lt2Err = String(e && e.message || e).slice(0, 80); }
+    // 未確認燈號下限（防止存檔重開洗綠；無 lv 舊紀錄不逆向補 unc）
+    var recLv = +(model.lv || 0);
+    rows.forEach(function (r) {
+      var q = shots[r.i]; if (!q || q.okd || q.man) return;
+      var w0 = q.why0 ? String(q.why0).split('|').filter(Boolean) : [];
+      if (q.unc) {
+        r.status = 'bad'; r.orange = false; r.lt = r.lt || 'lt:unc';
+        var rw = (r.why || []).slice();
+        w0.forEach(function (c) { if (rw.indexOf(c) < 0) rw.push(c); });
+        if (rw.indexOf('unc') < 0) rw.push('unc');
+        r.why = rw;
+        return;
+      }
+      if (recLv >= 1 && q.lt0 === 'y' && (r.status === 'ok' || r.status === 'near')) {
+        r.status = 'near'; r.orange = false;
+        var yw = (r.why || []).slice();
+        w0.forEach(function (c) { if (yw.indexOf(c) < 0) yw.push(c); });
+        if (!yw.length) yw.push('reopenY');
+        r.why = yw;
+      }
+    });
     ck.bad = rows.filter(function (r) { return r.status === 'bad'; }).length + ck.series.filter(function (x) { return x.status === 'bad' && !x.ltBad; }).length + (ck.total && ck.total.status === 'bad' && !ck.total.ltBad ? 1 : 0);
     ck.near = rows.filter(function (r) { return r.status === 'near'; }).length;
     rdLights(model, ck);
@@ -441,7 +462,7 @@
   function decFill(model) {
     var C = C0(), T = C.TARGETS[model.targetId] || C.TARGETS.ar10, shots = model.shots, pis = !!model.intSheet;
     shots.forEach(function (q) { // decCalc：分數空白、座標完整
-      if (q.ed || (q.dec != null && !q.decCalc) || q.x == null || q.y == null || !isFinite(q.x) || !isFinite(q.y)) return;
+      if (q.ed || q.unc || (q.dec != null && !q.decCalc) || q.x == null || q.y == null || !isFinite(q.x) || !isFinite(q.y)) return;
       var sc = C.scoreShot(T, q.x, q.y); q.dec = pis ? sc.ring : sc.dec; q.inner = sc.inner; q.decCalc = 1; // v3.2.2：算出來的分數只看「整張是不是整數單」（不看讀法留下的 decInt）；整數章蓋 decIntS（stampInt 換槍種時會先拿掉），換成步槍不殘留整數比對
       if (pis) { if (!q.decInt) { q.decInt = true; q.decIntS = 1; } } else { delete q.decInt; delete q.decIntS; }
     });

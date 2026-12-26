@@ -394,11 +394,12 @@
     model.shots.forEach(function (q) {
       var at = q.sighter ? -1 : mi++;
       var sw = !!(q.ocr && q.ocr.scoreWins && !q.ed); // v3.1.0：分數跟座標對不上又反解不出來 → 分數為準，座標不進靶面/分析（留著給重新打開時參考）
+      var decOut = (q.dec != null && isFinite(q.dec) && !(q.decCalc && !q.ed && !q.okd && !q.man)) ? q.dec : null; // 未確認的 decCalc 推算值不寫入正式 pd
       if (sw || q.x == null || q.y == null || !isFinite(q.x) || !isFinite(q.y)) { // v3.1.0：有分數、沒座標 → 不能放上靶面，但分數照算（存在 sius.noxy，重新打開時放回去）
-        if ((q.dec != null && isFinite(q.dec)) || q.unc) { var z = { s: q.sighter ? 1 : 0, pd: q.dec != null && isFinite(q.dec) ? q.dec : null, t: q.t || '' }; if (q.unc) z.unc = 1; if (q.man) z.man = 1; if (q.subAcc) z.sa = 1; if (q.inner) z.pi = 1; if (q.n != null) z.n = q.n; if (q.pn != null && q.pn !== q.n) z.pn = q.pn; if (q.blk) z.b = q.blk; if (q.hh != null) z.hh = q.hh; if (sw) z.sw = 1; if (q.lt) z.lt = q.lt; if (q.why) z.why = q.why; if (q.x != null && isFinite(q.x)) z.x = r2(+q.x); if (q.y != null && isFinite(q.y)) z.y = r2(+q.y); nxy.push(z); }
+        if (decOut != null || q.unc) { var z = { s: q.sighter ? 1 : 0, pd: decOut, t: q.t || '' }; if (q.unc) z.unc = 1; if (q.okd) z.okd = 1; if (q.man) z.man = 1; if (q.subAcc) z.sa = 1; if (q.inner && decOut != null) z.pi = 1; if (q.n != null) z.n = q.n; if (q.pn != null && q.pn !== q.n) z.pn = q.pn; if (q.blk) z.b = q.blk; if (q.hh != null) z.hh = q.hh; if (sw) z.sw = 1; if (q.lt) z.lt = q.lt; if (q.why) z.why = q.why; if (q.x != null && isFinite(q.x)) z.x = r2(+q.x); if (q.y != null && isFinite(q.y)) z.y = r2(+q.y); nxy.push(z); }
         return;
       }
-      var s = { x: r2(+q.x), y: r2(+q.y), src: 'sius', t: q.t || '' }; if (q.dec != null) s.pd = q.dec; if (q.inner) s.pi = 1; if (q.n != null) s.n = q.n; if (q.pn != null && q.pn !== q.n) s.pn = q.pn; if (q.blk) s.b = q.blk; if (q.hh != null) s.hh = q.hh; if (q.lt) s.lt = q.lt; if (q.why) s.why = q.why; if (q.unc) s.unc = 1; if (q.man) s.man = 1; if (q.subAcc) s.sa = 1; // v3.4.7：unc＝無視錯誤存檔的紅燈（未確認，不算統計）、man＝手動修正、sa＝照收小計反推建議值；v3.1.2：每發存燈號（g/y/r）＋亮燈原因代碼
+      var s = { x: r2(+q.x), y: r2(+q.y), src: 'sius', t: q.t || '' }; if (decOut != null) s.pd = decOut; if (q.inner && decOut != null) s.pi = 1; if (q.n != null) s.n = q.n; if (q.pn != null && q.pn !== q.n) s.pn = q.pn; if (q.blk) s.b = q.blk; if (q.hh != null) s.hh = q.hh; if (q.lt) s.lt = q.lt; if (q.why) s.why = q.why; if (q.unc) s.unc = 1; if (q.okd) s.okd = 1; if (q.man) s.man = 1; if (q.subAcc) s.sa = 1; // v3.4.7：unc＝無視錯誤存檔的紅燈（未確認，不算統計）、man＝手動修正、sa＝照收小計反推建議值；okd＝人工逐筆確認；v3.1.2：每發存燈號（g/y/r）＋亮燈原因代碼
       if (q.sighter) sg.push(s); else (mt[Math.floor(at / 10)] = mt[Math.floor(at / 10)] || []).push(s);
     });
     var sheets = [], k = 0, mk = function (shots, extra) { var h = { id: 'h' + now + (k++) + Math.floor(Math.random() * 1000), created: new Date(now).toISOString(), shots: shots, calib: { mode: 'sius' } }; for (var e in extra || {}) h[e] = extra[e]; return h; };
@@ -406,7 +407,7 @@
     for (var i = 0; i < mt.length; i++) sheets.push(mk(mt[i] || []));
     rec.targetId = model.targetId; rec.sheets = sheets;
     if (model.name) rec.name = model.name;
-    rec.sius = { v: 2, imported: new Date(now).toISOString(), subs: model.subs.map(function (s) { return s ? { dec: s.dec, inner: s.inner } : null; }), total: model.total ? { dec: model.total.dec, inner: model.total.inner } : null };
+    rec.sius = { v: 2, lv: 1, imported: new Date(now).toISOString(), subs: model.subs.map(function (s) { return s ? { dec: s.dec, inner: s.inner } : null; }), total: model.total ? { dec: model.total.dec, inner: model.total.inner } : null };
     if (nxy.length) rec.sius.noxy = nxy;
     if (model.practice) rec.sius.practice = true; // v3.0.3：整張都是試射（練習單）
     if (model.event) rec.sius.event = model.event;
@@ -417,10 +418,10 @@
   }
   // 紀錄 → 模型（分析頁的核對卡、重新開啟編輯用）
   // v3.4.7：舊紀錄沒有這些欄位＝照舊（已確認、非手動）
-  function uncBack(o, q) { if (q.unc) o.unc = 1; if (q.man) { o.man = 1; o.ed = 1; o.okd = 1; } if (q.sa) o.subAcc = 1; }
+  function uncBack(o, q) { if (q.unc) o.unc = 1; if (q.okd) { o.okd = 1; o.ed = 1; } if (q.man) { o.man = 1; o.ed = 1; o.okd = 1; } if (q.sa) o.subAcc = 1; }
   function fromRecord(rec) {
     var si = rec.sius || {};
-    var m = { v: 2, targetId: rec.targetId, gun: { id: rec.targetId, auto: false, unverified: !!si.unverified }, event: si.event || '', date: si.date || '', name: rec.name || '', shots: [], subs: (si.subs || []).slice(), total: si.total || null };
+    var m = { v: 2, lv: +(si.lv || 0), targetId: rec.targetId, gun: { id: rec.targetId, auto: false, unverified: !!si.unverified }, event: si.event || '', date: si.date || '', name: rec.name || '', shots: [], subs: (si.subs || []).slice(), total: si.total || null };
     (rec.sheets || []).forEach(function (sh) { (sh.shots || []).forEach(function (q) { var o = { n: q.n == null ? null : q.n, sighter: !!sh.sighter, dec: q.pd == null ? null : q.pd, inner: !!q.pi, t: q.t || '', x: q.x, y: q.y }; if (q.pn != null) o.pn = q.pn; if (q.b) o.blk = q.b; if (q.hh != null) o.hh = q.hh; if (q.lt) o.lt0 = q.lt; if (q.why) o.why0 = q.why; uncBack(o, q); m.shots.push(o); }); });
     (si.noxy || []).forEach(function (z) { // v3.1.0：沒座標的發放回原來的位置（依發序）
       var o = { n: z.n == null ? null : z.n, sighter: !!z.s, dec: z.pd, inner: !!z.pi, t: z.t || '', x: z.x == null ? null : z.x, y: z.y == null ? null : z.y }; if (z.pn != null) o.pn = z.pn; if (z.b) o.blk = z.b; if (z.hh != null) o.hh = z.hh; if (z.lt) o.lt0 = z.lt; if (z.why) o.why0 = z.why; uncBack(o, z); if (z.sw) o.ocr = { scoreWins: 1, rpXY: 1 };
