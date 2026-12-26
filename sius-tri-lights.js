@@ -31,11 +31,22 @@
   }
   function sameTime(a, b) { return String((a && a.t) || '') === String((b && b.t) || ''); }
 
-  // fit(a) 回傳 true＝分數與座標用 ISSF 公式對得上。沒有 fit 或欄位不齊＝不能綠。
+  // fit(a) 回傳 true＝分數與座標用 ISSF 公式對得上。沒有 fit 或欄位不齊＝不能綠；單引擎內部正負號分歧（a.sf）最多黃。
   function soloSrcLt(a, dup, fit) {
     if (dup || !isRead(a)) return 'r';
     if (!isComplete(a)) return 'r';
+    if (a.sf) return 'y';
     return typeof fit === 'function' && fit(a) ? 'g' : 'y';
+  }
+  // 漏負號不對稱防護：共識值為正（>=0.01）而第三引擎在相同絕對值上讀到負號（<=-0.01）時才判鏡像反號；
+  // 兩綠已一致讀到負號、僅第三引擎漏掉負號時不誤殺。
+  function isMirrorSign(a, ref) {
+    if (!isComplete(a) || !isComplete(ref)) return false;
+    if (Math.abs(Number(a.d) - Number(ref.d)) > 0.05) return false;
+    if (Math.abs(Math.abs(Number(a.x)) - Math.abs(Number(ref.x))) > 0.02) return false;
+    if (Math.abs(Math.abs(Number(a.y)) - Math.abs(Number(ref.y))) > 0.02) return false;
+    return (Number(ref.x) >= 0.01 && Number(a.x) <= -0.01) ||
+      (Number(ref.y) >= 0.01 && Number(a.y) <= -0.01);
   }
   function carbonLt(c) {
     if (!c) return 'r';
@@ -119,6 +130,28 @@
       });
       use.t = tBest;
       var tDiff = best.some(function (g) { return String(g.a.t || '') !== tBest; });
+      if (best.length === 2) {
+        var inBest = {};
+        best.forEach(function (g) { inBest[g.k] = 1; });
+        var signClash = ENG.some(function (k) {
+          if (inBest[k]) return false;
+          var o = map[k];
+          return o && !o.dup && isMirrorSign(o.a, use);
+        });
+        if (signClash) {
+          return {
+            status: 'near',
+            use: use,
+            conf: null,
+            tMark: tDiff,
+            nRead: nRead,
+            nGreen: greens.length,
+            nAgree: best.length,
+            why: 'Ysign',
+            src: map
+          };
+        }
+      }
       return {
         status: 'ok',
         use: use,
@@ -154,6 +187,7 @@
     sameVal: sameVal,
     sameTime: sameTime,
     soloSrcLt: soloSrcLt,
+    isMirrorSign: isMirrorSign,
     carbonLt: carbonLt,
     mergeEngineLights: mergeEngineLights
   };

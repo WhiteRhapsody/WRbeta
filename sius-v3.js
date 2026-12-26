@@ -590,8 +590,32 @@
    *   整張核對只會多黃：某組小計對不上 → 那組綠改黃（S1）；總分對不上 → 整張綠改黃（S2）。小計／總分不再當擋存檔的紅燈。
    *   使用者改過（ed）或按過保存（okd）的發照舊（不由這裡決定）。 */
   function ltKey(q) { return (q.sighter ? 1 : 0) + ':' + (q.pn != null ? q.pn : q.n); }
+  // 只在最終值為正（>0）且同列其他讀法讀到負號（-v）時標 sf=1（防漏負號）；已選到負號時不誤降黃
+  function ltHasSignFlip(q) {
+    var o = q && q.ocr; if (!o || o.xyPick) return false;
+    return ['x', 'y'].some(function (f) {
+      if (!(q[f] > 0)) return false;
+      var vals = [].concat(o.alt && o.alt[f] || []);
+      (o.rd || []).forEach(function (d) { if (d && d[f] != null) vals.push(d[f]); });
+      return vals.some(function (v) { return v < 0 && flip(v, q[f]); });
+    });
+  }
   function ltSnap(q) { return q ? { d: q.dec == null ? null : q.dec, in: !!q.inner, t: q.t || '', x: q.x == null ? null : q.x, y: q.y == null ? null : q.y } : null; }
-  function ltMap(shots) { var o = {}; (shots || []).forEach(function (q) { var k = ltKey(q), a = ltSnap(q); a.s = q.sighter ? 1 : 0; if (!o[k]) o[k] = a; else (o[k].dup = o[k].dup || []).push(a); }); return o; }
+  function ltMap(shots, ck) {
+    var sfByI = {};
+    if (ck && ck.rows) ck.rows.forEach(function (r) {
+      if (!r || !r.why) return;
+      var q = shots && shots[r.i]; if (!q) return;
+      if ((r.why.indexOf('sign:x') >= 0 && q.x > 0) || (r.why.indexOf('sign:y') >= 0 && q.y > 0)) sfByI[r.i] = 1;
+    });
+    var o = {};
+    (shots || []).forEach(function (q, idx) {
+      var k = ltKey(q), a = ltSnap(q); a.s = q.sighter ? 1 : 0;
+      if (sfByI[idx] || ltHasSignFlip(q)) a.sf = 1;
+      if (!o[k]) o[k] = a; else (o[k].dup = o[k].dup || []).push(a);
+    });
+    return o;
+  }
   // 找同一發：先用時間（每發時間不同，三份模型的發序可能錯位），時間對不到才用發序，而且那一列時間要是空的或相同
   function ltFind(M, k, f, sg) { if (!M) return null; var hit = null, kk; if (f.t) { for (kk in M) { [M[kk]].concat(M[kk].dup || []).forEach(function (a) { if (!hit && a.t === f.t && a.s === sg) hit = a; }); if (hit) return hit; } } var a0 = M[k]; if (a0 && (!a0.t || !f.t || a0.t === f.t)) return a0; return null; }
   function ltBlank(a) { return !a || (a.d == null && a.x == null && a.y == null); }
@@ -616,17 +640,24 @@
       if (ltBlank(f) || r.missing && ltInc(f)) { st = 'bad'; why = 'lt:R1'; }
       else if (ltInc(f) || q.decCalc) { st = 'bad'; why = 'lt:R2'; } // 分數是座標推的（decCalc）＝單上分數沒讀到 → 算沒讀到
       else if (!L.pp) { st = 'near'; why = 'lt:Y0'; }
-      else if (ltBlank(h) || ltBlank(p)) { var src = !ltBlank(h) ? h : p; if (ltFit(src, model.targetId) && ltSame({ d: f.d, in: f.in, t: '', x: f.x, y: f.y }, { d: src.d, in: src.in, t: '', x: src.x, y: src.y })) { st = 'ok'; why = 'lt:Gb'; } else { st = 'near'; why = 'lt:Y1'; } } // V-b：最終值要等於那個引擎讀到的值（不拿它去改值，避免錯位蓋到別發）
+      else if (ltBlank(h) || ltBlank(p)) { var src = !ltBlank(h) ? h : p; if (src && !src.dup && !src.sf && ltFit(src, model.targetId) && ltSame({ d: f.d, in: f.in, t: '', x: f.x, y: f.y }, { d: src.d, in: src.in, t: '', x: src.x, y: src.y })) { st = 'ok'; why = 'lt:Gb'; } else { st = 'near'; why = 'lt:Y1'; } } // V-b：最終值要等於那個引擎讀到的值（不拿它去改值，避免錯位蓋到別發）
       else if (!ltSame(h, p)) {
         var tOnly = h.t !== p.t, h2 = { d: h.d, in: h.in, t: '', x: h.x, y: h.y }, p2 = { d: p.d, in: p.in, t: '', x: p.x, y: p.y };
-        if (ltSame(h2, p2)) { st = ltSame(f, { d: h.d, in: h.in, t: f.t, x: h.x, y: h.y }) ? 'ok' : 'near'; why = st === 'ok' ? 'lt:Ga' : 'lt:Y3'; }
-        else if (ltOnlyDec(h2, p2)) {
+        if (ltSame(h2, p2)) {
+          if (h.dup || p.dup) { st = 'near'; why = 'lt:Ydup'; }
+          else if (h.sf || p.sf) { st = 'near'; why = 'lt:Ysign'; }
+          else if (!ltFit(h, model.targetId)) { st = 'near'; why = 'lt:Yfit'; }
+          else { st = ltSame(f, { d: h.d, in: h.in, t: f.t, x: h.x, y: h.y }) ? 'ok' : 'near'; why = st === 'ok' ? 'lt:Ga' : 'lt:Y3'; }
+        } else if (ltOnlyDec(h2, p2)) {
           if (model.intSheet && p.d != null && Math.abs(p.d - Math.round(p.d)) > 1e-9) { st = 'near'; why = 'lt:Yint'; }
-          else if (ltInc(p)) { st = 'near'; why = 'lt:Y2'; }
+          else if (ltInc(p) || h.dup || p.dup || h.sf || p.sf || !ltFit(p, model.targetId)) { st = 'near'; why = 'lt:Y2'; }
           else { st = 'ok'; why = 'lt:Gc'; use = { d: p.d, in: p.in, t: f.t || p.t, x: p.x, y: p.y }; }
         } else { st = 'near'; why = 'lt:Y2'; }
         if (tOnly && st === 'ok') { r.tMark = (Array.isArray(r.tMark) ? r.tMark : []).filter(function (c) { return c !== 'ppT'; }).concat(['ppT']); } // V-a：時間不同只打時鐘記號
-      } else if (!ltSame(f, h)) { st = 'near'; why = 'lt:Y3'; }
+      } else if (h.dup || p.dup) { st = 'near'; why = 'lt:Ydup'; }
+      else if (h.sf || p.sf) { st = 'near'; why = 'lt:Ysign'; }
+      else if (!ltFit(h, model.targetId)) { st = 'near'; why = 'lt:Yfit'; }
+      else if (!ltSame(f, h)) { st = 'near'; why = 'lt:Y3'; }
       else { st = 'ok'; why = 'lt:G'; }
       if (use && !ltInc(use)) ltSet(q, use);
       r.status = st; r.orange = false; r.lt = why; r.why = st === 'ok' ? [] : (r.why || []).filter(function (w) { return w !== why; }).concat([why]); if (st === 'ok') { r.cons = null; r.soft = 0; }
@@ -1095,8 +1126,8 @@
     (m.shots || []).forEach(function (q) { if (q.ocr && q.ocr.rowsBlank) { q.dec = null; q.inner = false; q.t = ''; q.x = null; q.y = null; delete q.decCalc; delete q.decSub; q.ocr = { reads: 0, missing: true, conflict: [], rowsBack: 1, rowsBlank: 1, rowsWhy: q.ocr.rowsWhy }; } });
     try { var rdC = rdL().cur; rdC.info.nPpPasses = (ppPasses || []).length; rdC.info.nPasses = (passes || []).length; rdC.builds = (rdC.builds || 0) + 1; rdSpan('sync:build', rdB0, now()); } catch (e) {}
     if (RULES.lt2 && !mo.noLt) { // 鷹眼單獨（不含 Paddle）自己核對後的值；槳整張合併的值
-      try { var hm = build(passes, null, (function () { var o = {}, kk; for (kk in mo) o[kk] = mo[kk]; o.noLt = 1; delete o.ppRows; delete o.ppKept; return o; })(), []); check(hm); var P = null; if (ppAll.length) { try { var pm = X().merge(ppAll, { targetId: m.targetId }); check(pm); P = ltMap(pm.shots); } catch (e) { P = null; } /* 跟研發重放一樣：槳整張合併後也走一次核對（同鷹眼） */ }
-        m.lt2 = { pp: !!P, H: ltMap(hm.shots), P: P, nPpAll: ppAll.length };
+      try { var hm = build(passes, null, (function () { var o = {}, kk; for (kk in mo) o[kk] = mo[kk]; o.noLt = 1; delete o.ppRows; delete o.ppKept; return o; })(), []); var hck = check(hm); var P = null; if (ppAll.length) { try { var pm = X().merge(ppAll, { targetId: m.targetId }); var pck = check(pm); P = ltMap(pm.shots, pck); } catch (e) { P = null; } /* 跟研發重放一樣：槳整張合併後也走一次核對（同鷹眼） */ }
+        m.lt2 = { pp: !!P, H: ltMap(hm.shots, hck), P: P, nPpAll: ppAll.length };
       } catch (e) { m.lt2 = null; m.lt2Err = String(e && e.message || e).slice(0, 80); }
     }
     m.v3 = { merge: Math.round(t1 - t0), pp: Math.round(now() - t2) };

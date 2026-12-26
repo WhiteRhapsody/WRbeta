@@ -67,7 +67,34 @@
         r.why.push(q.triWhy || 'Yfill'); r.status = 'near'; r.lt = 'lt:' + (q.triWhy || 'Yfill');
         r.missing = false; r.miss = []; r.orange = false; return;
       }
-      if (q.triR) { r.status = 'bad'; r.lt = 'lt:R'; r.why = ['lt:R']; r.missing = !(q && q.dec != null && isFinite(q.dec)); r.orange = false; r.triConf = null; }
+      if (q.triR) { r.status = 'bad'; r.lt = 'lt:R'; r.why = ['lt:R']; r.missing = !(q && q.dec != null && isFinite(q.dec)); r.orange = false; r.triConf = null; return; }
+      // v4.7.6 U1（預設關門）：三引擎合併已執行但該未編輯列沒有任何 tri 標記時，禁止沿用舊單引擎 ok 亮綠
+      if (m.cbInfo && m.cbInfo.on && !q.okd && r.status === 'ok') {
+        r.status = 'near'; r.lt = 'lt:YnoTri'; r.triConf = null;
+        r.why = (r.why || []).filter(function (w) { return w !== 'lt:YnoTri'; }).concat(['lt:YnoTri']);
+      }
+    });
+    // v4.7.6 U2（表級重複發號終檢）＋ U3（最終 ISSF 物理自洽終檢）：未編輯／未確認列若撞號或分數座標對不上，絕不可亮綠
+    var nCnt = {};
+    m.shots.forEach(function (q) {
+      if (!q || q.n == null) return;
+      var kn = (q.sighter ? 'Q' : 'M') + q.n;
+      nCnt[kn] = (nCnt[kn] || 0) + 1;
+    });
+    var hasBMCore = !!(m.targetId && window.BMCore && window.BMCore.TARGETS && window.BMCore.TARGETS[m.targetId]);
+    ck.rows.forEach(function (r) {
+      var q = m.shots[r.i];
+      if (!q || q.ed || q.okd || r.status !== 'ok') return;
+      var kn = q.n != null ? (q.sighter ? 'Q' : 'M') + q.n : null;
+      if (kn && nCnt[kn] > 1) {
+        r.status = 'near'; r.lt = 'lt:YdupN'; r.triConf = null;
+        r.why = (r.why || []).filter(function (w) { return w !== 'lt:YdupN'; }).concat(['lt:YdupN']);
+        return;
+      }
+      if (hasBMCore && !soloFit({ d: q.dec, in: !!q.inner, x: q.x, y: q.y }, m.targetId)) {
+        r.status = 'near'; r.lt = 'lt:Yfit'; r.triConf = null;
+        r.why = (r.why || []).filter(function (w) { return w !== 'lt:Yfit'; }).concat(['lt:Yfit']);
+      }
     });
     var red = 0;
     ck.rows.forEach(function (r) {
@@ -175,7 +202,9 @@
   function fromLt2(M, k) {
     if (!M || !M[k]) return { a: null, dup: false };
     var a = M[k];
-    return { a: { d: a.d, in: !!a.in, t: a.t || '', x: a.x, y: a.y }, dup: !!(a.dup && a.dup.length) };
+    var out = { d: a.d, in: !!a.in, t: a.t || '', x: a.x, y: a.y };
+    if (a.sf) out.sf = 1;
+    return { a: out, dup: !!(a.dup && a.dup.length) };
   }
   function fromCbShot(c) {
     var T = Tri();
@@ -197,15 +226,25 @@
   // 把三個引擎的獨立燈號對齊後，交給 mergeEngineLights（規則只寫在那一個函式）
   function cbMerge(m, cb) {
     var T = Tri();
-    var info = { on: 1, g: 0, y: 0, r: 0, conf100: 0, conf66: 0, conf33: 0, mis: 0, add: 0, skipDup: 0, hawkG: 0, ppG: 0, cbG: 0 };
+    var info = { on: 1, g: 0, y: 0, r: 0, conf100: 0, conf66: 0, conf33: 0, mis: 0, add: 0, skipDup: 0, pnGuard: 0, hawkG: 0, ppG: 0, cbG: 0 };
     m.cbInfo = info;
     var tid = m.targetId;
     var H = m.lt2 && m.lt2.H, P = m.lt2 && m.lt2.P;
-    var nUsed = { Q: {}, M: {} }, tUsed = {}, hy = {}, dupRow = {};
+    var nUsed = { Q: {}, M: {} }, tUsed = {}, byPn = {}, byN = {}, dupRow = {}, dupN = {};
     m.shots.forEach(function (q, i) {
-      var pn = q.pn != null ? q.pn : q.n, k = cbKey(q.sighter, pn);
-      if (hy[k] != null) dupRow[k] = 1; hy[k] = i;
-      if (q.n != null) nUsed[q.sighter ? 'Q' : 'M'][q.n] = 1; if (q.t) tUsed[q.t] = 1;
+      var pn = q.pn != null ? q.pn : q.n;
+      if (pn != null) {
+        var k = cbKey(q.sighter, pn);
+        (byPn[k] = byPn[k] || []).push(i);
+        if (byPn[k].length > 1) dupRow[k] = 1;
+      }
+      if (q.n != null) {
+        var kn = cbKey(q.sighter, q.n);
+        (byN[kn] = byN[kn] || []).push(i);
+        if (byN[kn].length > 1) dupN[kn] = 1;
+        nUsed[q.sighter ? 'Q' : 'M'][q.n] = 1;
+      }
+      if (q.t) tUsed[q.t] = 1;
     });
     var cbm = {}, dupC = {};
     (cb && cb.shots || []).forEach(function (c) {
@@ -213,7 +252,7 @@
       var k = cbKey(c.s, pn); if (cbm[k]) dupC[k] = 1; cbm[k] = c;
     });
     var keys = {};
-    Object.keys(hy).forEach(function (x) { keys[x] = 1; });
+    Object.keys(byPn).forEach(function (x) { keys[x] = 1; });
     Object.keys(cbm).forEach(function (x) { keys[x] = 1; });
     [H, P].forEach(function (M) {
       if (!M) return;
@@ -224,8 +263,8 @@
     // rd/side-index（White 多次指定：側邊索引決定總發數、對齊每一發）：索引上的列都要出現；索引沒有的列任何引擎都不能綠
     var IXa = window.WRSiusIndex, ix = IXa && m.sideIndex && m.sideIndex.rows && m.sideIndex.rows.length ? m.sideIndex : null, drop = {};
     if (ix) { info.ix = { sure: !!ix.sure, nS: ix.nSighter, nM: ix.nMatch, out: 0, weak: 0, drop: 0, addY: 0, addR: 0 }; ix.rows.forEach(function (r) { if (r.why === 'gap' || r.why === 'gapDrift') return; keys[cbKey(r.s, r.n)] = 1; }); }
-    var adds = [];
-    Object.keys(keys).forEach(function (k) {
+
+    function evalKey(k) {
       var sighter = k.charAt(0) === 'Q', pn = k.slice(1), lk = lt2Key(sighter, pn);
       var h = fromLt2(H, lk), p = fromLt2(P, lk), c = cbm[k] ? fromCbShot(cbm[k]) : { a: null, dup: !!dupC[k], lt: 'r' };
       if (dupC[k]) c.dup = true;
@@ -243,43 +282,104 @@
       else info.r++;
       if (mrg.conf === 100) info.conf100++; else if (mrg.conf === 66) info.conf66++; else if (mrg.conf === 33) info.conf33++;
       if (mrg.why === 'Ymis') info.mis++;
-      var i = hy[k];
-      if (i == null) {
-        if (gk === 'out') return;
-        // 只有共識綠才新增列，避免單一引擎改總發數；索引上「確有影像來源」的列例外：照讀值給黃，都沒讀到給紅（不為無來源 gap／大斷層漂移補空紅格）
-        var ixRow = ix ? IXa.has(ix, sighter, pn) : null;
-        var ixHasImg = !!(ixRow && ixRow.why !== 'gap' && ixRow.why !== 'gapDrift' && (!ixRow.src || ixRow.src.length > 0));
-        var byIx = !!gk && ixHasImg && !(mrg.status === 'ok' && mrg.use);
-        if (!byIx && (mrg.status !== 'ok' || !mrg.use)) return;
-        var src = cbm[k] || {};
-        var sec = sighter ? 'Q' : 'M', n = src.n != null ? src.n : +pn;
-        if (dupRow[k] || nUsed[sec][n] || (mrg.use && mrg.use.t && tUsed[mrg.use.t])) {
-          if (!gk || dupRow[k]) { info.skipDup++; return; }
-          // 索引說這一發存在，但發序或時間跟已有的列撞到：照樣列出、最多黃（不讓少一發卻沒提示）
-          if (mrg.status === 'ok') { mrg.status = 'near'; mrg.why = 'Yix'; mrg.conf = null; } info.ix.dupAdd = (info.ix.dupAdd || 0) + 1; byIx = true;
-        }
-        nUsed[sec][n] = 1; if (mrg.use && mrg.use.t) tUsed[mrg.use.t] = 1;
-        var q2 = { n: n, sighter: sighter, dec: null, inner: false, t: '', x: null, y: null, ocr: { reads: 0, conflict: [], missing: false }, cbAdd: 1 };
-        if (String(pn) !== String(n)) q2.pn = isNaN(+pn) ? pn : +pn;
-        if (mrg.use) putSnap(q2, mrg.use); else q2.ocr.missing = true;
-        q2.ixAdd = byIx ? 1 : 0; if (byIx) info.ix[mrg.use && mrg.status !== 'bad' ? 'addY' : 'addR']++;
-        applyTri(q2, mrg);
-        adds.push(q2); info.add++; return;
+      return { sighter: sighter, pn: pn, h: h, p: p, c: c, gk: gk, mrg: mrg };
+    }
+
+    var evalMap = {};
+    Object.keys(keys).forEach(function (k) { evalMap[k] = evalKey(k); });
+
+    function demoteMrg(baseMrg, why) {
+      var emptySrc = { hawk: { a: null, lt: 'r', dup: false }, pp: { a: null, lt: 'r', dup: false }, cb: { a: null, lt: 'r', dup: false } };
+      return {
+        status: baseMrg && baseMrg.status === 'bad' ? 'bad' : 'near',
+        use: null,
+        conf: null,
+        tMark: false,
+        why: why,
+        src: baseMrg ? baseMrg.src : emptySrc
+      };
+    }
+
+    // v4.7.6 M1/M2/M3：遍歷 m.shots 每一列，確保全列顯式定燈、絕不因 dupRow 留空放行舊綠
+    m.shots.forEach(function (q, i) {
+      var pn = q.pn != null ? q.pn : q.n;
+      var k = pn != null ? cbKey(q.sighter, pn) : null;
+      var kn = q.n != null ? cbKey(q.sighter, q.n) : null;
+      var ev = k ? evalMap[k] : null;
+      var mrg = ev ? ev.mrg : null;
+
+      // M2：無鍵、同 pn 重複、或同 (sighter, n) 重複 → 一律降非綠且不覆寫原列
+      if (!k || dupRow[k] || (kn && dupN[kn])) {
+        if (dupRow[k] || (kn && dupN[kn])) info.skipDup++;
+        applyTri(q, demoteMrg(mrg, !k ? 'YnoKey' : dupRow[k] ? 'YdupPn' : 'YdupN'));
+        return;
       }
-      if (dupRow[k]) { info.skipDup++; return; }
-      var q = m.shots[i];
-      if (gk === 'out' && ix.sure && !q.ed) { drop[i] = IXa.packDropped(q, h, p, c); info.ix.drop++; return; } // 索引確定沒有這一列：不列出（記在 m.ixDropped，含各引擎讀值）
+
+      // M3：pn !== n 錯位防護
+      if (q.pn != null && q.n != null && Number(q.pn) !== Number(q.n)) {
+        if (!q.sighter) {
+          info.pnGuard++;
+          applyTri(q, demoteMrg(mrg, 'YpnMismatch'));
+          return;
+        }
+        // 試射：若同區已有他列的 n === Number(q.pn)（跨佔），必為錯位 → 降黃且不覆寫
+        var clashK = cbKey(true, Number(q.pn));
+        if (byN[clashK] && byN[clashK].length > 0) {
+          info.pnGuard++;
+          applyTri(q, demoteMrg(mrg, 'YpnClash'));
+          return;
+        }
+        // 試射單段跳號：禁止盲覆寫，須原列讀值已與共識值一致才可放行綠燈
+        var curSnap = { d: q.dec == null ? null : q.dec, in: !!q.inner, t: q.t || '', x: q.x == null ? null : q.x, y: q.y == null ? null : q.y };
+        var anchored = !!(mrg && mrg.status === 'ok' && mrg.use && T.sameVal(curSnap, mrg.use) && (!curSnap.t || !mrg.use.t || curSnap.t === mrg.use.t));
+        if (!anchored) {
+          info.pnGuard++;
+          applyTri(q, demoteMrg(mrg, 'YpnShift'));
+          return;
+        }
+        applyTri(q, mrg);
+        return;
+      }
+
+      if (ev.gk === 'out' && ix.sure && !q.ed) { drop[i] = IXa.packDropped(q, ev.h, ev.p, ev.c); info.ix.drop++; return; } // 索引確定沒有這一列：不列出（記在 m.ixDropped，含各引擎讀值）
       if (mrg.status === 'ok' && mrg.use) putSnap(q, mrg.use);
       else if (mrg.status === 'near' && mrg.why === 'Y33' && mrg.use) putSnap(q, mrg.use);
       else if (mrg.status === 'near' && mrg.use && (q.dec == null || q.x == null || q.y == null)) putSnap(q, mrg.use);
       applyTri(q, mrg);
     });
+
+    // 補列：只補 m.shots 尚未出現的鍵，且檢查不與既有 (sighter, n) 撞號
+    var adds = [];
+    Object.keys(keys).forEach(function (k) {
+      if (byPn[k] && byPn[k].length) return;
+      var ev = evalMap[k], sighter = ev.sighter, pn = ev.pn, gk = ev.gk, mrg = ev.mrg;
+      if (gk === 'out') return;
+      var ixRow = ix ? IXa.has(ix, sighter, pn) : null;
+      var ixHasImg = !!(ixRow && ixRow.why !== 'gap' && ixRow.why !== 'gapDrift' && (!ixRow.src || ixRow.src.length > 0));
+      var byIx = !!gk && ixHasImg && !(mrg.status === 'ok' && mrg.use);
+      if (!byIx && (mrg.status !== 'ok' || !mrg.use)) return;
+      var src = cbm[k] || {};
+      var sec = sighter ? 'Q' : 'M', n = src.n != null ? src.n : +pn;
+      var knAdd = cbKey(sighter, n);
+      if (dupRow[k] || byN[knAdd] || nUsed[sec][n] || (mrg.use && mrg.use.t && tUsed[mrg.use.t])) {
+        if (!gk || dupRow[k] || byN[knAdd]) { info.skipDup++; return; }
+        if (mrg.status === 'ok') { mrg.status = 'near'; mrg.why = 'Yix'; mrg.conf = null; } info.ix.dupAdd = (info.ix.dupAdd || 0) + 1; byIx = true;
+      }
+      nUsed[sec][n] = 1; byN[knAdd] = [-1]; if (mrg.use && mrg.use.t) tUsed[mrg.use.t] = 1;
+      var q2 = { n: n, sighter: sighter, dec: null, inner: false, t: '', x: null, y: null, ocr: { reads: 0, conflict: [], missing: false }, cbAdd: 1 };
+      if (String(pn) !== String(n)) q2.pn = isNaN(+pn) ? pn : +pn;
+      if (mrg.use) putSnap(q2, mrg.use); else q2.ocr.missing = true;
+      q2.ixAdd = byIx ? 1 : 0; if (byIx) info.ix[mrg.use && mrg.status !== 'bad' ? 'addY' : 'addR']++;
+      applyTri(q2, mrg);
+      adds.push(q2); info.add++;
+    });
+
     if (ix) { m.ixDropped = m.shots.map(function (q, i) { return drop[i]; }).filter(Boolean); m.shots = m.shots.filter(function (q, i) { return !drop[i]; }); }
     if (adds.length) {
       m.shots = m.shots.concat(adds);
       var sg = m.shots.filter(function (q) { return q.sighter; }), mt = m.shots.filter(function (q) { return !q.sighter; });
-      var byN = function (a, b) { return (a.n == null ? 1e9 : a.n) - (b.n == null ? 1e9 : b.n); };
-      m.shots = sg.sort(byN).concat(mt.sort(byN));
+      var sortByN = function (a, b) { return (a.n == null ? 1e9 : a.n) - (b.n == null ? 1e9 : b.n); };
+      m.shots = sg.sort(sortByN).concat(mt.sort(sortByN));
     }
     return m;
   }
