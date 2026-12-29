@@ -918,3 +918,28 @@ body.mt-flash::after{content:"";position:fixed;inset:0;pointer-events:none;z-ind
 @keyframes mtFlash{0%{opacity:.35}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){body.mt-flash::after{animation:none;opacity:.18}}
 body:not(.lite).nav-a .wr-nav button span{font-size:10.5px;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Makoto receipt review, using the existing theme tokens. */
+.sius-mk-more{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:6px;overflow-wrap:anywhere}
+.sius-mk-more .sius-tglb{min-height:44px;min-width:44px}
+.sius-mk-more small{font-variant-numeric:tabular-nums}
+#siusEdit.sius-edit.compact.mk-edit{max-height:63vh;max-height:min(66dvh,400px)}
+#siusEdit.compact.mk-edit .sius-fs input{min-width:0;min-height:44px;font-size:16px}
+#siusEdit.compact.mk-edit .sius-ea button,#siusEdit.compact.mk-edit .sius-tglb{min-height:44px;height:auto;white-space:normal;overflow-wrap:anywhere}
+#siusEdit.compact.mk-edit .sius-ea{grid-template-columns:minmax(0,1.35fr) minmax(0,.85fr)}
+#siusEdit.compact.mk-edit .sius-eh{overflow-wrap:anywhere;flex-wrap:wrap}
+#siusEdit.compact.mk-edit .sius-eh b{max-width:100%}
+#siusEdit.compact.mk-edit .sius-f{min-width:0}
+#siusEdit.compact.mk-edit .sius-f.bad input{color:#441b1e}
+#siusEdit.compact.mk-edit .sius-mk-more .sius-tglb[aria-checked=false]{background:var(--w-popBg,#fff);color:var(--w-popTx,#17202e);border:1px solid currentColor}
+#siusEdit.compact.mk-edit .sius-mk-more .sius-tglb[aria-checked=true]{background:#16202b;color:#fff;border:1px solid currentColor}
+#siusMkCrop[hidden]{display:none!important}
+#siusMkCrop{display:block;overflow:auto;padding:3px;border:1px solid var(--w-popBd,currentColor);border-radius:8px;background:none;width:100%;min-height:44px;max-height:115px;touch-action:pan-x pan-y;margin-top:5px}
+#siusMkCrop canvas{display:block;height:auto;width:100%;max-width:none}
+#siusMkCrop.zoom canvas{width:210%}
+#siusMkNoStar{color:var(--w-popTx,inherit);background:var(--w-popBg,transparent);border:1px solid currentColor;border-radius:10px;padding-inline:8px;min-height:44px;font:inherit}
+@media(max-width:390px){#siusEdit.compact.mk-edit .sius-fs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#siusEng[hidden]{display:none!important}
+/* Bound the horizontal rail to the 10px page gutter, retaining card width. */
+#siusRoot:not(.v) .x-rail{margin-inline:-10px;padding-inline:20px}
+@media(max-width:360px){#siusRoot:not(.v) .x-rail{padding-inline:12px}}

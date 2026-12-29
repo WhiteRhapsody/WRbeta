@@ -26,9 +26,9 @@
   function f2(v) { return (Math.round(v * 100) / 100).toFixed(2); }
   function V3() { return window.WRSiusV3 || null; }
   function XC() { return window.WRSiusXCore || null; }
-  function CHK0(m) { return V3() && XC() ? V3().check(m) : S.check(m); }
+  function CHK0(m) { return m && m.mk ? S.check(m) : V3() && XC() ? V3().check(m) : S.check(m); }
   function CHK(m) { return uiLights(m, CHK0(m)); }
-  function PROB(m, ck) { var p = V3() && XC() ? V3().problems(m, ck) : S.problems(m, ck); return (p || []).map(function (x) { return x.type === 'row' ? x : { type: x.type, k: x.k, lv: x.lv === 'bad' && !softS(x, ck) ? 'bad' : 'near' }; }); }
+  function PROB(m, ck) { var p = m && m.mk ? S.problems(m, ck) : V3() && XC() ? V3().problems(m, ck) : S.problems(m, ck); return (p || []).map(function (x) { return x.type === 'row' ? x : { type: x.type, k: x.k, lv: x.lv === 'bad' && !softS(x, ck) ? 'bad' : 'near' }; }); }
   function softS(x, ck) { var s = x.type === 'sub' ? ck.series[x.k] : ck.total; return !s || !!s.soft; }
   /* v3.4.7 第 26 項（White 2026-11-27 規則；2026-12-05 組長 15:19 定）：畫面與存檔看到的燈號。
    *   紅燈只留給「沒有分數的發」（整行／單行沒讀到）和「缺發」（那組有印小計、但讀到不足 10 發）。
@@ -36,8 +36,21 @@
    *   引擎內部（V3.check：決定補讀、備援）完全不動，只在這一層轉換。
    *   小計反推的建議值（ocr.subSuggest）只顯示、不當讀到的分數；White 原封照收建議值（q.subAcc）時，
    *   不拿那組小計回頭把同組其他發升綠：其他發照「那發還沒填」時的燈號。 */
+  function mkUnavailable(ck) {
+    (ck.rows || []).forEach(function (r) {
+      if (!r) return;
+      if (r.status === 'ok') r.status = 'near';
+      r.lt = 'lt:mkUnavailable'; r.why = ['mkUnavailable']; r.orange = false; r.triConf = null;
+    });
+    ck.mkUnavailable = 1;
+  }
   function uiLights(m, ck) {
     if (!ck || !ck.rows || !m) return ck;
+    if (m.mk) {
+      // 雙子 PR #54 第 1 則：Makoto 紀錄但橋接模組缺失時，不可沿用 S.check 的舊燈號；一律降成需核對（黃燈），不亮綠。
+      if (window.WRSiusMakoto && typeof window.WRSiusMakoto.apply === 'function') window.WRSiusMakoto.apply(m, ck);
+      else mkUnavailable(ck);
+    } else {
     var acc = m.shots.some(function (q) { return q && q.subAcc; });
     if (acc) {
       try {
@@ -75,6 +88,8 @@
       }
     });
     // v4.7.6 U2（表級重複發號終檢）＋ U3（最終 ISSF 物理自洽終檢）：未編輯／未確認列若撞號或分數座標對不上，絕不可亮綠
+    }
+    // Keep the original duplicate number and independent consistency vetoes.
     var nCnt = {};
     m.shots.forEach(function (q) {
       if (!q || q.n == null) return;
@@ -125,7 +140,7 @@
     if (isTP(m.targetId)) ck = TP().lights(m, ck); // v4.1.0：50 米步槍三姿一律保守——沒開放前不會有綠燈（錯綠＝0）
     return ck;
   }
-  function stopAll() { if (V3()) try { V3().stop(); } catch (e) {} if (CB()) try { CB().stop(true); } catch (e) {} }
+  function stopAll() { if (st && st.mkJob && st.abort) st.abort(); if (V3()) try { V3().stop(); } catch (e) {} if (CB()) try { CB().stop(true); } catch (e) {} }
   /* v3.7.1（White 2026-12-07 22:10 定案）：鷹眼、槳、碳各自出燈、平行跑。合併規則在 WRSiusTriLights.mergeEngineLights（可整段替換）。
    *   兩個以上亮綠且讀值一樣（分數、X、Y、內十；區段＋發序對齊）才綠，可標 66%（3 中 2）或 100%（3 綠）；時間不同只打現行時鐘記號。
    *   只有一個綠＝黃（33%）；只有一個引擎讀到的列不綠；兩個綠但值不同＝黃；沒有綠照現行黃／紅。
@@ -437,9 +452,11 @@
     build(); if (!st) fresh();
     if (st.busy || st.recId) return;
     fs.forEach(function (f) { st.files.push(f); try { st.urls.push(URL.createObjectURL(f)); } catch (e) { st.urls.push(''); } });
+    if (tpRec()) {
     if (window.WRSiusX && WRSiusX.prewarmFiles) try { WRSiusX.prewarmFiles(fs); } catch (e) {}
     if (window.WRSiusPP && WRSiusPP.warm) try { WRSiusPP.warm(); } catch (e) {}
     if (CB() && CB().warm) try { CB().warm(cbDirs()); } catch (e) {} // v3.7.1：碳引擎模型（約 15 MB）也先載
+    }
     st.sel = null; xbHoldOn(); render();
     toast(wrT('sius.queued', [st.files.length - (st.nDone || 0)]), 2600);
   }
@@ -476,7 +493,7 @@
     $('siusClear').onclick = function () { if (!st || st.busy) return; ask(wrT('sius.clear_q'), function () { fresh(); render(); }); }; // v3.0.2：垃圾桶＝清除這次資料（先確認）
     $('siusScrim').onclick = function () { if (!st) return; st.sel = null; render(); }; // v3.0.2：點外面收回
     $('siusNew').onclick = function () { if (st && st.model && !st.recId && !st.saved) ask(wrT('sius.new_q'), function () { fresh(); render(); }); else { fresh(); render(); } };
-    $('siusTg').querySelectorAll('button').forEach(function (b) { b.onclick = function () { if (st.busy) return; st.tgUser = b.dataset.v; if (st.model) { st.model.targetId = b.dataset.v; st.model.gun.unverified = unvOf(b.dataset.v); } recheck(); }; });
+    $('siusTg').querySelectorAll('button').forEach(function (b) { b.onclick = function () { if (st.busy || mkSwitch(b.dataset.v)) return; st.tgUser = b.dataset.v; if (st.model) { st.model.targetId = b.dataset.v; st.model.gun.unverified = unvOf(b.dataset.v); } recheck(); }; });
     $('siusPrev').onclick = function () { step(-1); }; $('siusNext').onclick = function () { step(1); };
     $('siusSave').onclick = function () { save(); };
     $('siusFixRed').onclick = function () { openRed(); };
@@ -488,15 +505,18 @@
   function open(rec) {
     build(); fresh();
     if (rec) {
-      st.model = S.fromRecord(rec); st.recId = rec.id; st.tgUser = rec.targetId;
-      var si = rec.sius || {}; if (si.athlete) st.model.athlete = si.athlete; if (si.lane) st.model.lane = si.lane; if (si.rep) st.rep0 = si.rep;
+      st.model = S.fromRecord(rec);
+      // 雙子 PR #54 第 5 則：還原失敗（無效模型）就不當成已開啟的紀錄。
+      if (window.WRSiusMakoto && !window.WRSiusMakoto.restore(st.model, rec)) st.model = null;
+      if (st.model) { st.recId = rec.id; st.tgUser = rec.targetId; }
+      var si = rec.sius || {}; if (st.model && si.athlete) st.model.athlete = si.athlete; if (st.model && si.lane) st.model.lane = si.lane; if (st.model && si.rep) st.rep0 = si.rep;
     }
     if (App.curTab !== 'sius') App.showTab('sius'); else recheck();
     window.scrollTo(0, 0);
   }
   function close() { if (st && st.busy) { st.cancel = true; stopAll(); } if (App.curTab === 'sius') App.showTab('analysis'); }
   function recheck() { if (!st) fresh(); var rdR0 = (window.performance && performance.now) ? performance.now() : Date.now(); st.ck = st.model ? CHK(st.model) : null; try { if (window.__rdLog && window.__rdLog.cur) { var rdC = window.__rdLog.cur; (rdC.spans = rdC.spans || []).push({ name: 'appRecheck', t0: Math.round(rdR0), t1: Math.round(performance.now()), ms: Math.round(performance.now() - rdR0) }); rdC.recheckEnd = Math.round(performance.now()); } } catch (e) {} render(); }
-  App.renderSius = function () { build(); if (window.WRSiusX && WRSiusX.warm) try { WRSiusX.warm(); } catch (e) {} if (!st) fresh(); recheck(); };
+  App.renderSius = function () { build(); if (st && tpRec() && window.WRSiusX && WRSiusX.warm) try { WRSiusX.warm(); } catch (e) {} if (!st) fresh(); recheck(); };
 
   /* ---------- 照片 → v3.0 beta 引擎（M6b＋補漏）→ 合併 ---------- */
   function addFiles(fs) {
@@ -504,7 +524,12 @@
     if (st.busy || st.recId) return;
     if (fs) fs.forEach(function (f) { st.files.push(f); try { st.urls.push(URL.createObjectURL(f)); } catch (e) { st.urls.push(''); } });
     var base = st.nDone || 0; fs = st.files.slice(base); if (!fs.length) return;
-    st.busy = true; st.cancel = false; st.sel = null; engReset(st); render(); prog(0.02, 'load');
+    st.busy = true; st.cancel = false; st.sel = null;
+    var is3p = isTP(st.tgUser || defTg());
+    $('siusEng').hidden = !is3p;
+    if (is3p) engReset(st); else st.eng = null;
+    render();
+    if (is3p) prog(0.02, 'load');
     var my = st, opt = {
       imgBase: base, targetId: st.tgUser || undefined, prior: st.passes.slice(),
       cancelled: function () { return my.cancel || st !== my; },
@@ -512,6 +537,8 @@
       onPPState: function (k, p) { engSet(my, 'pp', p, k === 'run' ? 'run' : k === 'done' ? 'done' : k === 'fail' ? 'fail' : null); }
     };
     var R3 = tpRec(); if (R3) { run3P(R3, my, opt); return; } // v4.1.0：三姿單＋研發模組已交付 → 交給三姿辨識（不跑 10 米三引擎）
+    if (!is3p) { runMakoto(my); return; }
+    // Retain the legacy reader for three-position installs without the plug-in.
     var eng = V3() && window.WRSiusX ? V3() : null; // v3.6.0：老眼（WRSiusOCR）拿掉，沒有主引擎就不能讀
     if (!eng) { done(new Error('OCR')); return; }
     var fin = false; my.abort = function () { done({ cancel: true }); };
@@ -575,6 +602,125 @@
   }
   /* v4.1.0 研發模組接口：三姿小白單辨識（WR3P.register('sius', impl)；impl.run(files, opt) → Promise<model>，格式見 threepos.js 開頭）。
    * 使用者選了 50 米步槍三姿（或分析頁目前就是 50 米）才走這條；讀完照樣套使用者改過的地方、照樣過 uiLights → WR3P.lights（保守黃燈）。 */
+  /* Makoto.1 只讀一張實體成績單的 10m 印刷列。三姿及舊紀錄維持原路。 */
+  function mkNotice(m) {
+    var codes = m.mk.warnings || [], rows = [];
+    if (m.mk.retake.length) rows.push(wrT('sius.mk_retake', [m.mk.retake.join(LSEP())]));
+    if (codes.indexOf('duplicatePhotos') >= 0) rows.push(wrT('sius.mk_repeat'));
+    if (codes.indexOf('checkTotals') >= 0 || codes.indexOf('unpairedControls') >= 0) rows.push(wrT('sius.mk_totals'));
+    if (codes.indexOf('retake') >= 0 && !m.mk.retake.length) rows.push(wrT('sius.mk_quality'));
+    return rows.length ? '<div class="sius-xmiss" role="note"><small>' + esc(rows.join(' ')) + '</small></div>' : '';
+  }
+  function mkLabel(v) { return Object.is(v, -0) ? '-0.00' : f2(v); }
+  // The row preview is transient. No bitmap or URL is added to the record.
+  function mkShowSource(q) {
+    var btn = $('siusMkCrop'), region = q.mk && q.mk.region;
+    if (!btn || !region || !st || !st.urls[region.photo]) return;
+    var canvas = btn.querySelector('canvas'), img = new Image(), owner = st;
+    var url = owner.urls[region.photo], box = region.bbox;
+    if (!Array.isArray(box) || box.length !== 4 || !box.every(Number.isFinite)) return;
+    var x = Math.max(0, Math.floor(box[0])), y = Math.max(0, Math.floor(box[1]));
+    var w = Math.min(region.width, Math.ceil(box[2])) - x, h = Math.min(region.height, Math.ceil(box[3])) - y;
+    if (w <= 0 || h <= 0) return;
+    img.onload = function () {
+      if (st !== owner || !btn.isConnected || owner.urls[region.photo] !== url ||
+          img.naturalWidth !== region.width || img.naturalHeight !== region.height) return;
+      var top = Math.max(0, Math.floor(y-h*.18)), btm = Math.min(region.height, Math.ceil(y+h*1.18));
+      var scale = Math.min(1,1800/w,360/(btm-top));
+      canvas.width = Math.max(1,Math.round(w*scale));
+      canvas.height = Math.max(1,Math.round((btm-top)*scale));
+      var ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.drawImage(img,x,top,w,btm-top,0,0,canvas.width,canvas.height);
+      btn.hidden = false;
+      btn.onclick = function () {
+        var zoom = btn.classList.toggle('zoom');
+        btn.setAttribute('aria-pressed',String(zoom));
+        void btn.scrollWidth;
+        btn.scrollLeft = zoom ? Math.max(0,(btn.scrollWidth-btn.clientWidth)/2) : 0;
+      };
+    };
+    img.src = url;
+  }
+  function mkCleanNumber(value, places) {
+    var s = String(value).trim().replace(/,/g,'.').replace(/[−–—]/g,'-');
+    if (!/^-?\d+(?:\.\d{1,2})?$/.test(s) || s.indexOf('.')>=0 && s.split('.')[1].length>places) return null;
+    return num(s);
+  }
+  function mkRedScore(value, integer) {
+    var s = String(value).trim(), inner = /\*$/.test(s);
+    var d = mkCleanNumber(s.replace(/\*$/,'').trim(),1);
+    if (d == null || d<0 || d>10.9 || integer && !Number.isInteger(d)) return null;
+    return {dec:d,inner:inner};
+  }
+  function runMakoto(my) {
+    var job, previous = { model:my.model, ck:my.ck, nDone:my.nDone, timing:my.timing, cur:my.cur };
+    var begin = performance.now(), fileCount = my.files.length;
+    function current() { return st === my && my.mkJob === job && !my.cancel; }
+    function progress(e) {
+      if (!current()) return;
+      var done = Math.max(0, Math.min(fileCount, e.done || 0));
+      $('siusPbar').style.width = (e.phase === 'check' ? 96 : Math.round(90 * done / fileCount)) + '%';
+      $('siusPtx').textContent = e.phase === 'check' ? wrT('sius.mk_check') : wrT('sius.mk_progress', [done, fileCount]);
+    }
+    function release() {
+      my.mkJob = null; my.eng = null; my.abort = null; my.busy = false;
+    }
+    function failed(e) {
+      if (st !== my || my.mkJob !== job) return;
+      var cancelled = e && e.code === 'cancelled' || my.cancel;
+      release();
+      Object.assign(my, previous); render();
+      if (cancelled) { toast(wrT('sius.cancelled'), 2400); return; }
+      var code = e && e.code;
+      var msg = code === 'input' && Number.isInteger(e.photo) ? wrT('sius.mk_bad_input', [e.photo+1]) :
+        code === 'unreadable' ? wrT('sius.ocr_none') :
+        code === 'editing' ? wrT('sius.mk_keep_edits') :
+        code === 'capability' ? wrT('sius.mk_unsupported') :
+        code === 'integrity' || code === 'assets' ? wrT('sius.mk_missing_assets') : wrT('sius.mk_failed');
+      toast(msg, 5400);
+    }
+    my.eng = null; my.mkJob = job;
+    $('siusEng').hidden = true; progress({done:0});
+    if (!window.WRMakoto || !window.WRSiusMakoto) { failed({code:'assets'}); return; }
+    try {
+      job = window.WRMakoto.start(my.files, { progress:progress });
+      my.mkJob = job;
+      my.abort = function () { job.cancel(); failed({code:'cancelled'}); };
+    } catch (err) { failed(err); return; }
+    job.done.then(function (result) {
+      if (!current()) return;
+      var m;
+      try {
+        m = window.WRSiusMakoto.fromResult(result, my.tgUser);
+        var beforeEdits = jclone(m);
+        window.WRSiusMakoto.preserve(previous.model, applyEd(m));
+        my.ck = CHK(m); my.model = m; my.nDone = fileCount; my.cur = 0;
+        my.timing = { total:Math.round(performance.now() - begin), n:fileCount };
+        my.busy = false; render(); my.mkRaw = beforeEdits;
+      } catch (err) { failed(err); return; }
+      release();
+      var n = PROB(m, my.ck).length;
+      toast(n || result.review_required ? wrT('sius.mk_checked', [my.ck.nSighter, my.ck.nMatch]) :
+        wrT('sius.read_ok_all', [my.ck.nSighter, my.ck.nMatch]), 3600);
+      if (!my.tgUser && !my.gunAsked) askGun(); else gunFlow();
+    }, failed);
+  }
+  // The three-position ticket must be read by its own reader. Never just
+  // relabel the 10m rows after the identification dialogue.
+  function mkSwitch(g) {
+    if (g !== 'r50' || !st || !st.model || !st.model.mk) return false;
+    if (st.recId || !st.files.length || Object.keys(st.edits).length ||
+        Object.keys(st.subEd).length || st.totEd || Object.keys(st.metaEd).length) {
+      toast(wrT('sius.mk_new_session'), 4000); return true;
+    }
+    var prior = st.tgUser; st.tgUser = g;
+    var engine = tpRec();
+    if (!engine) { st.tgUser = prior; toast(wrT('sius.mk_missing_assets'), 4000); return true; }
+    st.nDone = 0; st.sel = null; st.timing = null; st.model = null; st.ck = null;
+    addFiles(null); return true;
+  }
+
   function tpRec() { var g = st.tgUser || defTg(); return isTP(g) && TP().get('sius') && typeof TP().get('sius').run === 'function' ? TP().get('sius') : null; }
   function run3P(R3, my, opt) {
     var fin = false; my.abort = function () { end({ cancel: true }); };
@@ -622,6 +768,7 @@
   function logEd(what, from, to) { if (!st) return; if (st.log.length < 400) st.log.push({ k: what, from: from == null ? null : from, to: to == null ? null : to, at: Date.now() - st.t0 }); }
   function edit(q, f, v) {
     logEd((q.n != null ? keyOf(q) : '?') + '.' + f, q[f], v);
+    if (q.mk) { q.man = 0; var mkKey = keyOf(q); (st.edits[mkKey] = st.edits[mkKey] || {}).man = 0; }
     q[f] = v; q.ed = 1; q.okd = 0; // v3.0.2：改了值就要再按一次「保存」才算綠燈
     if (f === 'dec' || f === 'inner') { q.decCalc = 0; q.decSub = 0; q.subAcc = 0; if (q.n != null) { var kd = keyOf(q); (st.edits[kd] = st.edits[kd] || {}).decCalc = 0; st.edits[kd].decSub = 0; st.edits[kd].subAcc = 0; } } // v3.4.7：自己改了分數＝不再是「照收建議值」 // v3.1.0：自己填的分數不再加底線
     if (q.ocr) { q.ocr.conflict = (q.ocr.conflict || []).filter(function (c) { return c !== f && !(f === 'inner' && c === 'dec'); }); q.ocr.missing = false; }
@@ -662,6 +809,7 @@
   }
   // 使用者選了槍種：照那個靶面重新合併（手槍只採用整數讀法）、重新核對，右上角靶種跟著換
   function pickGun(g) {
+    if (mkSwitch(g)) return;
     st.tgUser = g;
     if (st.passes.length) st.model = buildModel(st.passes, st.fbPasses); else if (st.model) { st.model.targetId = g; st.model.gun.unverified = unvOf(g); }
     st.sel = null; recheck();
@@ -776,8 +924,8 @@
     return '<div class="sius-row x-r ' + r.status + sel + (r.sighter ? ' sg' : '') + (r.missing ? ' miss' : '') + '" data-row="' + r.i + '" data-why="' + esc(whyCodes(r, q)) + '" role="listitem" tabindex="0" aria-label="' + esc(lbl) + '">' +
       '<span class="lt">' + lt + '</span><span class="n" data-f="n">' + (pnOf(q) == null ? '–' : pnOf(q)) + confHTML + '</span>' +
       '<span class="tm' + (r.tMark ? ' tmk' : cf('t')) + '" data-f="t">' + v('t', esc(q.t)) + (r.tMark ? tMarkHTML(r) : '') + '</span>' +
-      '<span class="sc' + cf('dec') + (q.decCalc || q.decSub ? ' calc' : '') + '" data-f="dec"' + (q.decCalc || q.decSub ? ' title="' + esc(wrT(q.decSub ? 'sius.why3_decsub' : 'sius.why3_deccalc')) + '"' : '') + '>' + v('dec', (q.dec == null ? '' : q.decCalc || q.decSub ? '<u>' + f1(q.dec) + '</u>' : f1(q.dec)) + (q.inner ? '*' : '') + (r.orange && r.calc ? '<small class="x-oc">' + esc(calcTx(q, r.calc)) + '</small>' : '') + (q.dec != null && !hasXY(q) ? '<small class="x-nxy">' + esc(wrT('sius.noxy_tag')) + '</small>' : '')) + '</span>' +
-      '<span class="xy' + cf('x') + '" data-f="x">' + v('x', q.x == null ? '' : f2(q.x)) + '</span><span class="xy' + cf('y') + '" data-f="y">' + v('y', q.y == null ? '' : f2(q.y)) + '</span>' +
+      '<span class="sc' + cf('dec') + (q.decCalc || q.decSub ? ' calc' : '') + '" data-f="dec"' + (q.decCalc || q.decSub ? ' title="' + esc(wrT(q.decSub ? 'sius.why3_decsub' : 'sius.why3_deccalc')) + '"' : '') + '>' + v('dec', (q.dec == null ? '' : q.decCalc || q.decSub ? '<u>' + f1(q.dec) + '</u>' : q.mk && q.decInt ? String(q.dec) : f1(q.dec)) + (q.inner ? '*' : '') + (r.orange && r.calc ? '<small class="x-oc">' + esc(calcTx(q, r.calc)) + '</small>' : '') + (q.dec != null && !hasXY(q) ? '<small class="x-nxy">' + esc(wrT('sius.noxy_tag')) + '</small>' : '')) + '</span>' +
+      '<span class="xy' + cf('x') + '" data-f="x">' + v('x', q.x == null ? '' : q.mk ? mkLabel(q.x) : f2(q.x)) + '</span><span class="xy' + cf('y') + '" data-f="y">' + v('y', q.y == null ? '' : q.mk ? mkLabel(q.y) : f2(q.y)) + '</span>' +
       '<span class="ar">' + dirCell(t, q) + '</span><span class="pe">' + PEN + '</span></div>';
   }
   function drawCard(svg, c, t) {
@@ -831,6 +979,7 @@
   function ownSt() { var O = OWN(); if (!O) return ''; if (st.ownMsg) return st.ownMsg; return !O.hasClient() ? wrT('sius.own_drive_pending') : O.connected() ? wrT('sius.own_drive_on', [O.ROOT_DIR + '/' + O.dirName()]) : wrT('sius.own_drive_off', [O.ROOT_DIR + '/' + O.dirName()]); }
   function ownMsg(t) { if (!st) return; st.ownMsg = t; var e = $('siusOwnSt'); if (e) e.textContent = t || ownSt(); }
   function rawModel() { // 引擎直接讀出來的結果（不套使用者改過的地方）
+    if (st.mkRaw) { var original = jclone(st.mkRaw); return { m:original, ck:CHK(original) }; }
     if (!st.passes.length) return { m: st.model, ck: st.ck };
     var m0 = V3() && XC() ? V3().build(st.passes, st.fbPasses || [], { targetId: st.model ? st.model.targetId : st.tgUser || undefined }, st.ppPasses || []) : S.merge(st.passes, { targetId: st.tgUser || undefined });
     if (st.model && !m0.gun.id) m0.targetId = st.model.targetId;
@@ -1043,7 +1192,7 @@
     $('siusProg').hidden = !st.busy;
     var tg = m ? m.targetId : (st.tgUser || defTg()), t = T(tg);
     $('siusTg').querySelectorAll('button').forEach(function (b) { var o = b.dataset.v === tg; b.classList.toggle('on', o); b.setAttribute('aria-checked', o ? 'true' : 'false'); b.disabled = st.busy; });
-    $('siusGun').hidden = !m;
+    $('siusGun').hidden = !m && !(st.files.length && !st.busy);
     var gn = '';
     if (m && !st.recId) gn = m.gun.id && !st.tgUser ? wrT('sius.gun_auto', [m.event || T(m.gun.id).name]) : !m.gun.id ? wrT('sius.gun_none') : '';
     $('siusGnote').textContent = gn; $('siusGnote').hidden = !gn;
@@ -1055,6 +1204,7 @@
       if (st.cur >= N) st.cur = Math.max(0, N - 1);
       var ss = S.shotShortOf ? S.shotShortOf(m) : (m.shotShort || null);
       if (ss && S.shotShortHTML) h += S.shotShortHTML(ss, esc); // v3.4.7：頂端紅字「少讀 n 發，請核對」或「無法確認發數，請核對」
+      if (m.mk) h += mkNotice(m);
       h += metaHTML(t);
       if (t.threePos && TP()) h += TP().summaryHTML(TP().splitModel(m), esc, wrT, { note: wrT('tp.sius_note') }); // v4.1.0 三姿摘要（跪／臥／立 Total、TOTAL）
       var nS = cards.filter(function (c) { return c.sighter; }).length;
@@ -1074,7 +1224,7 @@
       // 分析頁的分析（統計＋分析模塊）：全部正射／這一張
       h += '<div class="card x-ana"><div class="x-anah"><b id="siusStatsTitle"></b><div class="wr-seg mini" id="siusScope" role="radiogroup"><button type="button" role="radio" data-v="all" class="' + (st.scope === 'all' ? 'on' : '') + '">' + esc(wrT('sius.scope_all')) + '</button><button type="button" role="radio" data-v="card" class="' + (st.scope === 'card' ? 'on' : '') + '">' + esc(wrT('sius.scope_card')) + '</button></div></div><div class="stats" id="siusStats"></div></div><div id="siusMods" class="ana-mods"></div>';
       h += '<div class="card ana-prec-card x-prec"><button type="button" id="siusPrecAdd" class="wr-pill pri"><span class="pr-tx">' + esc(wrT('prec.add')) + '</span></button></div>'; // v3.8.0 新增至個人紀錄
-      if (st.timing) h += '<p class="sius-time" id="siusTime">' + esc(timingTx(st.timing)) + '</p>';
+      if (st.timing) h += '<p class="sius-time" id="siusTime">' + esc(m.mk ? wrT('sius.mk_time', [st.timing.n, (st.timing.total / 1000).toFixed(1)]) : timingTx(st.timing)) + '</p>';
       h += '<p class="sius-foot">' + esc(wrT('sius.foot')) + '</p>';
     }
     root.classList.toggle('v', view === 'v'); root.classList.toggle('h', view !== 'v');
@@ -1102,8 +1252,11 @@
   /* v3.8.0 個人紀錄用：這張小白單的正式發（不含試射、要有座標）成績；分數用跟上面「總分」同一套（C.scoreShot） */
   function siusSummary() {
     var m = st && st.model; if (!m || st.busy) return null;
+    // 雙子 PR #54 第 2 則：Makoto 紀錄缺整組核對資料（st.ck 或 rows）時不產生摘要，避免把未核對的列算進總分。
+    if (!Array.isArray(m.shots)) return null;
+    if (m.mk && (!st.ck || !Array.isArray(st.ck.rows))) return null;
     var t = T(m.targetId), n = 0, tot = 0, dec = 0, sig = [];
-    m.shots.forEach(function (q) { if (q.sighter || !hasXY(q)) return; var sc = C.scoreShot(t, +q.x, +q.y); n++; tot += sc.ring; dec += sc.dec; if (sig.length < 6) sig.push(Math.round(+q.x * 100) + ',' + Math.round(+q.y * 100)); });
+    m.shots.forEach(function (q, i) { if (!q) return; if (q.sighter || !hasXY(q) || (m.mk && (q.unc || !st.ck.rows[i] || st.ck.rows[i].status === 'bad'))) return; var sc = C.scoreShot(t, +q.x, +q.y); n++; tot += sc.ring; dec += sc.dec; if (sig.length < 6) sig.push(Math.round(+q.x * 100) + ',' + Math.round(+q.y * 100)); });
     if (!n) return null;
     dec = Math.round(dec * 10) / 10;
     return { id: st.recId || '', sig: (m.date || '') + '|' + sig.join(';'), targetId: t.id, n: n, total: tot, totalDec: dec, avgDec: dec / n, date: m.date || new Date(), name: m.event || '' };
@@ -1217,6 +1370,8 @@
     return why0(r, q);
   }
   function why0(r, q) {
+    // 雙子 PR #54 第 3 則：缺模組時明示暫時無法核對，不套用舊引擎原因文字。
+    if (q && q.mk) return window.WRSiusMakoto && typeof window.WRSiusMakoto.why === 'function' ? window.WRSiusMakoto.why(r, q, wrT) : wrT('sius.mk_unavailable');
     if (r.status === 'ok' && q && q.man) return wrT('sius.why_man');
     if (r.status === 'ok' && (r.triWhy === 'G100' || (r.why || []).indexOf('lt:G100') >= 0)) return wrT('sius.why_g100');
     if (r.status === 'ok' && (r.triWhy === 'G66' || (r.why || []).indexOf('lt:G66') >= 0)) return wrT('sius.why_g66');
@@ -1251,8 +1406,17 @@
     if (sel.type === 'row') {
       var r = st.ck.rows[sel.i], q = m.shots[sel.i]; if (!r) { st.sel = null; box.hidden = true; return; }
       h += '<div class="sius-eh"><b>' + esc(r.sighter ? (st.model.shots.some(function (x) { return x.sighter && x.blk; }) ? wrT('sius.edit_sighter_b', [(st.model.shots[r.i].blk || 0) + 1, pnOf(st.model.shots[r.i])]) : wrT('sius.edit_sighter', [st.ck.rows.filter(function (x) { return x.sighter && x.i <= r.i; }).length])) : wrT('sius.edit_shot', [r.no])) + '</b><small class="' + (r.orange ? 'or' : r.status) + '">' + esc(why(r, q)) + '</small>' + whyLine(r, q) + '</div>';
+      if (q.mk && q.mk.region && st.urls[q.mk.region.photo]) {
+        h += '<button id="siusMkCrop" type="button" hidden aria-pressed="false" aria-label="' + esc(wrT('sius.mk_crop')) + '"><canvas aria-hidden="true"></canvas></button>';
+      }
       var bad = function (f) { return (r.conflict || []).indexOf(f) >= 0 || (f === 'x' || f === 'y') && (r.miss || []).indexOf('xy') >= 0 && q[f] == null || f === 'dec' && q.dec == null; };
-      h += '<div class="sius-fs">' + fld('siusFDec', wrT('sius.col_score'), q.dec == null ? '' : f1(q.dec), 'decimal', bad('dec')) + fld('siusFT', wrT('sius.col_time'), q.t, 'decimal', bad('t')) + fld('siusFX', 'X (mm)', q.x == null ? '' : f2(q.x), 'text', bad('x')) + fld('siusFY', 'Y (mm)', q.y == null ? '' : f2(q.y), 'text', bad('y')) + '</div>';
+      h += '<div class="sius-fs">' + fld('siusFDec', wrT('sius.col_score'), q.dec == null ? '' : f1(q.dec), 'decimal', bad('dec')) + fld('siusFT', wrT('sius.col_time'), q.t, 'decimal', bad('t')) + fld('siusFX', 'X (mm)', q.x == null ? '' : q.mk ? mkLabel(q.x) : f2(q.x), 'text', bad('x')) + fld('siusFY', 'Y (mm)', q.y == null ? '' : q.mk ? mkLabel(q.y) : f2(q.y), 'text', bad('y')) + '</div>';
+      if (q.mk) {
+        var srcBox = q.mk.region, starName = q.inner == null ? wrT('sius.mk_star_unknown') : wrT('sius.mk_star');
+        h += '<div class="sius-mk-more">' + tgl('siusMkStar', starName, !!q.inner) +
+          (q.inner == null ? '<button type="button" id="siusMkNoStar">' + esc(wrT('sius.mk_no_star')) + '</button>' : '') +
+          (srcBox && st.files.length ? '<small>' + esc(wrT('sius.mk_photo_source', [srcBox.photo + 1, srcBox.row + 1])) + '</small>' : '') + '</div>';
+      }
       var alt = q.ocr && q.ocr.alt, ah = '';
       if (alt) ['dec', 'x', 'y'].forEach(function (f) { (alt[f] || []).forEach(function (v) { if (v == null || v === q[f]) return; ah += '<button type="button" class="sius-alt" data-f="' + f + '" data-v="' + v + '">' + esc((f === 'dec' ? wrT('sius.cf_dec') : f.toUpperCase()) + ' ' + (f === 'dec' ? f1(v) : f2(v))) + '</button>'; }); });
       if (ah) h += '<div class="sius-alts"><small>' + esc(wrT('sius.alt_label')) + '</small>' + ah + '</div>';
@@ -1274,8 +1438,11 @@
     var bind = function (id, fn) { $(id).onchange = function (ev) { fn(this.value); if (!(ev && ev.noRender)) re(); }; $(id).onkeydown = function (e) { if (e.key === 'Enter') this.blur(); }; };
     if (sel.type === 'row') {
       var q2 = m.shots[sel.i];
-      bind('siusFDec', function (v) { edit(q2, 'dec', num(v)); }); bind('siusFT', function (v) { edit(q2, 't', normT(v)); });
-      bind('siusFX', function (v) { edit(q2, 'x', num(v)); }); bind('siusFY', function (v) { edit(q2, 'y', num(v)); });
+      if (q2.mk) { box.classList.add('mk-edit'); mkShowSource(q2); }
+      if ($('siusMkNoStar')) $('siusMkNoStar').onclick = function () { edit(q2,'inner',false); re(); };
+      if ($('siusMkStar')) $('siusMkStar').onclick = function () { edit(q2, 'inner', !q2.inner); re(); };
+      bind('siusFDec', function (v) { edit(q2, 'dec', q2.mk ? mkCleanNumber(v,1) : num(v)); }); bind('siusFT', function (v) { edit(q2, 't', normT(v)); });
+      bind('siusFX', function (v) { edit(q2, 'x', q2.mk ? mkCleanNumber(v,2) : num(v)); }); bind('siusFY', function (v) { edit(q2, 'y', q2.mk ? mkCleanNumber(v,2) : num(v)); });
       box.querySelectorAll('.sius-alt').forEach(function (b) { b.onclick = function () { edit(q2, b.dataset.f, +b.dataset.v); re(); }; });
       if ($('siusUse')) $('siusUse').onclick = function () { var c = st.ck.rows[sel.i].calc; edit(q2, 'dec', q2.decInt ? c.ring : c.dec); edit(q2, 'inner', c.inner); re(); };
     } else if (sel.type === 'meta') {
@@ -1291,7 +1458,11 @@
     var saved = false, doSave = function (e) {
       if (saved) return; saved = true; if (e && e.preventDefault) e.preventDefault();
       box.querySelectorAll('input').forEach(function (inp) { if (inp.value !== inp.defaultValue && inp.onchange) { var f0 = inp.onchange; inp.onchange = null; try { f0.call(inp, { noRender: 1 }); } catch (er) {} } });
-      if (sel.type === 'row') { var q3 = m.shots[sel.i]; if (q3) { logEd((q3.n != null ? keyOf(q3) : '?') + '.ok', st.ck.rows[sel.i] ? st.ck.rows[sel.i].status : '', 'ok'); var wasR = st.ck.rows[sel.i] && st.ck.rows[sel.i].status === 'bad'; if (wasR && (q3.dec == null || !isFinite(q3.dec))) { toast(wrT('sius.red_need_score'), 2600); saved = false; return; } q3.ed = 1; q3.okd = 1; q3.unc = 0; delete q3.decCalc; if (wasR) q3.man = 1; if (q3.n != null) { var k3 = keyOf(q3); (st.edits[k3] = st.edits[k3] || {}).ed = 1; st.edits[k3].okd = 1; if (wasR) st.edits[k3].man = 1; } } } // v3.4.7：紅燈要有分數才能存成綠燈，存了標「手動」並單向解除 unc
+      if (sel.type === 'row') { var q3 = m.shots[sel.i]; if (q3) {
+        // 雙子 PR #54 第 4 則：缺驗證能力時保留輸入、停止確認，不得寫入 okd；不可只在模組存在時才檢查。
+        if (q3.mk && !(window.WRSiusMakoto && typeof window.WRSiusMakoto.valid === 'function')) { toast(wrT('sius.mk_unavailable'), 3000); saved = false; return; }
+        if (q3.mk && !window.WRSiusMakoto.valid(q3)) { toast(wrT('sius.mk_confirm'), 3000); saved = false; return; }
+        logEd((q3.n != null ? keyOf(q3) : '?') + '.ok', st.ck.rows[sel.i] ? st.ck.rows[sel.i].status : '', 'ok'); var wasR = st.ck.rows[sel.i] && st.ck.rows[sel.i].status === 'bad'; if (wasR && (q3.dec == null || !isFinite(q3.dec))) { toast(wrT('sius.red_need_score'), 2600); saved = false; return; } q3.ed = 1; q3.okd = 1; q3.unc = 0; delete q3.decCalc; if (wasR) q3.man = 1; if (q3.n != null) { var k3 = keyOf(q3); (st.edits[k3] = st.edits[k3] || {}).ed = 1; st.edits[k3].okd = 1; if (wasR) st.edits[k3].man = 1; } } } // v3.4.7：紅燈要有分數才能存成綠燈，存了標「手動」並單向解除 unc
       st.sel = null; st.ck = CHK(m); render();
     };
     $('siusEDone').onpointerdown = doSave; $('siusEDone').onclick = doSave;
@@ -1355,10 +1526,10 @@
       var head = r.sighter ? wrT('sius.red_sg', [pnOf(q) == null ? '—' : pnOf(q)]) : wrT('sius.red_mt', [r.no == null ? (pnOf(q) == null ? '—' : pnOf(q)) : r.no]);
       h += '<div class="sius-ri' + (er ? ' err' : '') + '" data-ri="' + r.i + '"><div class="sius-rit"><i class="r"></i><b>' + esc(head) + '</b><span class="sius-rk">' + esc(r.sighter ? wrT('sius.red_kind_sg') : wrT('sius.red_kind_mt')) + '</span></div>' +
         '<p class="sius-rj"><span>' + esc(wrT('sius.red_judge')) + '</span>' + esc(redJudge(r, q)) + '</p><p class="sius-rs"><span>' + esc(wrT('sius.red_fix_lbl')) + '</span>' + esc(redFix(r, q)) + '</p>' +
-        '<div class="sius-fs sius-rfs">' + fld('siusRD' + j, wrT('sius.col_score'), q.dec == null ? '' : f1(q.dec) + (q.inner ? '*' : ''), 'text', true) + fld('siusRT' + j, wrT('sius.col_time'), q.t, 'decimal') + fld('siusRX' + j, 'X (mm)', q.x == null ? '' : f2(q.x), 'text') + fld('siusRY' + j, 'Y (mm)', q.y == null ? '' : f2(q.y), 'text') + '</div>' +
+        '<div class="sius-fs sius-rfs">' + fld('siusRD' + j, wrT('sius.col_score'), q.dec == null ? '' : f1(q.dec) + (q.inner ? '*' : ''), 'text', true) + fld('siusRT' + j, wrT('sius.col_time'), q.t, 'decimal') + fld('siusRX' + j, 'X (mm)', q.x == null ? '' : q.mk ? mkLabel(q.x) : f2(q.x), 'text') + fld('siusRY' + j, 'Y (mm)', q.y == null ? '' : q.mk ? mkLabel(q.y) : f2(q.y), 'text') + '</div>' +
         (g ? '<button type="button" class="sius-rsug" data-sug="' + j + '" data-v="' + esc(sugTx(g)) + '">' + esc(wrT(g.inner ? 'sius.sug_inner' : 'sius.sug_ring', [String(Math.round(g.dec))])) + '</button>' : '') +
         (r.calc && hasXY(q) ? '<button type="button" class="sius-rsug calc" data-sug="' + j + '" data-v="' + esc(calcTx(q, r.calc) + (r.calc.inner ? '*' : '')) + '">' + esc(wrT('sius.use_calc', [calcTx(q, r.calc) + (r.calc.inner ? '*' : '')])) + '</button>' : '') +
-        (er ? '<p class="sius-rerr" role="alert">' + esc(wrT('sius.red_need_score')) + '</p>' : '') + '</div>';
+        (er ? '<p class="sius-rerr" role="alert">' + esc(wrT(q.mk ? 'sius.mk_confirm' : 'sius.red_need_score')) + '</p>' : '') + '</div>';
     });
     h += '</div><div class="row sius-rft"><button type="button" class="no">' + esc(wrT('sius.red_cancel')) + '</button><button type="button" class="primary yes"' + (nR ? '' : ' disabled') + '>' + esc(wrT('sius.red_apply')) + '</button></div></div>';
     var bg = D.createElement('div'); bg.className = 'modal-bg sius-redbg'; bg.id = 'siusRedBg'; bg.innerHTML = h; D.body.appendChild(bg);
@@ -1373,13 +1544,19 @@
     it.forEach(function (x, j) {
       if (x.type !== 'row') return;
       var q = x.q, r = x.r, sc = parseScore(($('siusRD' + j) || {}).value);
+      if (q.mk) sc = mkRedScore(($('siusRD' + j) || {}).value, q.decInt);
       if (!sc) { errs[r.i] = 1; return; } // 沒填分數＝還是紅燈（建議值不會自己填進去）
       var tv = normT(($('siusRT' + j) || {}).value || ''), xv = num(($('siusRX' + j) || {}).value || ''), yv = num(($('siusRY' + j) || {}).value || '');
+      if (q.mk) {
+        xv = mkCleanNumber(($('siusRX' + j) || {}).value, 2);
+        yv = mkCleanNumber(($('siusRY' + j) || {}).value, 2);
+      }
+      if (q.mk && (xv == null || yv == null || !isFinite(xv) || !isFinite(yv))) { errs[r.i] = 1; return; }
       if (q.dec !== sc.dec) edit(q, 'dec', sc.dec);
-      if (!!q.inner !== sc.inner) edit(q, 'inner', sc.inner);
+      if ((q.mk && q.inner == null) || !!q.inner !== sc.inner) edit(q, 'inner', sc.inner);
       if ((q.t || '') !== tv) edit(q, 't', tv);
-      if (q.x !== xv) edit(q, 'x', xv);
-      if (q.y !== yv) edit(q, 'y', yv);
+      if (q.mk ? !Object.is(q.x, xv) : q.x !== xv) edit(q, 'x', xv);
+      if (q.mk ? !Object.is(q.y, yv) : q.y !== yv) edit(q, 'y', yv);
       var g = sugOf(q), acc = !!(g && sc.dec === g.dec && sc.inner === g.inner) ? 1 : 0; // 原封照收小計反推的建議值 → 不回頭用小計核對同組
       q.ed = 1; q.okd = 1; q.man = 1; q.unc = 0; delete q.decCalc; q.subAcc = acc;
       logEd((q.n != null ? keyOf(q) : '?') + '.man', 'bad', acc ? 'subAcc' : 'ok');
@@ -1425,7 +1602,7 @@
       rec.sheets = out;
       if (m.athlete) rec.sius.athlete = m.athlete; if (m.lane) rec.sius.lane = m.lane;
       // 測試期回報用（只存在這筆紀錄裡；有同意＋登入才會在存檔時送出，見 report.js）
-      var rep = { v: 1, app: App.APP_LABEL || '', eng: V3() && XC() ? 'v3' : 'main', lights: lights(ck), timing: st.timing || (prevRep && prevRep.timing) || null, log: (prevRep && prevRep.log || []).concat(st.log).slice(-200) };
+      var rep = { v: 1, app: App.APP_LABEL || '', eng: m.mk ? 'Makoto.1' : V3() && XC() ? 'v3' : 'main', lights: lights(ck), timing: st.timing || (prevRep && prevRep.timing) || null, log: (prevRep && prevRep.log || []).concat(st.log).slice(-200) };
       rep.wrong = (function () { var k = {}; rep.log.forEach(function (e) { var id = String(e.k).split('.')[0]; if (/^[QM]\d+$/.test(id)) k[id] = 1; }); return Object.keys(k).length; })();
       rec.sius.rep = rep;
       if (App.sessions.indexOf(rec) < 0) App.sessions.unshift(rec);
@@ -1463,13 +1640,16 @@
   App.siusCards = function (t, set, single, sh, part) { // part：'rhythm'＝只回射擊節奏卡、'check'＝只回核對卡、其他＝兩張都回（v3.4.2：分析頁把節奏卡排到每10發小計正下方）
     var M = App.mods, acur = App.acur, h = '', card = function (title, body, cls, id) { return '<div class="ana-card ' + (cls || '') + '" data-mod="' + id + '" data-mod-name="' + esc(M.plain(title)) + '"><div class="ana-ct">' + M.plain(title) + '</div>' + body + '</div>'; };
     if (acur && acur.sius && !single && part !== 'rhythm') {
-      var m = S.fromRecord(acur), ck = S.check(m), b = '';
+      var m = S.fromRecord(acur); if (window.WRSiusMakoto) m = window.WRSiusMakoto.restore(m, acur);
+      if (m) {
+      var ck = S.check(m), b = '';
       if (acur.sius.unverified || unvOf(acur.targetId)) b += '<p class="sius-samplenote">' + esc(wrT(acur.targetId === 'r50' ? 'sius.r50_warn' : 'sius.card_unverified')) + '</p>';
       b += '<p>' + wrT('sius.card_total', [subTx(ck.total.printed), subTx(ck.total.calc), ck.total.printed && Math.round(ck.total.printed.dec * 10) === Math.round(ck.total.calc.dec * 10) ? '<b class="sius-ok">✓</b>' : '<b class="sius-bad">' + esc(wrT('sius.card_diff')) + '</b>']) + '</p>';
       b += '<table class="sius-ctab"><tr><th>' + esc(wrT('sius.card_series')) + '</th><th>' + esc(wrT('sius.card_printed')) + '</th><th>' + esc(wrT('sius.card_calc')) + '</th></tr>';
       ck.series.forEach(function (s) { var same = s.printed && Math.round(s.printed.dec * 10) === Math.round(s.calc.dec * 10); b += '<tr' + (same ? '' : ' class="bad"') + '><td>' + (s.k + 1) + '</td><td>' + subTx(s.printed) + '</td><td>' + subTx(s.calc) + '</td></tr>'; });
       b += '</table><p class="sius-cnote">' + esc(wrT('sius.card_note', [ck.nSighter])) + '</p><button type="button" class="wr-pill" data-sius-edit="1">' + esc(wrT('sius.card_edit')) + '</button>';
       h += card(wrT('sius.card_title'), b, 'sius-card-ana', 'sius');
+      }
     }
     var tl = set.filter(function (x) { return x.q && x.q.t; });
     if (tl.length >= 3 && part !== 'check') {
