@@ -2239,8 +2239,6 @@ body.sius-open{overflow:hidden}
 .sius-row .tm{color:#55544f;font-size:12.5px}
 .sius-row .cc em{font-style:normal;margin-left:4px;font-weight:900}
 .sius-row.ok .cc em{color:#2e7d32}
-.sius-row.near{background:#fff8e1}
-.sius-row.near .cc em{color:#b26a00}
 .sius-row.bad{background:#ffebee;color:#b71c1c}
 .sius-row.bad .cc em{color:#c62828}
 .sius-row.sg{color:#6f6e69}
@@ -2259,7 +2257,7 @@ body.sius-open{overflow:hidden}
 .sius-edit[hidden]{display:none}
 .sius-eh b{font-size:15.5px;font-weight:900}
 .sius-eh small{display:block;font-size:12.5px;line-height:1.4;margin:2px 0 6px}
-.sius-eh small.bad{color:#c62828}.sius-eh small.near{color:#9a5b00}.sius-eh small.ok{color:#2e7d32}
+.sius-eh small.bad{color:#c62828}.sius-eh small.ok{color:#2e7d32}
 .sius-fs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 8px}
 .sius-f{display:flex;flex-direction:column;gap:2px}
 .sius-f span{font-size:11.5px;font-weight:800;color:#6a6965}
@@ -2381,7 +2379,6 @@ body.sius-open #toast{z-index:220}
 #siusRoot .pen svg,#siusRoot .x-r .pe svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #siusRoot .na{display:inline-block;font-size:11px;font-weight:800;color:#a35a00;background:#fff4e0;border:1px dashed #d79a3a;border-radius:6px;padding:0 5px;line-height:1.5;white-space:nowrap}
 #siusRoot .sius-sum{color:var(--w-tx);background:var(--w-card);border:1px solid var(--w-cardBd);border-radius:var(--w-r);padding:7px 10px;margin:0 0 8px;font-size:13px;line-height:1.45}
-#siusRoot .sius-sum .sius-near{color:var(--w-warn)}
 /* 排法／方向欄 */
 #siusRoot .x-tools{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin:0 2px 8px;font-size:11.5px;font-weight:800;color:var(--w-tx2)}
 #siusRoot .x-tools .x-dirl{margin-left:auto}
@@ -2445,10 +2442,6 @@ body.sius-open #toast{z-index:220}
 #siusRoot .x-r .pe{color:var(--w-tx2)}
 #siusRoot .x-r .lt i{display:inline-block;width:8px;height:8px;border-radius:50%}
 #siusRoot .x-r .lt i.g{background:var(--w-good)}#siusRoot .x-r .lt i.r{background:var(--w-bad)}
-/* 黃燈：可以點的小記號（不擋存檔、分數照算） */
-#siusRoot .x-ym{position:relative;width:16px;height:16px;min-height:0;padding:0;border-radius:50%;border:0;background:var(--w-warn);color:#1a1200;font:900 11px/16px var(--w-sans,inherit);cursor:pointer;display:inline-block}
-#siusRoot .x-ym::after{content:"";position:absolute;inset:-12px}
-#siusRoot .x-r.near{background:color-mix(in srgb,var(--w-warn) 12%,transparent)}
 #siusRoot .x-r.bad{background:color-mix(in srgb,var(--w-bad) 16%,transparent)}
 #siusRoot .x-r.miss{background:color-mix(in srgb,#ffb340 10%,transparent)}
 #siusRoot .x-r.sel{box-shadow:inset 0 0 0 2.5px #ffb300;border-radius:6px}
@@ -2628,7 +2621,7 @@ body.ff-loading #fontSeg{opacity:.7}
 #siusEdit.compact .sius-eh{display:flex;align-items:center;gap:8px;min-height:22px}
 #siusEdit.compact .sius-eh b{font-size:15px;font-weight:900;color:var(--w-popTx);flex:none}
 #siusEdit.compact .sius-eh small{flex:1 1 auto;min-width:0;margin:0;font-size:11.5px;line-height:1.3;font-weight:700}
-#siusEdit.compact .sius-eh small.bad{color:#ff8a80}#siusEdit.compact .sius-eh small.near{color:var(--w-warn,#ffb340)}#siusEdit.compact .sius-eh small.ok{color:var(--w-good,#5fe08f)}#siusEdit.compact .sius-eh small.or{color:#ff9a4d}
+#siusEdit.compact .sius-eh small.bad{color:#ff8a80}#siusEdit.compact .sius-eh small.ok{color:var(--w-good,#5fe08f)}#siusEdit.compact .sius-eh small.or{color:#ff9a4d}
 #siusEdit.compact .sius-fs{display:grid;grid-template-columns:.9fr 1.35fr 1fr 1fr;gap:6px;margin-top:8px}
 #siusEdit.compact .sius-fs.two{grid-template-columns:1fr 1fr}#siusEdit.compact .sius-fs.one{grid-template-columns:1fr}
 #siusEdit.compact .sius-f span{font-size:10.5px;font-weight:800;color:var(--w-tx2,#a49a86)}
@@ -2641,8 +2634,6 @@ body.ff-loading #fontSeg{opacity:.7}
 #siusEdit.compact .sius-ea button{min-height:40px;height:40px;border-radius:20px}
 #siusEdit.compact .sius-done{background:var(--w-acc,#16202b);color:var(--w-accTx,#fff);border:1px solid var(--w-camBd,var(--w-acc,#16202b));box-shadow:0 2px 8px var(--w-accSh,rgba(0,0,0,.2));font:900 14px/1 var(--w-sans,inherit)}
 /* v3.0.2 橘燈（座標確定、分數跟單子不同；不擋保存）、內十輕提示、垃圾桶 */
-#siusRoot .x-ym.o{background:#ff7a1a;color:#fff}
-#siusRoot .x-r.near .x-oc{display:block;font-size:10px;font-weight:800;color:#ff7a1a;line-height:1}
 #siusRoot .x-iw{display:block;font-size:10.5px;font-weight:700;opacity:.7;margin-top:1px}
 #siusRoot .x-hbtn{display:flex;align-items:center;gap:8px}
 #siusRoot .sius-trash{width:40px;min-width:40px;height:40px;padding:0;display:inline-flex;align-items:center;justify-content:center}
@@ -2695,9 +2686,7 @@ body.sius-ed #xbDock,body.sius-ed #xbEye{opacity:0!important;pointer-events:none
 /* v3.7.1：該發旁的信心百分比（100%／66%／33%）；顏色跟主題的綠／黃，深淺都靠 --w-good／--w-warn */
 #siusRoot .x-r .n .sius-conf,.sius-row .n .sius-conf{display:block;font-size:8.5px;font-weight:800;line-height:1.05;letter-spacing:-.03em;font-variant-numeric:tabular-nums;margin-top:1px}
 #siusRoot .x-r.ok .sius-conf,.sius-row.ok .sius-conf{color:var(--w-good,#156b2a)}
-#siusRoot .x-r.near .sius-conf,.sius-row.near .sius-conf{color:var(--w-warn,#8a4b00)}
 #siusRoot .x-r.ok .sius-conf.c66{opacity:.9}
-#siusRoot .x-r.near .sius-conf.c33{opacity:1}
 
 .sius-edit .sius-tmk-n,#siusEdit .sius-tmk-n{color:var(--w-acc,#d98a00);opacity:1}
 #siusEdit.compact .sius-eh:has(.sius-wc){flex-wrap:wrap;row-gap:0}#siusEdit.compact .sius-eh .sius-wc{flex-basis:100%;margin:0}
@@ -2791,7 +2780,6 @@ body.lt-cyberpunk #tab-analysis #anaMods .stat.srow.has-ic,body.lt-cyberpunk #ta
 #siusRoot .sius-bar [hidden]{display:none!important}
 #siusRoot .sius-bar.red{gap:10px}
 #siusRoot .x-sub.warn{box-shadow:0 0 0 2px var(--w-warn,#ffb300)}
-.sius-gh.warn{background:color-mix(in srgb,var(--w-warn,#ffb300) 22%,transparent);box-shadow:inset 4px 0 0 var(--w-warn,#ffb300)}
 #siusRoot .x-r .lt .x-man{font-style:normal;font-size:8px;font-weight:900;line-height:1;vertical-align:super;margin-left:1px;color:var(--w-good,#2e7d32)}
 .modal-bg.sius-redbg{z-index:270;align-items:flex-end}
 .modal.sius-redf{max-width:560px;width:100%;box-sizing:border-box;max-height:88dvh;display:flex;flex-direction:column;padding:12px 12px calc(10px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0}
@@ -2812,6 +2800,8 @@ body.lt-cyberpunk #tab-analysis #anaMods .stat.srow.has-ic,body.lt-cyberpunk #ta
 .sius-redf .sius-rerr{margin:4px 0 0;color:#e5192b;font-size:12px;font-weight:800}
 .sius-redf .sius-rft{display:flex;gap:10px;justify-content:stretch;flex:none}
 .sius-redf .sius-rft button{flex:1;min-height:48px}
+.sius-redf .sius-confirm-row{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;font-weight:700;line-height:1.45;cursor:pointer}
+.sius-redf .sius-confirm-row input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--w-good,#177644)}
 .wr-unc{display:inline-block;color:#fff;background:var(--w-bad,#c62828);border-radius:999px;padding:0 7px;font-size:11px;font-weight:900;line-height:1.6;vertical-align:middle}
 .wr-unc-note{margin:6px 0 0;font-size:12px;color:var(--w-bad,#c62828);font-weight:700}
 .wr-unc-note .wr-unc{margin-right:4px}

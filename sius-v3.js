@@ -1395,7 +1395,30 @@ x0RowsInfo.replaced = nRep; x0RowsInfo.mode = 'rows';
     }
   }
   function stop() { try { if (root.WRSiusX) root.WRSiusX.stop(); } catch (e) {} try { if (root.WRSiusX0) root.WRSiusX0.stop(); } catch (e) {} try { if (root.WRSiusPP) root.WRSiusPP.stop(); } catch (e) {} }
-  var api = { rdFlags: function () { var o = {}, k; for (k in RD_FLAGS) o[k] = RD_FLAGS[k]; return o; }, RULES: RULES, hybrid: hybrid, tFix: tFix, decFill: decFill, xyRepair: xyRepair, guessXY: guessXY, digitEdits: digitEdits, intSheet: intSheet, rules: rules, check: check, arrowFix: arrowFix, hours: hours, swap17: swap17, blocking: blocking, needReread: needReread, build: build, run: run, stop: stop, key: key,
-    problems: function (m, ck) { return X().problems(m, ck || check(m)); } };
+  // v4.8.1 Keep intermediate confidence for the existing reread scheduler,
+  // but never publish an amber row or lose a saved review reason on reopen.
+  function finalCheck(m, ck) {
+    var extra = 0;
+    ck.rows.forEach(function (r) {
+      var q = m.shots[r.i];
+      if (q && !q.okd && +m.lv >= 1 && (q.lt0 === 'y' || q.lt0 === 'r')) {
+        r.why = r.why || [];
+        String(q.why0 || '').split('|').forEach(function (v) {
+          if (v && r.why.indexOf(v) < 0) r.why.push(v);
+        });
+      }
+      if (r.status === 'ok' && q && (q.okd || !(q.unc || q.ed || r.lt === 'lt:Gb' || (+m.lv >= 1 && (q.lt0 === 'y' || q.lt0 === 'r')) ||
+          q.decCalc || q.decSub || q.rowsBack || (q.ocr && q.ocr.rowsBack)))) return;
+      if (r.status !== 'bad') extra++;
+      r.status = 'bad'; r.orange = false;
+    });
+    ck.bad = (ck.bad || 0) + extra;
+    delete ck.near;
+    return ck;
+  }
+  function checked(m,opt) { return finalCheck(m,check(m,opt)); }
+  function ruled(m,ck,opt) { return finalCheck(m,rules(m,ck,opt)); }
+  var api = { rdFlags: function () { var o = {}, k; for (k in RD_FLAGS) o[k] = RD_FLAGS[k]; return o; }, RULES: RULES, hybrid: hybrid, tFix: tFix, decFill: decFill, xyRepair: xyRepair, guessXY: guessXY, digitEdits: digitEdits, intSheet: intSheet, rules: ruled, check: checked, arrowFix: arrowFix, hours: hours, swap17: swap17, blocking: blocking, needReread: needReread, build: build, run: run, stop: stop, key: key,
+    problems: function (m, ck) { return X().problems(m, ck || checked(m)); } };
   if (isNode) module.exports = api; else root.WRSiusV3 = api;
 })(typeof window !== 'undefined' ? window : this);

@@ -279,8 +279,8 @@
     });
     model.shots.forEach(function (q) {
       var L = q.p3 = q.p3 || { base: 'bad', baseWhy: ['noP3'] }; L.why = (L.baseWhy || []).slice(); var why = L.why, st = L.base;
-      if (q.ed) { L.status = q.okd ? 'ok' : 'near'; if (why.indexOf('p3:edited') < 0) why.push('p3:edited'); return; } // 使用者改過／確認過：交給畫面原本的流程（app 端再跟 check 結果取較差的）
-      var add = function (c) { if (why.indexOf(c) < 0) why.push(c); if (st === 'ok') st = 'near'; };
+      if (q.ed) { L.status = q.okd ? 'ok' : 'bad'; if (why.indexOf('p3:edited') < 0) why.push('p3:edited'); return; } // 使用者改過／確認過：交給畫面原本的流程（app 端再跟 check 結果取較差的）
+      var add = function (c) { if (why.indexOf(c) < 0) why.push(c); if (st === 'ok') st = 'bad'; };
       if (st === 'ok') {
         if (q.dec == null || q.x == null || q.y == null || !q.t) add('p3:incomplete');
         else {
@@ -300,27 +300,26 @@
           if (!layer.printed) add('p3:printed');
         }
       }
-      L.status = st;
+      L.status = st === 'ok' ? 'ok' : 'bad';
     });
-    var cnt = { ok: 0, near: 0, bad: 0 }; model.shots.forEach(function (q) { cnt[q.p3.status] = (cnt[q.p3.status] || 0) + 1; });
+    var cnt = { ok: 0, bad: 0 }; model.shots.forEach(function (q) { cnt[q.p3.status] = (cnt[q.p3.status] || 0) + 1; });
     model.p3info.count = cnt;
     return model;
   }
   /* 給 app 的燈號：baseCk＝現行 WRSiusV3.check 對整張（複本）算出來的結構（小計 6 組、總分、列）。
-   * 每一列最後的燈＝baseCk 的燈和本模組三姿燈（lights）取較差的（ok < near < bad）；why 合併。不改 model 的值。 */
-  var RANK = { ok: 0, near: 1, bad: 2 };
+   * 每一列最後的燈＝baseCk 的燈和本模組三姿燈（lights）取較差的（任一不通過即紅燈）；why 合併。不改 model 的值。 */
   function check(model, baseCk, opt) {
     lights(model, opt);
     (baseCk && baseCk.rows || []).forEach(function (r) {
       var q = model.shots[r.i]; if (!q || !q.p3) return;
       var a = r.status || 'bad', b = q.p3.status || 'bad';
-      r.status = RANK[a] >= RANK[b] ? a : b;
+      r.status = a === 'ok' && b === 'ok' ? 'ok' : 'bad';
       r.why = (r.why || []).concat(q.p3.why.filter(function (w) { return /^p3:/.test(w); }));
       r.p3 = { pos: q.pos, pn: q.pn, st: q.p3.status };
     });
     if (baseCk) {
       baseCk.bad = baseCk.rows.filter(function (r) { return r.status === 'bad'; }).length;
-      baseCk.near = baseCk.rows.filter(function (r) { return r.status === 'near'; }).length;
+      delete baseCk.near;
       baseCk.p3 = { layer: model.p3info.layer, posTotals: model.posTotals, flags: model.p3info.flags };
     }
     return baseCk;

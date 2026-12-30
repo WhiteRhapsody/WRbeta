@@ -63,8 +63,7 @@
     var ms = ((model && model.shots) || []).filter(function (q) { return q && !q.sighter; });
     return split(t, ms);
   }
-  /* 保守燈號（錯綠＝0）：三姿靶的每一列，只要研發模組沒開 allowGreen，綠燈（ok）一律降成黃燈（near、why 加 'r50y'）。
-   * ck＝app-sius 的核對結果（rows[].status：ok／near／bad）。紅燈不動（沒分數的發照樣要補）。使用者逐發按過「保存」（q.okd）的是人確認過的，維持綠。回傳同一個 ck。 */
+  /* 三姿自動讀值保持待人工核對。r50y 為既有原因碼，編輯器顯示紅燈。 */
   function lights(model, ck) {
     if (!ck || !ck.rows || !model || !isThreePos(model.targetId)) return ck;
     var rec = get('sius');
@@ -73,13 +72,14 @@
     var n = 0;
     var shots = model.shots || [];
     ck.rows.forEach(function (r) {
-      if (r.status !== 'ok') return;
+      if (r.status === 'bad') return;
       var q = shots[r.i]; if (q && q.okd) return; // 使用者自己逐發按過「保存」（照單子核對過）＝人確認的綠，照舊
-      r.status = 'near'; r.why = (r.why || []).filter(function (w) { return w !== 'r50y'; }).concat(['r50y']); r.r50y = 1; r.triConf = null; n++;
+      r.status = 'bad'; r.why = (r.why || []).filter(function (w) { return w !== 'r50y'; }).concat(['r50y']); r.r50y = 1; r.triConf = null; n++;
     });
-    (ck.series || []).forEach(function (s) { if (s.status === 'ok') { s.status = 'near'; s.r50y = 1; } });
-    if (ck.total && ck.total.status === 'ok') { ck.total.status = 'near'; ck.total.r50y = 1; }
-    ck.near = ck.rows.filter(function (r) { return r.status === 'near'; }).length;
+    (ck.series || []).forEach(function (s) { if (s.status === 'ok') { s.status = 'bad'; s.r50y = 1; } });
+    if (ck.total && ck.total.status === 'ok') { ck.total.status = 'bad'; ck.total.r50y = 1; }
+    ck.bad = ck.rows.filter(function (r) { return r.status === 'bad'; }).length;
+    delete ck.near;
     ck.r50y = n;
     return ck;
   }

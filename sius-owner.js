@@ -6,7 +6,7 @@
  *      OAuth 用戶端 ID 放在 firebase-config.js 的 window.WR_DRIVE_CLIENT_ID；空的＝還沒設定，按鈕只提示「設定中」。
  *   檔案存到手機（下載）；Drive 已連上的話也一起傳到同一個資料夾。
  * v3.1.2【White 2026-11-27 20:12「把312推上去」】
- *   4. 原樣存檔：這次掃描照原樣（紅黃綠燈、缺座標、推估、照片）存在這台裝置（IndexedDB），之後可回小白單繼續改、或直接送分析。
+ *   4. 原樣存檔：這次掃描照原樣（紅綠燈、缺座標、推估、照片）存在這台裝置（IndexedDB），之後可回小白單繼續改、或直接送分析。
  *   5. 上傳檢視資料：這次掃描的每發列表（JSON＋CSV）＋掃描用的照片 → Drive「小白單/MMDD代號」，檔名同一個前綴 rvMMDD_HHMMSS，
  *      例 rv1127_201530_list.json／_list.csv／_p1.jpg…，下載後照前綴一一對應。 */
 (function (root) {
@@ -261,7 +261,7 @@
     });
     var o = { format: 'wrbeta-sius', v: 1, kind: kind, created: new Date().toISOString(), app: extra && extra.app || '', engine: 'v3.1.0', targetId: m.targetId, event: m.event || '', date: m.date || '', athlete: m.athlete || '', lane: m.lane || '', practice: !!m.practice, intSheet: !!m.intSheet,
       subs: (m.subs || []).map(function (s) { return s ? { score: s.dec, inner: s.inner } : null; }), total: m.total ? { score: m.total.dec, inner: m.total.inner } : null,
-      lights: { green: rows.filter(function (r) { return r.status === 'ok'; }).length, yellow: rows.filter(function (r) { return r.status === 'near'; }).length, red: ck ? ck.bad : 0 }, photos: extra && extra.photos || 0, shots: sh };
+      lights: { green: rows.filter(function (r) { return r.status === 'ok'; }).length, red: rows.filter(function (r) { return r.status !== 'ok'; }).length }, photos: extra && extra.photos || 0, shots: sh };
     if (m.shotShort) o.shotShort = m.shotShort; // v3.4.7：發數檢查結果一併帶走，不改各發燈號
     return JSON.stringify(o, null, 1);
   }

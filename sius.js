@@ -296,7 +296,7 @@
   }
 
   /* ---------- 核對 ---------- */
-  // 列狀態：ok｜near（請核對：只差 0.1〔座標印到 0.01mm 的四捨五入〕、多次讀到不同值、時間不連續）｜bad（差 ≥0.2、缺欄位、整行沒讀到）
+  // v4.8.1 最終列狀態僅 ok 或 bad。時間仍為獨立記號。
   function check(model) {
     var C = core(), T = tgt(model.targetId), rows = [], series = [], mIdx = 0;
     var secs = model.shots.map(function (q) { return secOf(q.t); });
@@ -320,9 +320,9 @@
       if (secs[i] == null) miss.push('t');
       var cmp = sc ? (q.decInt ? sc.ring : sc.dec) : null;
       var dd = sc && q.dec != null ? Math.abs(tenths(cmp) - tenths(q.dec)) : null;
-      var st = miss.indexOf('dec') >= 0 || miss.indexOf('xy') >= 0 ? 'bad' : dd >= 2 ? 'bad' : dd === 1 ? 'near' : 'ok';
+      var st = miss.indexOf('dec') >= 0 || miss.indexOf('xy') >= 0 ? 'bad' : dd > 0 ? 'bad' : 'ok';
       var innerOk = !sc || q.dec == null || sc.inner === !!q.inner;
-      if (st === 'ok' && !innerOk) st = 'near';
+      if (st === 'ok' && !innerOk) st = 'bad';
       // 時間：跟同一段（試射／比賽）前一發比，要往後走（跨整點 59→00 可以）
       var tw = false, prev = -1; for (var j = i - 1; j >= 0; j--) if (!!model.shots[j].sighter === !!q.sighter && secs[j] != null) { prev = j; break; }
       if (secs[i] != null && prev >= 0 && gapSec(secs[prev], secs[i]) == null) tw = true;
@@ -333,9 +333,9 @@
       // 接不到下一發（倒退或隔超過 10 分鐘）也標黃：連兩發都讀錯時（例 51:14、51:38 都讀成 05:xx）前面那個規則抓不到第二發
       if (secs[i] != null && nxt >= 0) { var gn = gapSec(secs[i], secs[nxt]); if (gn == null || gn > 600) tw = true; }
       if (offChain[i]) tw = true;
-      if (st === 'ok' && (miss.length || tw)) st = 'near';
+      if (st === 'ok' && (miss.length || tw)) st = 'bad';
       var cfl = q.ocr && q.ocr.conflict ? q.ocr.conflict.slice() : [];
-      if (st === 'ok' && cfl.length) st = 'near';
+      if (st === 'ok' && cfl.length) st = 'bad';
       rows.push({ i: i, sighter: !!q.sighter, no: q.sighter ? null : ++mIdx, n: q.n, calc: sc ? { dec: sc.dec, ring: sc.ring, inner: sc.inner, d: sc.d } : null, diff: dd == null ? null : dd / 10, innerOk: innerOk, miss: miss, tWarn: tw, conflict: cfl, missing: !!(q.ocr && q.ocr.missing), status: st });
     });
     var match = rows.filter(function (r) { return !r.sighter; });
@@ -351,16 +351,14 @@
     var tot = { printed: model.total, sumPrinted: { dec: pT / 10, inner: pTi }, calc: { dec: cT / 10, inner: cTi } };
     tot.status = !model.total ? 'nototal' : tenths(model.total.dec) === pT && model.total.inner === pTi && cT === pT ? 'ok' : 'bad';
     var bad = rows.filter(function (r) { return r.status === 'bad'; }).length + series.filter(function (s) { return s.status === 'bad'; }).length + (tot.status === 'bad' ? 1 : 0);
-    var near = rows.filter(function (r) { return r.status === 'near'; }).length;
-    return { rows: rows, series: series, total: tot, nSighter: rows.length - match.length, nMatch: match.length, bad: bad, near: near };
+    return { rows: rows, series: series, total: tot, nSighter: rows.length - match.length, nMatch: match.length, bad: bad };
   }
-  // 要使用者看的「問題」清單（依畫面順序）：bad 的列、bad 的小計、bad 的總分；near 排在後面
+  // 要使用者看的「問題」清單（依畫面順序）：bad 的列、bad 的小計、bad 的總分
   function problems(model, ck) {
     ck = ck || check(model); var out = [];
     ck.rows.forEach(function (r) { if (r.status === 'bad') out.push({ type: 'row', i: r.i, lv: 'bad' }); });
     ck.series.forEach(function (s) { if (s.status === 'bad') out.push({ type: 'sub', k: s.k, lv: 'bad' }); });
     if (ck.total.status === 'bad') out.push({ type: 'total', lv: 'bad' });
-    ck.rows.forEach(function (r) { if (r.status === 'near') out.push({ type: 'row', i: r.i, lv: 'near' }); });
     return out;
   }
 

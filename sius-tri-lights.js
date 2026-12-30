@@ -73,7 +73,7 @@
 
   /* 可整段替換的合併規則。h／p／c 各為 { a, lt, dup }，lt 已是該引擎自己的燈（'g'／'y'／'r'）。
    * 回傳：
-   *   status  'ok' 綠／'near' 黃／'bad' 紅
+   *   status  'ok' 綠／'bad' 紅。Y 開頭為既有稽核原因碼。
    *   use     建議寫入該發的值（{d,in,t,x,y} 或 null）
    *   conf    100｜66｜33｜null（只有綠，或單一綠的黃，才有百分比）
    *   tMark   合意的綠燈之間時間不同 → 要打現行時鐘記號
@@ -94,7 +94,7 @@
     function noGreen(extra) {
       var allR = ENG.every(function (k) { return map[k].lt === 'r'; });
       var out = {
-        status: allR ? 'bad' : 'near',
+        status: 'bad',
         use: pickFill(map),
         conf: null,
         tMark: false,
@@ -109,7 +109,7 @@
     }
     if (nRead <= 1) {
       if (greens.length === 1) {
-        return { status: 'near', use: snap(greens[0].a), conf: 33, tMark: false, nRead: nRead, nGreen: 1, nAgree: 1, why: 'Y33', src: map };
+        return { status: 'bad', use: snap(greens[0].a), conf: 33, tMark: false, nRead: nRead, nGreen: 1, nAgree: 1, why: 'Y33', src: map };
       }
       return noGreen();
     }
@@ -140,7 +140,7 @@
         });
         if (signClash) {
           return {
-            status: 'near',
+            status: 'bad',
             use: use,
             conf: null,
             tMark: tDiff,
@@ -173,7 +173,7 @@
       return noGreen({ why: 'Ymis', nGreen: greens.length, nAgree: best.length, use: snap(misUse) });
     }
     if (greens.length === 1) {
-      return { status: 'near', use: snap(greens[0].a), conf: 33, tMark: false, nRead: nRead, nGreen: 1, nAgree: 1, why: 'Y33', src: map };
+      return { status: 'bad', use: snap(greens[0].a), conf: 33, tMark: false, nRead: nRead, nGreen: 1, nAgree: 1, why: 'Y33', src: map };
     }
     return noGreen();
   }
