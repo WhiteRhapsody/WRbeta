@@ -2,7 +2,7 @@
 // 更新策略：網頁本體（HTML、JS、CSS、manifest）一律「先抓網路，失敗才用快取」→ 有網路時永遠是最新版；
 // 圖示等靜態檔才用快取優先。安裝時用 cache:'reload' 跳過 HTTP 快取（GitHub Pages 會快取 10 分鐘），避免把舊檔存進新快取。
 // 新版啟用後：刪掉所有舊快取（含 bm-v3/v4 時代的），接管頁面，並讓開著的舊頁面自動重新載入一次。
-var VERSION = 'v4.8.1';
+var VERSION = 'v4.8.2';
 var CACHE = 'wrbeta-' + VERSION;
 var SHELL = ['./', 'index.html', 'version.js', 'i18n/zh-TW.js', 'i18n/en.js', 'i18n/i18n.js', 'privacy-en.html', 'licenses.html', 'licenses-en.html', 'style.css', 'core.js', 'threepos.js', 'vision50.js', 'recordcode.js', 'liteflow.js', 'vision.js', 'firebase-config.js', 'cloud.js', 'member.js', 'member-friends.js', 'member-admin.js', 'press.js', 'crosshair.js', 'themes.css', 'entry.css', 'forum.css', 'themefx.js', 'layout.js', 'dock.js', 'app-base.js', 'app-forecast.js', 'app-lite.js', 'app-photo.js', 'app-mods.js', 'app-analysis.js', 'sius.js', 'sius-x-parse.js', 'sius-x-align.js', 'sius-x-check.js', 'sius-x-img.js', 'sius-x-core.js', 'sius-arrow.js', 'sius-reread.js', 'sius-x.js', 'sius-x-img0.js', 'sius-reread0.js', 'sius-x0.js', 'sius-v3.js', 'sius-pp.js', 'sius-carbon-geom.js', 'sius-index.js', 'sius-carbon-rec.js', 'sius-carbon.js', 'sius-owner.js', 'sius-tri-lights.js', 'sius-3p.js', 'xbabies.js', 'makoto1-worker.js', 'sius-header.js', 'sius-makoto.js', 'app-sius.js', 'report.js', 'app-records.js', 'precords.js', 'matchsim.js', 'app-precords.js', 'app-match.js', 'app-nav.js', 'app.js', 'app-account.js', 'app-back.js', 'bg-metal.js', 'app-forum.js', 'app-entry.js', 'app-home.js', 'app-pages.js', 'pdf-report.js', 'pdf-export.js', 'pdf-glyphs.js', 'pdf-target.js', 'manifest.webmanifest', 'privacy.html'];
 // v2.9.3 小白單 OCR 引擎（vendor/tesseract/，約 7 MB）：第一次按「小白單」才下載，存在獨立的快取，換版時不刪（檔名不變＝內容不變；換 tesseract 版本就改 OCR_CACHE）
@@ -16,10 +16,10 @@ var STATIC = ['icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-192.png
 // Keep the local reader scripts from different releases out of the
 // same cache. Regenerate this manifest when any reader script changes.
 var receiptScripts = {
-  "makoto1-worker.js": "8f78aae3ec75373ac4700cbb545ab801f01172d283dfe96d39d1512fea1d44b5",
-  "sius-header.js": "12d81dfa16ee0ccfa7105c6802b2cf8f5934eefea5034a110e9bdcba928fcee2",
-  "sius-makoto.js": "3324908ac0cc68ad5b8b83983150a96d0b376a9275ed347212da5bbaff2e1e80",
-  "app-sius.js": "66787333033036de55a969020a354ae27feaadd34e3ac367166f3a081c209eea"
+  "makoto1-worker.js": "810aea66bd64364b4f962db18ee4294aefc0aa97b7fcdfb17b253912e60d5217",
+  "sius-header.js": "60bc3cca192ce7a3c40928cd53576f7abd1959ea6ddb444ba5f11504cde32b2a",
+  "sius-makoto.js": "46bc3b87831f98be8d0f8931f2f5b500cd5dc8d91c42dedf6ef80fd9b31d312b",
+  "app-sius.js": "28b7b0cd25c3beaf2ad49921139d6f754fa393d49515b82f4481b991f5ddc0b4"
 };
 function receiptRequired(k) {
   return Object.prototype.hasOwnProperty.call(receiptScripts, k);

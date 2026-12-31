@@ -1,3 +1,4 @@
+// 三姿單屬特殊規格，依 2026-12-31 決議暫時封閉，待重定規格後恢復。小白單入口開關見 app-sius.js 的 SIUS_3P_CLOSED。
 /* WRbeta v4.1.0 研發：50 米步槍三姿小白單（SIUS「Standard Rifle 3*20」等）辨識（window.WRSius3P；Node 也能 require）。
  * 規則來源：answer_rules R25–R27（2026-12-10）；White 2026-12-10 04:18「保守黃燈好、男女共用」。
  * 做法（不改 10m 的任何程式；只有偵測到三姿單才走這裡）：
@@ -13,7 +14,7 @@
  *   5. 燈號（保守；錯綠 = 0 硬標準；在封存考卷前）：v3 檢查的綠燈還要全部通過才保留綠，否則降黃：
  *        - 分數、內十、X、Y、時間都有；50m 環距驗算（內十 ≤5.3、10 ≤8.0、9 ≤16.0、每環 +8.0）相符，且離門檻 ≥ MARGIN mm；
  *        - 該段切段沒有衝突、該段正式發剛好 20 發且段內發序 1–20 不重複；
- *        - 三層加總：該發所在 10 發小計、該姿勢 Total、整張 TOTAL 都有讀到而且和逐發加總（分數＋內十數）相符；
+ *        - 僅用所在 10 發小計核對；分段 Total 與整張 TOTAL 保留印刷原值。
  *        - 段內時間（跨整點自動 +60 分）嚴格遞增；
  *        - 試射沒有加總可以驗算 → 預設一律最多黃燈（opt.sighterGreen=true 才放行）。
  *      缺發補紅燈（段內找不到的發序）；整張分不出三段 → 全部最多黃燈並在 flags 標 split。 */
@@ -263,14 +264,9 @@
     var M = model.shots.filter(function (q) { return !q.sighter; });
     var sumOf = function (arr) { var d = 0, i = 0, ok = true; arr.forEach(function (q) { if (q.dec == null) ok = false; else { d += Math.round(q.dec); i += q.inner ? 1 : 0; } }); return ok ? { dec: d, inner: i } : null; };
     var eq = function (a, b) { return !!(a && b && a.dec === b.dec && a.inner === b.inner); };
-    var layer = { sub: [], pos: [], grand: null };
+    var layer = { sub: [] };
     for (var g = 0; g < 6; g++) layer.sub.push(eq(sumOf(M.slice(g * 10, g * 10 + 10)), model.subs[g] && { dec: Math.round(model.subs[g].dec), inner: model.subs[g].inner }));
-    for (var p = 0; p < 3; p++) layer.pos.push(eq(sumOf(M.slice(p * 20, p * 20 + 20)), model.posTotals[p]));
-    layer.grand = eq(sumOf(M), model.total);
-    // 三段 Total 加起來也要等於 TOTAL（印出來的數字彼此驗算）
-    var pt = model.posTotals; layer.printed = !!(pt[0] && pt[1] && pt[2] && model.total && pt[0].dec + pt[1].dec + pt[2].dec === model.total.dec && pt[0].inner + pt[1].inner + pt[2].inner === model.total.inner);
     model.p3info.layer = layer;
-    var posIx = { kneeling: 0, prone: 1, standing: 2 };
     // 段內時間嚴格遞增（跨整點 +60 分）
     var tBad = {};
     POS.forEach(function (k) {
@@ -293,11 +289,8 @@
         if (tBad[q.n + (q.sighter ? 'Q' : 'M')]) add('p3:time');
         if (q.sighter) { if (!opt.sighterGreen) add('p3:sighter'); }
         else {
-          var gi = Math.floor((q.n - 1) / 10), pi2 = posIx[q.pos];
+          var gi = Math.floor((q.n - 1) / 10);
           if (!layer.sub[gi]) add('p3:sub');
-          if (!layer.pos[pi2]) add('p3:posTotal');
-          if (!layer.grand) add('p3:TOTAL');
-          if (!layer.printed) add('p3:printed');
         }
       }
       L.status = st === 'ok' ? 'ok' : 'bad';

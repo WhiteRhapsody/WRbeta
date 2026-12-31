@@ -349,16 +349,17 @@
     var pT = 0, pTi = 0, cT = 0, cTi = 0;
     match.forEach(function (r) { var q = model.shots[r.i]; pT += tenths(q.dec || 0); pTi += q.inner ? 1 : 0; if (r.calc) { cT += tenths(q.decInt ? r.calc.ring : r.calc.dec); cTi += r.calc.inner ? 1 : 0; } });
     var tot = { printed: model.total, sumPrinted: { dec: pT / 10, inner: pTi }, calc: { dec: cT / 10, inner: cTi } };
-    tot.status = !model.total ? 'nototal' : tenths(model.total.dec) === pT && model.total.inner === pTi && cT === pT ? 'ok' : 'bad';
-    var bad = rows.filter(function (r) { return r.status === 'bad'; }).length + series.filter(function (s) { return s.status === 'bad'; }).length + (tot.status === 'bad' ? 1 : 0);
+    // Printed Total is transcription only. The independent summary never certifies a row.
+    tot.transcriptionOnly = true;
+    tot.status = model.total ? 'ok' : 'nototal'; // compatibility: present, not verified
+    var bad = rows.filter(function (r) { return r.status === 'bad'; }).length + series.filter(function (s) { return s.status === 'bad'; }).length;
     return { rows: rows, series: series, total: tot, nSighter: rows.length - match.length, nMatch: match.length, bad: bad };
   }
-  // 要使用者看的「問題」清單（依畫面順序）：bad 的列、bad 的小計、bad 的總分
+  // 僅列出有問題的逐發與小計。印刷總分不參與核對。
   function problems(model, ck) {
     ck = ck || check(model); var out = [];
     ck.rows.forEach(function (r) { if (r.status === 'bad') out.push({ type: 'row', i: r.i, lv: 'bad' }); });
     ck.series.forEach(function (s) { if (s.status === 'bad') out.push({ type: 'sub', k: s.k, lv: 'bad' }); });
-    if (ck.total.status === 'bad') out.push({ type: 'total', lv: 'bad' });
     return out;
   }
 
@@ -410,6 +411,8 @@
     if (model.practice) rec.sius.practice = true; // v3.0.3：整張都是試射（練習單）
     if (model.event) rec.sius.event = model.event;
     if (model.date) rec.sius.date = model.date;
+    if (model.lane) rec.sius.lane = model.lane;
+    if (model.athlete) rec.sius.athlete = model.athlete;
     if (model.gun && model.gun.unverified) rec.sius.unverified = true;
     applyShotShort(rec, model.shotShort); // v3.4.7：少讀／發數未確認寫進 sius.shotShort；short 併入 uncMiss（紀錄碼既有尾段）
     return rec;
@@ -420,6 +423,7 @@
   function fromRecord(rec) {
     var si = rec.sius || {};
     var m = { v: 2, lv: +(si.lv || 0), targetId: rec.targetId, gun: { id: rec.targetId, auto: false, unverified: !!si.unverified }, event: si.event || '', date: si.date || '', name: rec.name || '', shots: [], subs: (si.subs || []).slice(), total: si.total || null };
+    m.athlete = si.athlete || ''; m.lane = si.lane || '';
     (rec.sheets || []).forEach(function (sh) { (sh.shots || []).forEach(function (q) { var o = { n: q.n == null ? null : q.n, sighter: !!sh.sighter, dec: q.pd == null ? null : q.pd, inner: !!q.pi, t: q.t || '', x: q.x, y: q.y }; if (q.pn != null) o.pn = q.pn; if (q.b) o.blk = q.b; if (q.hh != null) o.hh = q.hh; if (q.lt) o.lt0 = q.lt; if (q.why) o.why0 = q.why; uncBack(o, q); m.shots.push(o); }); });
     (si.noxy || []).forEach(function (z) { // v3.1.0：沒座標的發放回原來的位置（依發序）
       var o = { n: z.n == null ? null : z.n, sighter: !!z.s, dec: z.pd, inner: !!z.pi, t: z.t || '', x: z.x == null ? null : z.x, y: z.y == null ? null : z.y }; if (z.pn != null) o.pn = z.pn; if (z.b) o.blk = z.b; if (z.hh != null) o.hh = z.hh; if (z.lt) o.lt0 = z.lt; if (z.why) o.why0 = z.why; uncBack(o, z); if (z.sw) o.ocr = { scoreWins: 1, rpXY: 1 };
@@ -434,12 +438,12 @@
     if (dupN) sg.forEach(function (q, i) { if (q.pn == null) q.pn = q.n; q.n = i + 1; });
     return m;
   }
-  // 存檔用的紀錄名稱：「小白單 2026/11/12 08:47」（日期讀不到就用今天）
+  // 缺印刷日期時，紀錄名稱只用前綴。
   function recName(model, prefix) {
     var d = model.date && model.date.match(/(\d{1,2})\.(\d{1,2})\.(20\d\d)\s+(\d{1,2}):(\d{2})/);
     var p = function (v) { return (v < 10 ? '0' : '') + (+v); };
     if (d) return prefix + ' ' + d[3] + '/' + p(d[2]) + '/' + p(d[1]) + ' ' + p(d[4]) + ':' + d[5];
-    var n = new Date(); return prefix + ' ' + n.getFullYear() + '/' + p(n.getMonth() + 1) + '/' + p(n.getDate());
+    return prefix;
   }
 
   /* v3.4.7 整張單發數檢查（畫面紅字＋未確認）：model／紀錄上的 shotShort

@@ -28,17 +28,18 @@
     // Only an anchored observation with its original, complete payload can
     // carry an automatic green across the worker/editor boundary.
     var witnessed = r.anchor === true && r.raw && r.sources &&
-      ['section','seq','score','inner','x','y'].every(function (k) {
+      ['section','seq','score','inner','x','y','time'].every(function (k) {
         return r.sources[k] === 'raw' && r.raw[k] != null && r.raw[k] === r[k];
       });
     var reasons = r.reasons.slice();
     if (!witnessed && r.status === 'green') reasons.push('missingEvidence');
+    if (!/^[0-5]\d:[0-5]\d\.\d{2}$/.test(r.time) || (r.clocks || []).length) reasons.push('clockUnverified');
     return {
       sighter: r.section === 'Q', n: r.seq, pn: r.seq, dec: num(r.score), decInt: integer,
       inner: typeof r.inner === 'boolean' ? r.inner : null,
       t: typeof r.time === 'string' ? r.time : '', x: num(r.x), y: num(r.y),
       mk: { light:r.status === 'green' && !reasons.length ? 'green' : 'red', reasons:reasons, clocks:(r.clocks || []).slice(),
-        raw:r.raw, origin:r.provenance, source:r.source, region:region || null }
+        raw:r.raw, origin:r.provenance, serialRepair:r.serialRepair, source:r.source, region:region || null }
     };
   }
   // Only an explicit event determines the editor target. Number format is
@@ -78,7 +79,7 @@
     }
     sources.forEach(function (s) {
       var match = /^\s*total\s*[:~]*\s*(\d{1,4}(?:[.,]\d)?)(\s*[-–−]\s*|\s+)(\d{1,3})\s*([*+#%=«»:~]?)\s*$/i.exec(String(s || ''));
-      if (match) accept(match[1],match[3],/[-–−]/.test(match[2]) && match[4] === '*');
+      if (match) accept(match[1],match[3],match[4] === '*'); // explicit dash or whitespace separator
     });
     if (line.suffix && sources.some(function (s) { return /^\s*total(?![a-z])/i.test(s); })) {
       var suf = /^(\d{1,4}(?:\.\d)?)-(\d{1,3})\*$/.exec(line.suffix);
@@ -92,7 +93,7 @@
         photo:line.photo, row:line.row };
     });
   }
-  function footerEvidence(lines, record, warnings) {
+  function footerEvidence(lines, record) {
     var candidates = lines.map(totalCandidates), conflict = false;
     function same(a,b) { return +a.score === +b.score && a.inner === b.inner; }
     candidates.forEach(function (items, i) {
@@ -112,7 +113,6 @@
       if (pair.length === 1 && !items.some(function (b) { return !b.weak && !same(pair[0],b); })) {
         record(pair[0]);
       } else {
-        warnings.push('checkTotals');
         if (items.some(function (b) { return !b.weak; })) conflict = true;
       }
     });
@@ -151,7 +151,7 @@
       seen[k] = item;
     }
     (readings || []).forEach(record);
-    var unambiguous = footerEvidence(extra || [], record, headers);
+    var unambiguous = footerEvidence(extra || [], record);
     Object.keys(seen).forEach(function(k) {
       if (!seen[k]) return;
       while (m.subs.length <= +k) m.subs.push(null);
@@ -170,7 +170,7 @@
     });
     if (unambiguous && unique.length === 1 && (unique[0].exact || unique[0].dual)) {
       m.total = {dec:unique[0].dec,inner:unique[0].inner};
-    } else if (unique.length) headers.push('checkTotals');
+    }
     m.mk.warnings = uniq(headers);
     return anchored;
   }
@@ -186,12 +186,8 @@
     var expect = counts.length === 1 ? counts[0] : null;
     var keys = uniq(match.map(function(q) { return q.n; }));
     var contiguous = match.every(function(q,i) { return q.n === i+1 && (q.pn == null || q.pn === q.n); });
-    var totalOK = agrees(match,m.total);
     var groupsOK = n > 0 && n % 10 === 0 && anchored.length === n/10 && anchored.indexOf(n) >= 0;
-    // A photographed practice slip may legitimately end before the event length.
-    // Do not create absent numbers or fabricate a printed subtotal.
-    var shortPractice = totalOK && groupsOK && expect > n;
-    if (!n && !anchored.length && !(m.total && m.total.dec > 0)) {
+    if (!n && !anchored.length) {
       // A complete sighting/practice slip is not 60 missing match shots.
       if (m.shots.length && m.shots.every(function (q) { return q.sighter; })) {
         m.practice = true;
@@ -199,13 +195,13 @@
       }
       return;
     }
-    if (n && contiguous && counts.length <= 1 && (expect === n || shortPractice ||
-        (!expect && (totalOK || (!m.total && groupsOK && m.mk.warnings.indexOf('checkTotals') < 0))))) {
+    if (n && contiguous && counts.length <= 1 && (expect === n ||
+        (!expect && groupsOK && m.mk.warnings.indexOf('checkTotals') < 0))) {
       m.mk.warnings = m.mk.warnings.filter(function(c) { return c !== 'verifyLength'; });
       return;
     }
     var inRange = expect ? keys.filter(function(k) { return k >= 1 && k <= expect; }).length : n;
-    if (expect && inRange < expect && !shortPractice) {
+    if (expect && inRange < expect) {
       m.shotShort = { expect:expect, got:inRange, short:expect-inRange, src:'header' };
     } else {
       m.shotShort = { unknown:true, got:n, src:'none' };
@@ -240,7 +236,7 @@
       if (!(q.okd || q.ed || q.man)) return;
       var v = latest[key(q)];
       if (!v || old.mk.form !== updated.mk.form) fail('editing');
-      if (q.okd) {
+      if (q.okd || q.ed || q.man) {
         ['dec','inner','x','y','t','ed','okd','unc','man','mk'].forEach(function (f) { v[f] = q[f]; });
       }
     });
@@ -301,7 +297,8 @@
       if (state === 'ok' && (counts[key(q)] !== 1 || (q.pn != null && q.pn !== q.n))) {
         state = 'bad'; reasons.push('lt:YdupN');
       }
-      if (state === 'ok' && !q.okd && (!a || q.mk.reasons.length || m.mk.form === 'unknown')) state = 'bad';
+      if (state === 'ok' && !q.okd && (!a || q.mk.reasons.length || m.mk.form === 'unknown' ||
+          !/^[0-5]\d:[0-5]\d\.\d{2}$/.test(q.t) || a.clocks.length)) state = 'bad';
       r.tMark = !q.t ? ['miss:t'] : (r.tWarn || a && a.clocks.length && !q.ed) ? ['tWarn'] : null;
       r.status = state; r.lt = 'lt:mk1'; r.why = uniq(reasons); r.orange = false;
       r.triConf = null; r.engLt = null; r.missing = !valid(q);

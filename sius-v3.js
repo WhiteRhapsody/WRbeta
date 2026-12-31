@@ -234,15 +234,7 @@
           else if (g1 > 0 && g1 < gmin && !(r.sighter && q.n === 1)) { down(r, 'nbGap'); down(pv, 'nbGap'); var pv2 = null, pi = rows.indexOf(pv); for (var j2 = pi - 1; j2 >= 0; j2--) { if (!!rows[j2].sighter === !!r.sighter) { pv2 = rows[j2]; break; } } if (pv2) down(pv2, 'nbGap'); }
         }
       }
-      // v3.4.5：全單只缺 1 個小計、總分與其餘小計都讀到 → 用總分−其餘小計反推那個小計（sius-x-check 的 inferred），拿來當這組的小計核對：
-      //   這組 10 發加總＝反推值 → 視為「小計對得上」（grpHole 不整組降黃）；對不上 → 整組黃（infBad）。RULES.subInfer=0 關閉。
-      if (opt.subInfer !== 0) (ck.series || []).forEach(function (sr) {
-        if (sr.status !== 'nosub' || !sr.inferred || sr.n !== 10) return;
-        var same = Math.round(sr.sumPrinted.dec * 10) === Math.round(sr.inferred.dec * 10);
-        sr.inferredUsed = 1;
-        if (same) { sr.printed = { dec: sr.inferred.dec, inner: sr.inferred.inner, inferred: 1 }; sr.status = 'ok'; }
-        else { sr.status = 'bad'; sr.infBad = 1; sr.rows.forEach(function (ix) { var r = rows.filter(function (x) { return x.i === ix; })[0]; if (r && r.status !== 'bad') down(r, 'infBad'); }); }
-      });
+      // 不用總分逆推出缺失的小計。
       // (b) 同組有空白或缺欄位
       var holeOf = function (r) { var q = shots[r.i]; return !q || !fin(q.dec) || !fin(q.x) || !fin(q.y) || r.status === 'bad' || r.missing; }; // 缺時間不算（v3.1.3：時間問題不影響燈號）
       //   小計讀到而且對得上的組不用（小計已經證明這組的分數沒有錯位）
@@ -315,7 +307,7 @@
         r.why = yw;
       }
     });
-    ck.bad = rows.filter(function (r) { return r.status === 'bad'; }).length + ck.series.filter(function (x) { return x.status === 'bad' && !x.ltBad; }).length + (ck.total && ck.total.status === 'bad' && !ck.total.ltBad ? 1 : 0);
+    ck.bad = rows.filter(function (r) { return r.status === 'bad'; }).length + ck.series.filter(function (x) { return x.status === 'bad' && !x.ltBad; }).length;
     ck.near = rows.filter(function (r) { return r.status === 'near'; }).length;
     rdLights(model, ck);
     return ck;
@@ -393,34 +385,9 @@
       } else o.arrowBad = { dir: dir, n: hits.length };
     });
   }
-  /* v3.0.3（第 6 項）：每發時間只印 mm:ss.cc；小時用表頭「dd.MM.yyyy HH:mm」補（表頭時間＝開始時間）。
-   *   照射擊順序往後展開：分秒比前一發少超過 30 分鐘＝跨整點 → 小時 +1（讀錯造成的小倒退不算）。結果放 q.hh（0–23）、q.ta（當天第幾秒，排序用）。 */
+  // 保留既有 API。表頭日期只轉錄，不拿來補時間或判定順序。
   function hours(model) {
-    var d = model && model.date && String(model.date).match(/(\d{1,2})\.(\d{1,2})\.(20\d\d)\s+(\d{1,2}):(\d{2})/), sec = X().secOf;
-    var shots = (model && model.shots) || [];
-    shots.forEach(function (q) { delete q.hh; delete q.ta; });
-    if (!d) return;
-    var H = +d[4], hm = +d[5], prev = null, first = true, day = 0;
-    if (!(H >= 0 && H < 24 && hm < 60)) return;
-    var S = shots.map(function (q) { return q && q.t ? sec(q.t) : null; });
-    var nextS = function (i) { for (var j = i + 1; j < S.length; j++) if (S[j] != null) return S[j]; return null; };
-    var next3 = function (i) { var o = []; for (var j = i + 1; j < S.length && o.length < 4; j++) if (S[j] != null) o.push(S[j]); return o; };
-    var follows = function (i, s) { var o = next3(i); if (!o.length) return null; var k = o.filter(function (v) { return v >= s - 60 && v <= s + 1800; }).length; return o.length >= 4 ? k >= 3 : k * 2 > o.length; }; // 後面 4 發至少 3 發接在這發後面（不到 4 發就要過半）
-    var inc = function () { H++; if (H >= 24) { H = 0; day++; } };
-    var put = function (q, s) { q.hh = H; q.ta = day * 86400 + H * 3600 + s; };
-    shots.forEach(function (q, i) {
-      var s = S[i]; if (s == null) return;
-      if (first) { if (s < hm * 60 - 300) inc(); else if (s - hm * 60 > 3000) H = (H + 23) % 24; first = false; } // 表頭 09:58、第一發 00:31 → 下一個小時；表頭 13:00、第一發 59:58 → 前一個小時
-      else if (prev != null && s < prev - 1800) {
-        var fw = follows(i, s); // 後面幾發大多也接在這發後面（也跨了整點）才算真的跨小時；一兩發倒退很多＝時間讀錯，不動小時
-        if (fw === false) { put(q, s); return; }
-        if (fw === null && !(prev >= 3000 && s <= 900)) { put(q, s); return; } // 最後一發：前一發在 50 分後、這發在 15 分前才算跨小時，不然當讀錯
-        inc();
-      } else if (prev != null && s > prev + 1800) { // 往前跳很多：後面幾發大多接在後面＝真的停很久；否則＝讀錯，不當基準
-        if (!follows(i, s)) { put(q, s); return; }
-      }
-      put(q, s); prev = s;
-    });
+    ((model && model.shots) || []).forEach(function (q) { delete q.hh; delete q.ta; });
   }
   /* ===== v3.1.0（White 2026-11-27 18:38「開工」）：照單子推回來（引擎第 5、6 項＋紅黃燈新規則）=====
    *   tFix：時間只漏讀分鐘十位數（17:33.72 讀成 7:33.72）→ 用同段前後兩發的時間夾，剛好一個十位數夾得進去才補（q.ocr.tFix）。
@@ -542,8 +509,7 @@
   /* rd/sius-v346e 整張正式發數檢查（保險；不猜少的是哪幾發、不補格子、不改任何發的燈號）：
    * 正式段至少讀到 1 發才檢查（含掉發保護留下的空白紅燈格，因為已有發序）。整張都是試射／沒有正式段 → 不檢查（練習單不誤報）。試射段不計入。
    * expect＝max(讀到的印出小計組數×10, 表頭項目對照的標準發數)。對照表只列確定的：10m 空氣手槍／10m 空氣步槍＝60（看項目名稱，不看表頭數字；名稱對不上或沒讀到就不用表頭）。
-   * 短練習豁免：有讀到總分列，且小計組數×10＝正式發數 → 當成完整短練習（例如按 Match 只打 20／30 發），不拿表頭的 60 來比，不設欄位。
-   * 保底：正式段至少 1 發，且算不出應有發數（表頭項目對照表不認、印出小計 0 組）→ 就算總分列有讀到，也設 shotShort＝{expect:null, got, short:null, src:'none', unknown:true}（不猜發數、不猜槍種）。短練習豁免仍優先（有總分且小計組數×10＝got 才豁免；小計 0 組時 0≠got，不會誤豁免）。其他算得出 expect 的情況不設 unknown。
+   * 發數只看表頭與印刷小計。若無法確認，保留提示；不得以 Total 推定。
    * 只有 got<expect（或 unknown）才設 model.shotShort；src＝'subtotal'／'header'／'both'／'none'。不猜位置、不補格子、不改燈。畫面紅字與未確認由改版做。 */
   var SHOT_COUNT_EVENT = [ // 只列確定的項目；不確定的不列、不杜撰
     { re: /a[il1]r[\s\-]*p[il1e]st[o0][l1]/i, n: 60 }, // 10m Air Pistol
@@ -563,8 +529,7 @@
     rec.got = (model.shots || []).filter(function (q) { return !q.sighter; }).length;
     rec.header = headerShotExpect(model);
     if (model.practice || !rec.got) { rec.skip = model.practice ? 'practice' : 'noMatch'; try { rdInfo('shotCount', rec); } catch (e) {} return; }
-    var fromSub = rec.nSub * 10, fromHdr = rec.header, hasTot = !!(model.total && model.total.dec != null);
-    if (hasTot && fromSub > 0 && fromSub === rec.got) { rec.skip = 'shortPractice'; try { rdInfo('shotCount', rec); } catch (e) {} return; }
+    var fromSub = rec.nSub * 10, fromHdr = rec.header;
     rec.expect = fromSub > fromHdr ? fromSub : fromHdr;
     rec.src = (fromSub && fromHdr && fromSub === fromHdr) ? 'both' : (fromHdr > fromSub ? 'header' : (fromSub ? 'subtotal' : null));
     if (!rec.expect) {
@@ -587,7 +552,7 @@
    *     V-a 只差時間 → 打時鐘記號照樣綠；V-b 只有一個讀到、分數和座標用 ISSF 公式對得上 → 綠（用那個引擎的值）；
    *     V-c 只差小數 → 用槳的值綠。例外：整數手槍單（intSheet）槳讀出小數分數 → 黃（不給 V-c）。
    *   其他都黃：兩個不一樣（Y2）、只有一個讀到但對不上（Y1）、兩個一樣但最終值不同（Y3）。
-   *   整張核對只會多黃：某組小計對不上 → 那組綠改黃（S1）；總分對不上 → 整張綠改黃（S2）。小計／總分不再當擋存檔的紅燈。
+   *   只核對小計（S1）。印刷總分僅供抄錄。
    *   使用者改過（ed）或按過保存（okd）的發照舊（不由這裡決定）。 */
   function ltKey(q) { return (q.sighter ? 1 : 0) + ':' + (q.pn != null ? q.pn : q.n); }
   // 只在最終值為正（>0）且同列其他讀法讀到負號（-v）時標 sf=1（防漏負號）；已選到負號時不誤降黃
@@ -662,9 +627,8 @@
       if (use && !ltInc(use)) ltSet(q, use);
       r.status = st; r.orange = false; r.lt = why; r.why = st === 'ok' ? [] : (r.why || []).filter(function (w) { return w !== why; }).concat([why]); if (st === 'ok') { r.cons = null; r.soft = 0; }
     });
-    // S1／S2：只會把綠改黃；小計／總分不再算擋存檔
+    // 僅核對印刷小計。
     (ck.series || []).forEach(function (s) { if (s.status === 'bad') { if (s.printed) (s.rows || []).forEach(function (i) { var r = rows.filter(function (x) { return x.i === i; })[0]; if (r && r.status === 'ok' && !r._ed && !(shots[r.i] || {}).okd) { r.status = 'near'; r.why = ['lt:S1']; } }); s.soft = 1; s.ltBad = 1; } }); // 狀態留 bad＋soft＝畫面顯示黃色警告（跟 v3.4.7 一樣），不擋存檔
-    if (ck.total && ck.total.status === 'bad') { rows.forEach(function (r) { if (r.status === 'ok' && !r._ed && !(shots[r.i] || {}).okd) { r.status = 'near'; r.why = ['lt:S2']; } }); ck.total.soft = 1; ck.total.ltBad = 1; }
     rows.forEach(function (r) { cnt[r.status === 'ok' ? 'g' : r.status === 'near' ? 'y' : 'r']++; }); model.lt2.cnt = cnt;
   }
   function check(model, opt) {
@@ -1142,7 +1106,9 @@
   function focusOf(passes, mopt) {
     var m = X().merge(passes, mopt), ck = check(m), f = {}, n = 0;
     ck.rows.forEach(function (r) { if (r.status !== 'ok') { var q = m.shots[r.i], k = q.pn != null ? q.pn : q.n; if (k != null) { f[k] = 1; n++; } } });
-    var allOk = !n && !ck.bad && !ck.series.some(function (x) { return x.status === 'bad'; }) && ck.rows.length > 0 && !!(m.total || m.practice); // 要讀到總分（或是練習單）才算整張讀完：分段拍的後半張不能跳過
+    var expect = headerShotExpect(m);
+    var allOk = !n && !ck.bad && !ck.series.some(function (x) { return x.status === 'bad'; }) && ck.rows.length > 0 &&
+      (m.practice || (expect > 0 && m.shots.filter(function (q) { return !q.sighter; }).length === expect));
     var miss = ck.rows.filter(function (r) { return r.missing; }).length;
     // 還有整行沒讀到（例如這張只拍到前半段）或沒綠的太多 → 下一張照片要完整讀，不能只補讀
     var light = !miss && n <= Math.max(6, ck.rows.length * 0.3);

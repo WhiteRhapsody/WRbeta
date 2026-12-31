@@ -68,7 +68,7 @@
       r.engLt = q.engLt || null; r.triConf = q.triConf || null; r.triWhy = q.triWhy || null;
       if (q.triG) {
         var dem = (r.why || []).filter(function (w) {
-          return w === 'lt:S1' || w === 'lt:S2' || w === 'lt:Yint' || w === 'lt:Ysign' || w === 'lt:Ydup';
+          return w === 'lt:S1' || w === 'lt:Yint' || w === 'lt:Ysign' || w === 'lt:Ydup';
         });
         if (dem.length) {
           r.status = 'bad'; r.lt = dem[0]; r.why = [q.triWhy || 'G66'].concat(dem); r.triConf = null;
@@ -140,7 +140,6 @@
       if (sr.status !== 'bad') return;
       if (sr.printed && !m.practice && sr.n < 10) { sr.short = 10 - sr.n; shortS++; return; } // 缺發：維持紅燈
     });
-    if (ck.total && ck.total.status === 'bad') ck.total.soft = 0;
     ck.engBad = ck.bad; ck.bad = red + shortS; ck.redRows = red; ck.shortSeries = shortS;
     delete ck.near;
     return ck;
@@ -464,7 +463,7 @@
     st.sel = null; xbHoldOn(); render();
     toast(wrT('sius.queued', [st.files.length - (st.nDone || 0)]), 2600);
   }
-  function startAnalysis() { if (!st || st.busy) return; var n0 = st.nDone || 0; if (st.files.length <= n0) { toast(wrT('sius.need_photo'), 2400); return; } xbGo(); addFiles(null); }
+  function startAnalysis() { if (!st || st.busy) return; if (tpClosed(st.tgUser || defTg())) return; var n0 = st.nDone || 0; if (st.files.length <= n0) { toast(wrT('sius.need_photo'), 2400); return; } xbGo(); addFiles(null); }
   function dropPhoto(i) { if (!st || st.busy || i < (st.nDone || 0)) return; try { URL.revokeObjectURL(st.urls[i]); } catch (e) {} st.files.splice(i, 1); st.urls.splice(i, 1); render(); }
   function fresh() {
     if (st && st.busy) { st.cancel = true; stopAll(); }
@@ -485,7 +484,7 @@
       '<div class="sius-prog" id="siusProg" hidden role="status" aria-live="polite"><div class="sius-pbar"><i id="siusPbar"></i></div><span id="siusPtx"></span><button type="button" class="wr-pill" id="siusStop">' + esc(wrT('sius.ocr_cancel')) + '</button>' +
         '<div class="sius-eng" id="siusEng">' + ENG.map(function (k) { return '<div class="sius-er wait" data-k="' + k + '"><b>' + esc(wrT(ENG_T[k])) + '</b><span class="sius-eb"><i></i></span><em></em></div>'; }).join('') + '</div></div>' +
       '<div class="sius-gun" id="siusGun" hidden>' +
-        '<div class="sius-tg wr-seg" id="siusTg" role="radiogroup" aria-label="' + esc(wrT('sius.target_type')) + '"><button type="button" role="radio" data-v="ar10">' + esc(wrT('core.10m_air_rifle')) + '</button><button type="button" role="radio" data-v="ap10">' + esc(wrT('core.10m_air_pistol')) + '</button><button type="button" role="radio" data-v="r50">' + esc(wrT('core.50m_rifle_3p')) + '</button></div>' +
+        '<div class="sius-tg wr-seg" id="siusTg" role="radiogroup" aria-label="' + esc(wrT('sius.target_type')) + '"><button type="button" role="radio" data-v="ar10">' + esc(wrT('core.10m_air_rifle')) + '</button><button type="button" role="radio" data-v="ap10">' + esc(wrT('core.10m_air_pistol')) + '</button></div>' +
         '<p class="sius-gnote" id="siusGnote"></p><p class="sius-warn" id="siusWarn" role="alert" hidden>' + esc(wrT('sius.gun_pistol_warn')) + '</p>' +
       '</div>' +
       '<div id="siusBody"></div>' +
@@ -497,13 +496,16 @@
     $('siusClear').onclick = function () { if (!st || st.busy) return; ask(wrT('sius.clear_q'), function () { fresh(); render(); }); }; // v3.0.2：垃圾桶＝清除這次資料（先確認）
     $('siusScrim').onclick = function () { if (!st) return; st.sel = null; render(); }; // v3.0.2：點外面收回
     $('siusNew').onclick = function () { if (st && st.model && !st.recId && !st.saved) ask(wrT('sius.new_q'), function () { fresh(); render(); }); else { fresh(); render(); } };
-    $('siusTg').querySelectorAll('button').forEach(function (b) { b.onclick = function () { if (st.busy || mkSwitch(b.dataset.v)) return; st.tgUser = b.dataset.v; if (st.model) { st.model.targetId = b.dataset.v; st.model.gun.unverified = unvOf(b.dataset.v); } recheck(); }; });
+    $('siusTg').querySelectorAll('button').forEach(function (b) { b.onclick = function () { if (st.busy || tpClosed(b.dataset.v) || mkSwitch(b.dataset.v)) return; st.tgUser = b.dataset.v; if (st.model) { st.model.targetId = b.dataset.v; st.model.gun.unverified = unvOf(b.dataset.v); } recheck(); }; });
     $('siusPrev').onclick = function () { step(-1); }; $('siusNext').onclick = function () { step(1); };
     $('siusSave').onclick = function () { save(); };
     $('siusFixRed').onclick = function () { openRed(); };
     $('siusIgnRed').onclick = function () { ignoreSave(); };
   }
-  function defTg() { var a = App.acur; return a && (a.targetId === 'ap10' || a.targetId === 'ar10' || a.targetId === 'r50') ? a.targetId : 'ar10'; }
+  // 三姿單屬特殊規格，依 2026-12-31 決議暫時封閉，待重定規格後恢復. 只封閉小白單；底層模組與其他頁面保留。
+  var SIUS_3P_CLOSED = true;
+  function tpClosed(g) { if (!SIUS_3P_CLOSED || g !== 'r50') return false; toast(wrT('sius.r50_closed'), 4000); return true; }
+  function defTg() { var a = App.acur; return a && (a.targetId === 'ap10' || a.targetId === 'ar10' || (!SIUS_3P_CLOSED && a.targetId === 'r50')) ? a.targetId : 'ar10'; }
   function freeUrls() { if (st && st.urls) st.urls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) {} }); }
   // open(rec)：rec＝分析頁的小白單紀錄（重新核對／修改）；沒給＝開一張新的。都會切到小白單畫面
   function open(rec) {
@@ -533,6 +535,7 @@
   function addFiles(fs) {
     build(); if (!st) fresh();
     if (st.busy || st.recId) return;
+    if (tpClosed(st.tgUser || defTg())) return;
     if (fs) fs.forEach(function (f) { st.files.push(f); try { st.urls.push(URL.createObjectURL(f)); } catch (e) { st.urls.push(''); } });
     var base = st.nDone || 0; fs = st.files.slice(base); if (!fs.length) return;
     st.busy = true; st.cancel = false; st.sel = null;
@@ -730,6 +733,7 @@
   // The three-position ticket must be read by its own reader. Never just
   // relabel the 10m rows after the identification dialogue.
   function mkSwitch(g) {
+    if (tpClosed(g)) return true;
     if (g !== 'r50' || !st || !st.model || !st.model.mk) return false;
     if (st.recId || !st.files.length || Object.keys(st.edits).length ||
         Object.keys(st.subEd).length || st.totEd || Object.keys(st.metaEd).length) {
@@ -742,8 +746,9 @@
     addFiles(null); return true;
   }
 
-  function tpRec() { var g = st.tgUser || defTg(); return isTP(g) && TP().get('sius') && typeof TP().get('sius').run === 'function' ? TP().get('sius') : null; }
+  function tpRec() { if (SIUS_3P_CLOSED) return null; var g = st.tgUser || defTg(); return isTP(g) && TP().get('sius') && typeof TP().get('sius').run === 'function' ? TP().get('sius') : null; }
   function run3P(R3, my, opt) {
+    if (tpClosed('r50')) { my.busy = false; if (st === my) render(); return; }
     var fin = false; my.abort = function () { end({ cancel: true }); };
     function end(e) { if (fin) return; fin = true; my.abort = null; my.busy = false; if (st === my) render(); if (e && e.cancel || my.cancel) toast(wrT('sius.cancelled'), 2400); else toast(wrT('sius.ocr_fail', [String(e && e.message || e).slice(0, 80)]), 5200); }
     var p; try { p = Promise.resolve(R3.run(my.files.slice(), opt)); } catch (e) { p = Promise.reject(e); }
@@ -811,7 +816,7 @@
     var old = $('siusAsk'); if (old) old.remove();
     var guess = m.gun.guess === 'ap10' || m.gun.guess === 'ar10' ? m.gun.guess : null;
     var ord = ['ap10', 'ar10']; // 順序固定照 White 的寫法（手槍、步槍、50 米）；猜得到的那個標「比較像」
-    var opts = ord.map(function (id) { return { id: id, name: wrT(id === 'ap10' ? 'sius.gun_ap10' : 'sius.gun_ar10'), like: id === guess }; }).concat([{ id: 'r50', name: wrT('sius.gun_r50'), like: m.gun.guess === 'r50' }]); // v4.1.0：50 米步槍三姿開放（White 2026-12-10 04:18）
+    var opts = ord.map(function (id) { return { id: id, name: wrT(id === 'ap10' ? 'sius.gun_ap10' : 'sius.gun_ar10'), like: id === guess }; }).concat(SIUS_3P_CLOSED ? [] : [{ id: 'r50', name: wrT('sius.gun_r50'), like: m.gun.guess === 'r50' }]); // 三姿單屬特殊規格，依 2026-12-31 決議暫時封閉，待重定規格後恢復
     var bg = D.createElement('div'); bg.className = 'sius-ask'; bg.id = 'siusAsk'; bg.setAttribute('role', 'dialog'); bg.setAttribute('aria-modal', 'true'); bg.setAttribute('aria-labelledby', 'siusAskQ');
     bg.innerHTML = '<div class="sius-ask-in"><div class="sius-bub"><p id="siusAskQ">' + esc(wrT('sius.gun_ask')) + '</p>' +
       '<div class="sius-ask-row"><b>' + esc(wrT('sius.gun_is')) + '</b><span>' + esc(wrT('sius.gun_tap')) + '</span></div><div class="sius-gopts">' +
@@ -830,6 +835,7 @@
   }
   // 使用者選了槍種：照那個靶面重新合併（手槍只採用整數讀法）、重新核對，右上角靶種跟著換
   function pickGun(g) {
+    if (tpClosed(g)) return;
     if (mkSwitch(g)) return;
     st.tgUser = g;
     if (st.passes.length) st.model = buildModel(st.passes, st.fbPasses); else if (st.model) { st.model.targetId = g; st.model.gun.unverified = unvOf(g); }
@@ -850,7 +856,9 @@
       if (App.syncTargetSel) App.syncTargetSel();
       if (App.curTab !== 'sius') App.showTab('sius'); else render();
     };
-    if (a.sheets.length) ask(wrT('sius.gun_switch_q', [nm(g), nm(a.targetId)]), doSwitch, function () { st.tgUser = a.targetId; if (force && st.passes.length) st.model = m = buildModel(st.passes, st.fbPasses); m.targetId = a.targetId; m.gun.unverified = unvOf(a.targetId); recheck(); toast(wrT('sius.gun_kept', [nm(a.targetId)]), 3600); });
+    if (a.sheets.length) ask(wrT('sius.gun_switch_q', [nm(g), nm(a.targetId)]), doSwitch, function () {
+      if (SIUS_3P_CLOSED && a.targetId === 'r50') { st.tgUser = m.targetId; recheck(); return; } // 分析頁保留三姿，小白單維持已選的 10 米項目
+      st.tgUser = a.targetId; if (force && st.passes.length) st.model = m = buildModel(st.passes, st.fbPasses); m.targetId = a.targetId; m.gun.unverified = unvOf(a.targetId); recheck(); toast(wrT('sius.gun_kept', [nm(a.targetId)]), 3600); });
     else doSwitch();
   }
 
@@ -986,10 +994,8 @@
     var m = st.model, h = '<div class="sius-own" id="siusOwn" role="group" aria-label="' + esc(wrT('sius.own_title')) + '"><div class="sius-own-h"><b>' + esc(wrT('sius.own_title')) + '</b><small>' + esc(wrT('sius.own_only')) + '</small></div><div class="sius-own-b">';
     var bz = st.busy ? ' disabled' : ''; // v3.2.2：分析中（第二輪補拍也是）站長按鈕全部停用，避免存到／傳到分析到一半的資料
     if (m) h += '<button type="button" class="wr-pill" id="siusOwnRaw"' + bz + '>' + esc(wrT('sius.own_raw')) + '</button><button type="button" class="wr-pill" id="siusOwnAs"' + bz + '>' + esc(wrT('sius.own_as')) + '</button>';
-    if (m) h += '<button type="button" class="wr-pill" id="siusOwnKeep"' + (st.keeping || st.busy ? ' disabled' : '') + '>' + esc(wrT(st.scanId ? 'sius.own_keep_upd' : 'sius.own_keep')) + '</button>'; // v3.1.2 原樣存檔
     if (m) h += '<button type="button" class="wr-pill" id="siusOwnRv"' + (st.rvBusy || st.busy ? ' disabled' : '') + '>' + esc(wrT('sius.own_rv', [st.files.length])) + '</button>'; // v3.1.2 上傳檢視資料
     if (st.files.length) h += '<button type="button" class="wr-pill" id="siusOwnUp"' + (st.upBusy || st.busy ? ' disabled' : '') + '>' + esc(wrT('sius.own_up', [st.files.length])) + '</button>';
-    if (!st.busy) h += '<button type="button" class="wr-pill" id="siusOwnList">' + esc(wrT('sius.own_list')) + '</button>';
     return h + '</div><small class="sius-own-st" id="siusOwnSt" aria-live="polite">' + esc(ownSt()) + '</small></div>';
   }
   function ownSt() { var O = OWN(); if (!O) return ''; if (st.ownMsg) return st.ownMsg; return !O.hasClient() ? wrT('sius.own_drive_pending') : O.connected() ? wrT('sius.own_drive_on', [O.ROOT_DIR + '/' + O.dirName()]) : wrT('sius.own_drive_off', [O.ROOT_DIR + '/' + O.dirName()]); }
@@ -1037,94 +1043,11 @@
     if ($('siusOwnRaw')) $('siusOwnRaw').onclick = function () { ownSave('raw'); };
     if ($('siusOwnAs')) $('siusOwnAs').onclick = function () { ownSave('as'); };
     if ($('siusOwnUp')) $('siusOwnUp').onclick = ownUpload;
-    if ($('siusOwnKeep')) $('siusOwnKeep').onclick = ownKeep;
     if ($('siusOwnRv')) $('siusOwnRv').onclick = ownReview;
-    if ($('siusOwnList')) $('siusOwnList').onclick = ownList;
   }
-  /* ---------- v3.1.2（White 2026-11-27 20:12「把312推上去」）站長工具：原樣存檔／原樣檔清單／上傳檢視資料 ----------
-   * 原樣存檔：這次掃描照原樣存在這台裝置（模型＋讀法＋手改紀錄＋照片），紅燈也可以存；之後「回小白單」繼續改、或「送分析」（有紅燈還是要先改好）。 */
+  /* ---------- v3.1.2（White 2026-11-27 20:12「把312推上去」）站長工具：上傳檢視資料 ----------
+   * v4.8.2：依 White 2026-12-31 決議移除原樣存檔及原樣檔清單，保留上傳檢視資料。 */
   function jclone(o) { try { return JSON.parse(JSON.stringify(o == null ? null : o)); } catch (e) { return null; } }
-  function scanLabel(m) { return [m.event || '', m.athlete || '', m.date || ''].filter(Boolean).join('・') || wrT('sius.title_short'); }
-  function ownKeep() {
-    var O = OWN(); if (!O || !st || !st.model || st.busy || st.keeping) return;
-    var my = st, id = my.scanId || ('s' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)), lt = lights(my.ck);
-    var d = { id: id, v: 1, app: App.APP_LABEL || '', name: scanLabel(my.model), targetId: my.model.targetId, lights: lt,
-      model: jclone(my.model), passes: jclone(my.passes) || [], fbPasses: jclone(my.fbPasses) || [], ppPasses: jclone(my.ppPasses) || [], edits: jclone(my.edits) || {}, subEd: jclone(my.subEd) || {}, totEd: jclone(my.totEd), metaEd: jclone(my.metaEd) || {},
-      tgUser: my.tgUser || null, timing: jclone(my.timing), log: jclone(my.log) || [], skipped: my.skipped || 0,
-      photos: my.files.slice(0, my.nDone || my.files.length).map(function (f, i) { return { name: f.name || ('photo' + (i + 1) + '.jpg'), type: f.type || 'image/jpeg', blob: f }; }) };
-    if (!d.model) { toast(wrT('sius.own_keep_fail', ['model']), 3600); return; }
-    my.keeping = true; var kb = $('siusOwnKeep'); if (kb) kb.disabled = true;
-    ownMsg(wrT('sius.own_keeping'));
-    var fin = function () { my.keeping = false; var b = $('siusOwnKeep'); if (b && st === my) b.disabled = false; };
-    O.scanPut(d).then(function () {
-      my.scanId = id; fin(); toast(wrT('sius.own_kept', [lt.g, lt.r, d.photos.length]), 3200);
-      if (st !== my) return;
-      ownMsg(wrT('sius.own_kept', [lt.g, lt.r, d.photos.length]));
-      var b = $('siusOwnKeep'); if (b) b.textContent = wrT('sius.own_keep_upd');
-    }, function (e) { fin(); if (st === my) ownMsg(wrT('sius.own_keep_fail', [String(e && e.message || e).slice(0, 60)])); else toast(wrT('sius.own_keep_fail', [String(e && e.message || e).slice(0, 60)]), 3600); });
-  }
-  var openSeq = 0;
-  function openScan(id, toAna) {
-    var O = OWN(); if (!O || (st && st.busy)) return;
-    var seq = ++openSeq;
-    O.scanGet(id).then(function (d) {
-      if (seq !== openSeq || (st && st.busy)) return;
-      if (!d || !d.model) { toast(wrT('sius.own_scan_gone'), 3000); return; }
-      build(); fresh();
-      st.model = d.model; st.passes = d.passes || []; st.fbPasses = d.fbPasses || []; st.ppPasses = d.ppPasses || []; st.edits = d.edits || {}; st.subEd = d.subEd || {}; st.totEd = d.totEd || null; st.metaEd = d.metaEd || {};
-      st.tgUser = d.tgUser || null; st.gunAsked = true; st.timing = d.timing || null; st.log = d.log || []; st.skipped = d.skipped || 0; st.scanId = d.id;
-      st.files = (d.photos || []).filter(function (p) { return p && typeof Blob !== 'undefined' && p.blob instanceof Blob && p.blob.size > 0; }).map(function (p) { try { return new File([p.blob], p.name, { type: p.type }); } catch (e) { var b = p.blob; try { b.name = p.name; } catch (e2) {} return b; } });
-      st.urls = st.files.map(function (f) { try { return URL.createObjectURL(f); } catch (e) { return ''; } }); st.nDone = st.files.length;
-      st.ck = CHK(st.model);
-      if (App.curTab !== 'sius') App.showTab('sius');
-      // A direct hand-off closes the scan immediately. Do not queue thumbnail
-      // decodes whose object URLs would be revoked before the next frame.
-      if (toAna && !st.ck.bad && st.model.shots.every(hasXY)) { save(); return; }
-      render(); window.scrollTo(0, 0);
-      if (toAna) save(); else toast(wrT('sius.own_reopened', [lights(st.ck).r]), 3000);
-    }, function (e) { toast(wrT('sius.own_keep_fail', [String(e && e.message || e).slice(0, 60)]), 3600); });
-  }
-  function ownList() {
-    var O = OWN(); if (!O) return;
-    O.scanList().then(function (a) {
-      var old = $('siusScans'); if (old) old.remove();
-      var bg = D.createElement('div'); bg.className = 'modal-bg sius-own-bg'; bg.id = 'siusScans';
-      var fmt = function (t) { var d = new Date(t), p = function (n) { return (n < 10 ? '0' : '') + n; }; return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); };
-      var PG = 12, shown = 0; // v3.2.0：清單只讀小的摘要；一次先畫 PG 筆，其餘按「顯示更多」
-      var liOf = function (d) { var l = d.lights || {}; return '<li data-id="' + esc(d.id) + '"><b>' + esc(d.name || '') + '</b><small>' + esc(fmt(d.updated) + '・' + wrT('sius.own_scan_meta', [l.g || 0, (+l.y || 0) + (+l.r || 0), d.nPhotos != null ? d.nPhotos : (d.photos || []).length]) + (d.sent ? '・' + wrT('sius.own_scan_sent') : '')) + '</small><div class="sius-scan-b"><button type="button" class="wr-pill" data-act="open">' + esc(wrT('sius.own_scan_open')) + '</button><button type="button" class="wr-pill" data-act="ana">' + esc(wrT('sius.own_scan_ana')) + '</button><button type="button" class="wr-pill sius-scan-del" data-act="del">' + esc(wrT('sius.own_scan_del')) + '</button></div></li>'; };
-      var more = function () {
-        var ul = bg.querySelector('ul'), mb = bg.querySelector('.sius-scan-more'); if (mb) mb.remove();
-        ul.insertAdjacentHTML('beforeend', a.slice(shown, shown + PG).map(liOf).join('')); shown = Math.min(a.length, shown + PG);
-        if (shown < a.length) ul.insertAdjacentHTML('beforeend', '<li class="sius-scan-more"><button type="button" class="wr-pill" data-more="1">' + esc(wrT('sius.own_list_more', [a.length - shown])) + '</button></li>');
-      };
-      bg.innerHTML = '<div class="modal sius-own-modal sius-scans" role="dialog" aria-modal="true"><p></p><small class="sius-own-tip"></small><ul class="sius-scan-l"></ul><div class="row"><button type="button" class="no"></button></div></div>';
-      bg.querySelector('p').textContent = wrT('sius.own_list_h'); bg.querySelector('.sius-own-tip').textContent = wrT('sius.own_list_tip', [O.MAX_SCANS]);
-      if (a.length) more(); else bg.querySelector('ul').innerHTML = '<li class="empty">' + esc(wrT('sius.own_list_empty')) + '</li>';
-      bg.querySelector('.no').textContent = wrT('h.close') || wrT('h.cancel');
-      bg.querySelector('.no').onclick = function () { bg.remove(); };
-      bg.addEventListener('click', function (e) {
-        if (e.target === bg) { bg.remove(); return; }
-        if (e.target.closest && e.target.closest('[data-more]')) { more(); return; }
-        var b = e.target.closest && e.target.closest('[data-act]'); if (!b) return;
-        var row = b.closest('li'), id = row && row.dataset.id; if (!id) return;
-        if (b.dataset.act === 'del') {
-          if (row.dataset.del) return;
-          ask(wrT('sius.own_scan_del_q'), function () {
-            if (row.dataset.del || !row.parentNode) return; row.dataset.del = '1';
-            O.scanDel(id).then(function () {
-              row.remove(); if (st && st.scanId === id) { st.scanId = null; var kb = $('siusOwnKeep'); if (kb) kb.textContent = wrT('sius.own_keep'); }
-              a = a.filter(function (o) { return o.id !== id; }); shown = Math.max(0, shown - 1); var mb0 = bg.querySelector('.sius-scan-more button'); if (mb0) mb0.textContent = wrT('sius.own_list_more', [a.length - shown]); if (!bg.querySelector('li[data-id]') && shown < a.length) more(); var ul = bg.querySelector('ul'); if (ul && !ul.querySelector('li[data-id]') && !a.length) ul.innerHTML = '<li class="empty">' + esc(wrT('sius.own_list_empty')) + '</li>';
-            }, function (e) { toast(wrT('sius.own_keep_fail', [String(e && e.message || e).slice(0, 60)]), 3600); });
-          });
-          return;
-        }
-        if (st && st.busy) return;
-        var go = function () { bg.remove(); openScan(id, b.dataset.act === 'ana'); };
-        if (st && st.model && !st.recId && !st.saved && (st.scanId !== id || st.log.length)) ask(wrT('sius.new_q'), go); else go();
-      });
-      D.body.appendChild(bg);
-    }, function (e) { toast(wrT('sius.own_keep_fail', [String(e && e.message || e).slice(0, 60)]), 3600); });
-  }
   // 上傳檢視資料：每發列表（JSON＋CSV）＋掃描用照片 → Drive 小白單/MMDD代號/，檔名前綴 rvMMDD_HHMMSS
   var LT = { ok: 'G', bad: 'R' };
   function reviewPack(O, base) {
@@ -1166,13 +1089,10 @@
   }
   function metaVal(f) { var m = st.model; return m ? (m[f] || '') : ''; }
   function metaHTML(t) {
-    var m = st.model, ck = st.ck, tt = ck.total, pis = !!t.intScore, nOk = 0, wr = 0, miss = 0;
-    m.shots.forEach(function (q) { if (q.sighter) return; if (hasXY(q)) { nOk++; var sc = C.scoreShot(t, q.x, q.y); wr += useInt(q, pis) ? sc.ring : sc.dec; } else miss++; });
-    wr = Math.round(wr * 10) / 10;
+    var tt = st.ck.total; // 僅顯示紙本印刷值，無需比對逐發結果。
     var fld = function (f, lab, val, wide) { return '<button type="button" class="x-f' + (wide ? ' wide' : '') + '" data-meta="' + f + '"><small>' + esc(lab) + '</small><b>' + (val ? esc(val) : NA()) + '</b><span class="pen">' + PEN + '</span></button>'; };
     var h = '<div class="x-meta">' + fld('athlete', wrT('sius.f_athlete'), metaVal('athlete')) + fld('event', wrT('sius.f_event'), metaVal('event')) + fld('date', wrT('sius.f_date'), metaVal('date')) + fld('lane', wrT('sius.f_lane'), metaVal('lane'));
-    var same = tt.printed && Math.abs(tt.printed.dec - wr) < 0.05;
-    h += '<button type="button" class="x-f wide sius-gh tot' + (tt.status === 'bad' ? ' bad' : tt.status === 'ok' ? ' ok' : '') + (st.sel && st.sel.type === 'total' ? ' sel' : '') + '" data-total="1"><small>' + esc(wrT('sius.f_total')) + '</small><b>' + (tt.printed ? esc(subTx(tt.printed)) : NA()) + '　<span class="' + (same ? 'ok' : 'w') + '">' + esc(wrT('sius.f_total_wr', [nOk, fS(wr, pis)])) + (miss ? esc(wrT('sius.f_total_miss', [miss])) : '') + '</span></b><span class="pen">' + PEN + '</span></button></div>';
+    h += '<button type="button" class="x-f wide sius-gh tot' + (st.sel && st.sel.type === 'total' ? ' sel' : '') + '" data-total="1"><small>' + esc(wrT('sius.f_total')) + '</small><b>' + (tt.printed ? esc(subTx(tt.printed)) : NA()) + '</b><span class="pen">' + PEN + '</span></button></div>';
     return h;
   }
 
@@ -1214,11 +1134,12 @@
     $('siusGun').hidden = !m && !(st.files.length && !st.busy);
     var gn = '';
     if (m && !st.recId) gn = m.gun.id && !st.tgUser ? wrT('sius.gun_auto', [m.event || T(m.gun.id).name]) : !m.gun.id ? wrT('sius.gun_none') : '';
+    if (SIUS_3P_CLOSED && !st.recId && ((!st.tgUser && App.acur && App.acur.targetId === 'r50') || (m && m.gun && m.gun.tp))) gn = wrT('sius.r50_closed');
     $('siusGnote').textContent = gn; $('siusGnote').hidden = !gn;
     $('siusWarn').hidden = !(m && unvOf(tg)); $('siusWarn').textContent = wrT(tg === 'r50' ? 'sius.r50_warn' : 'sius.gun_pistol_warn');
     var h = '', cards = m ? cardList() : [], N = cards.length;
     if (!m && st.files.length) h = ownHTML(); // 照片排好了：上面就是「開始分析」
-    else if (!m) h = st.busy ? '' : '<div class="x-empty"><span class="wrx-hat lg" aria-hidden="true">' + HAT + '</span><b>' + esc(wrT('sius.empty_h')) + '</b><p>' + esc(wrT('sius.empty_p')) + '</p><p class="s">' + esc(wrT('sius.tips')) + '</p></div>' + ownHTML(); // v3.1.2：空白時站長也能打開原樣檔
+    else if (!m) h = st.busy ? '' : '<div class="x-empty"><span class="wrx-hat lg" aria-hidden="true">' + HAT + '</span><b>' + esc(wrT('sius.empty_h')) + '</b><p>' + esc(wrT('sius.empty_p')) + '</p><p class="s">' + esc(wrT('sius.tips')) + '</p></div>';
     else {
       if (st.cur >= N) st.cur = Math.max(0, N - 1);
       var ss = S.shotShortOf ? S.shotShortOf(m) : (m.shotShort || null);
@@ -1278,7 +1199,7 @@
     m.shots.forEach(function (q, i) { if (!q) return; if (q.sighter || !hasXY(q) || q.unc || !st.ck.rows[i] || st.ck.rows[i].status !== 'ok') return; var sc = C.scoreShot(t, +q.x, +q.y); n++; tot += sc.ring; dec += sc.dec; if (sig.length < 6) sig.push(Math.round(+q.x * 100) + ',' + Math.round(+q.y * 100)); });
     if (!n) return null;
     dec = Math.round(dec * 10) / 10;
-    return { id: st.recId || '', sig: (m.date || '') + '|' + sig.join(';'), targetId: t.id, n: n, total: tot, totalDec: dec, avgDec: dec / n, date: m.date || new Date(), name: m.event || '' };
+    return { id: st.recId || '', sig: (m.date || '') + '|' + sig.join(';'), targetId: t.id, n: n, total: tot, totalDec: dec, avgDec: dec / n, date: m.date || '', name: m.event || '' };
   }
   App.siusSummary = siusSummary;
   function timingTx(tm) {
@@ -1446,9 +1367,13 @@
     } else {
       var s = sel.type === 'sub' ? st.ck.series[sel.k] : st.ck.total; if (!s) { st.sel = null; box.hidden = true; return; }
       var pr = s.printed || { dec: null, inner: null };
-      h += '<div class="sius-eh"><b>' + esc(sel.type === 'sub' ? wrT('sius.series_head', [s.k + 1, s.from, s.to]) : wrT('sius.total_head')) + '</b><small class="' + (s.status === 'ok' ? 'ok' : 'bad') + '">' + esc(s.status === 'ok' ? wrT('sius.why_sub_ok') : wrT('sius.why_sub', [subTx(s.printed), subTx(s.sumPrinted), subTx(s.calc)])) + '</small></div>';
+      if (sel.type === 'sub') {
+        h += '<div class="sius-eh"><b>' + esc(wrT('sius.series_head', [s.k + 1, s.from, s.to])) + '</b><small class="' + (s.status === 'ok' ? 'ok' : 'bad') + '">' + esc(s.status === 'ok' ? wrT('sius.why_sub_ok') : wrT('sius.why_sub', [subTx(s.printed), subTx(s.sumPrinted), subTx(s.calc)])) + '</small></div>';
+      } else h += '<div class="sius-eh"><b>' + esc(wrT('sius.f_total')) + '</b></div>';
       h += '<div class="sius-fs two">' + fld('siusFSD', wrT('sius.sub_score'), pr.dec == null ? '' : f1(pr.dec)) + fld('siusFSI', wrT('sius.sub_inner'), pr.inner == null ? '' : pr.inner, 'numeric') + '</div>';
-      h += '<div class="sius-ea"><button type="button" class="sius-use" id="siusUseSum">' + esc(wrT('sius.use_sum', [subTx(s.sumPrinted)])) + '</button>' + SAVEB() + '</div>';
+      if (sel.type === 'sub') {
+        h += '<div class="sius-ea"><button type="button" class="sius-use" id="siusUseSum">' + esc(wrT('sius.use_sum', [subTx(s.sumPrinted)])) + '</button>' + SAVEB() + '</div>';
+      } else h += '<div class="sius-ea"><span></span>' + SAVEB() + '</div>';
     }
     box.className = 'sius-edit compact b'; box.innerHTML = '<i class="grab" aria-hidden="true"></i>' + h; box.hidden = false; D.body.classList.add('sius-editing');
     var scr = $('siusScrim'); if (scr) scr.hidden = false; document.body.classList.add('sius-ed'); // 編輯時寶寶先退到後面
@@ -1470,7 +1395,7 @@
       var keepEd = function (o, f, from) { logEd((sel.type === 'sub' ? 'S' + (sel.k + 1) : 'T') + '.' + f, from, o[f]); if (sel.type === 'sub') st.subEd[sel.k] = { dec: o.dec, inner: o.inner }; else st.totEd = { dec: o.dec, inner: o.inner }; };
       $('siusFSD').onchange = function (ev) { var o = tgtObj(), a = o.dec; o.dec = num(this.value) || 0; keepEd(o, 'dec', a); if (!(ev && ev.noRender)) re(); };
       $('siusFSI').onchange = function (ev) { var o = tgtObj(), a = o.inner; o.inner = Math.round(num(this.value) || 0); keepEd(o, 'inner', a); if (!(ev && ev.noRender)) re(); };
-      $('siusUseSum').onclick = function () { var s2 = sel.type === 'sub' ? st.ck.series[sel.k] : st.ck.total, o = tgtObj(), a = o.dec; o.dec = s2.sumPrinted.dec; o.inner = s2.sumPrinted.inner; keepEd(o, 'dec', a); re(); };
+      if (sel.type === 'sub') $('siusUseSum').onclick = function () { var s2 = st.ck.series[sel.k], o = tgtObj(), a = o.dec; o.dec = s2.sumPrinted.dec; o.inner = s2.sumPrinted.inner; keepEd(o, 'dec', a); re(); };
     }
     // 保存：先把輸入框裡還沒送出的值套上（按下去的那一刻輸入框才失焦，不能等 change），再收起；逐發＝當綠燈（okd）
     var saved = false, doSave = function (e) {
@@ -1660,7 +1585,6 @@
       // 第一次存小白單時問一次要不要參加測試期回報（之後在 設定 › 測試期回報 改）
       try { if (App.siusReport) { var _snap = snapShots(m, ck), _nf = st.files.length; App.siusReport.askOnce(function () { App.siusReport.auto(rec, { shots: _snap, files: _nf }).then(function () { if (App.curTab === 'analysis' && App.acur === rec) App.siusReport.card(); }); }); } } catch (e) {}
       st.saved = true; st.log = [];
-      if (st.scanId && OWN()) try { OWN().scanMark(st.scanId, { sent: Date.now() }).catch(function () {}); } catch (e) {} // v3.1.2：原樣檔標「已送分析」
       App.showTab('analysis'); if (App.fillAnaCalRing) App.fillAnaCalRing(); App.renderAnalysis(); if (App.syncTargetSel) App.syncTargetSel(); window.scrollTo(0, 0);
       var nU = m.shots.filter(function (q) { return !!q.unc; }).length + nMiss;
       var unk = !!(rec.sius && rec.sius.shotShort && rec.sius.shotShort.unknown);
@@ -1675,7 +1599,7 @@
     addPasses: function (ps, fb, pp) { build(); if (!st) fresh(); st.passes = st.passes.concat(ps); st.fbPasses = st.fbPasses.concat(fb || []); st.ppPasses = (st.ppPasses || []).concat(pp || []); st.model = buildModel(st.passes, st.fbPasses); st.sel = null; recheck(); if (!st.tgUser && !st.gunAsked && !(st.model.gun && st.model.gun.sure)) askGun(); else gunFlow(); },
     pickGun: function (g) { var b = $('siusAsk'); if (b) b.remove(); pickGun(g); }, save: save, recheck: recheck, pick: pick, openRed: openRed, applyRedForm: function () { var b = $('siusRedBg'); if (b) b.querySelector('.yes').click(); }, ignoreSave: ignoreSave, uiLights: uiLights, cbMerge: cbMerge, checkAssets: checkAssets, requiredAssets: requiredAssets, step: step, render: render,
     get view() { return view; }, get dir8() { return dir8; }, cards: function () { return st && st.model ? cardList() : []; },
-    keepScan: ownKeep, openScan: openScan, scanList: ownList, reviewPack: function (base) { var O = window.WRSiusOwner; return O && st && st.model ? reviewPack(O, base || 'rvtest') : null; } };
+    reviewPack: function (base) { var O = window.WRSiusOwner; return O && st && st.model ? reviewPack(O, base || 'rvtest') : null; } };
 
   /* ---------- 小白單三寶寶：自動收邊（跟分析頁寶寶同一套 dock.js；FIG-19 收合動畫）；v4.5.0 抽成獨立模組 xbabies.js（window.WRThreeBabies），行為不變 ---------- */
   var XB = window.WRThreeBabies ? window.WRThreeBabies.make({
@@ -1693,7 +1617,7 @@
       if (m) {
       var ck = S.check(m), b = '';
       if (acur.sius.unverified || unvOf(acur.targetId)) b += '<p class="sius-samplenote">' + esc(wrT(acur.targetId === 'r50' ? 'sius.r50_warn' : 'sius.card_unverified')) + '</p>';
-      b += '<p>' + wrT('sius.card_total', [subTx(ck.total.printed), subTx(ck.total.calc), ck.total.printed && Math.round(ck.total.printed.dec * 10) === Math.round(ck.total.calc.dec * 10) ? '<b class="sius-ok">✓</b>' : '<b class="sius-bad">' + esc(wrT('sius.card_diff')) + '</b>']) + '</p>';
+      b += '<p>' + esc(wrT('sius.f_total')) + '　' + (ck.total.printed ? esc(subTx(ck.total.printed)) : NA()) + '</p>';
       b += '<table class="sius-ctab"><tr><th>' + esc(wrT('sius.card_series')) + '</th><th>' + esc(wrT('sius.card_printed')) + '</th><th>' + esc(wrT('sius.card_calc')) + '</th></tr>';
       ck.series.forEach(function (s) { var same = s.printed && Math.round(s.printed.dec * 10) === Math.round(s.calc.dec * 10); b += '<tr' + (same ? '' : ' class="bad"') + '><td>' + (s.k + 1) + '</td><td>' + subTx(s.printed) + '</td><td>' + subTx(s.calc) + '</td></tr>'; });
       b += '</table><p class="sius-cnote">' + esc(wrT('sius.card_note', [ck.nSighter])) + '</p><button type="button" class="wr-pill" data-sius-edit="1">' + esc(wrT('sius.card_edit')) + '</button>';

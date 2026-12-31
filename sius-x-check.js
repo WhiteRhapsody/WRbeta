@@ -24,7 +24,6 @@
     arrowAxisDeg: 11,            // 直向箭頭（→↑←↓）離軸角度門檻（度）
     subInnerRadiusGuard: false,  // v3.0.2 關（White 2026-11-27：內十數跟小計對不上不逐發報錯，只在小計旁輕提示）；原： 小計內十數不符時，依多算／少算方向精準標黃可疑 10 環（不連坐無關 10 環）
     subInnerMarginMm: 0.6,       // 內十臨界半徑容差帶（mm）
-    subAlgebraInfer: true,       // 全單僅缺 1 個小計且 TOTAL 與其餘小計皆對上時，代數反推該組小計輔助核對
     singlePhotoLastDigit: true,  // 單一照片（無跨照重疊佐證）同一座標出現整數與十分位相同、僅百分位末碼不同之多讀值時降黃（擋 -4.08/-4.09 等）
     colSoloCoordNear: true,      // ≥3 次分段 strips 已讀出同列另一座標但漏讀此座標、僅單一 col 讀出時降黃（擋 3-22 M60）
     zeroHundredthTrunc: true,    // 座標百分位為 0（如 4.00）且同發另一讀法恰在十分位後截斷（如 4.0）時降黃（擋 3-23 Q5）
@@ -347,30 +346,14 @@
       }
     });
     var tot = { printed: model.total, sumPrinted: { dec: pT / 10, inner: pTi }, calc: { dec: cT / 10, inner: cTi } };
-    tot.status = !model.total ? 'nototal' : tenths(model.total.dec) === pT ? 'ok' : 'bad'; // v3.0.2：同小計
-    tot.innerWarn = !!model.total && model.total.inner !== pTi; tot.calcWarn = cT !== pT;
-
-    // 7) Policy: subAlgebraInfer — 全單僅缺 1 個小計且 TOTAL 與其餘小計齊全時，代數反推該組應有分數與內十數
-    var nosubs = series.filter(function (s) { return s.status === 'nosub'; });
-    if (pol.subAlgebraInfer && nosubs.length === 1 && model.total && series.length >= 2) {
-      var missS = nosubs[0];
-      var others = series.filter(function (s) { return s !== missS; });
-      if (others.every(function (s) { return !!s.printed; })) {
-        var oDec10 = others.reduce(function (a, s) { return a + tenths(s.printed.dec); }, 0);
-        var oIn = others.reduce(function (a, s) { return a + s.printed.inner; }, 0);
-        var infDec10 = tenths(model.total.dec) - oDec10;
-        var infIn = model.total.inner - oIn;
-        if (infDec10 >= 0 && infIn >= 0 && infIn <= 10) {
-          missS.inferred = { dec: infDec10 / 10, inner: infIn };
-        }
-      }
-    }
-
-    // 8) Policy: subInnerRadiusGuard — 小計（含反推小計）內十數不合時，僅檢查方向吻合（多內十隻查 inner=true、少內十隻查 inner=false）之可疑 10 環
+    // 總分只記錄有沒有印刷值。不得逆推小計或核對單發。
+    tot.status = model.total ? 'ok' : 'nototal';
+    tot.transcriptionOnly = true;
+    // 只用本組實際印出的小計。
     if (pol.subInnerRadiusGuard) {
       var rIn = innerTenRadius(T), margin = pol.subInnerMarginMm != null ? pol.subInnerMarginMm : 0.6;
       series.forEach(function (s) {
-        var refSub = s.printed || s.inferred;
+        var refSub = s.printed;
         if (!refSub || s.n !== 10) return;
         var diffIn = s.sumPrinted.inner - refSub.inner;
         if (diffIn !== 0) {
@@ -408,8 +391,7 @@
     }
 
     var bad = rows.filter(function (r) { return r.status === 'bad'; }).length +
-      series.filter(function (s) { return s.status === 'bad'; }).length +
-      (tot.status === 'bad' ? 1 : 0);
+      series.filter(function (s) { return s.status === 'bad'; }).length;
     var near = rows.filter(function (r) { return r.status === 'near'; }).length;
     // v3.0.3：整張一個小計都沒讀到（例如練習單、只印試射）→ 不報「第 N 個小計沒拍到」
     var anySub = (model.subs || []).some(function (x) { return !!x; });
@@ -432,7 +414,6 @@
     var out = [];
     ck.rows.forEach(function (r) { if (r.status === 'bad') out.push({ type: 'row', i: r.i, lv: 'bad' }); });
     ck.series.forEach(function (s) { if (s.status === 'bad') out.push({ type: 'sub', k: s.k, lv: 'bad' }); });
-    if (ck.total.status === 'bad') out.push({ type: 'total', lv: 'bad' });
     ck.rows.forEach(function (r) { if (r.status === 'near') out.push({ type: 'row', i: r.i, lv: 'near' }); });
     return out;
   }

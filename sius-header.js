@@ -1,4 +1,4 @@
-/* WRbeta · local SIUS header reading for v4.8.1.
+/* WRbeta · local SIUS header reading for v4.8.2.
  * Input is dewarped grayscale from the same document, not a roster or a log.
  * No account data, filenames, per-row values or defaults are consulted. */
 (function (root) {
@@ -43,8 +43,11 @@
       if (key === 'event') {
         for (const v of found) if (/ \d+$/.test(v)) found.delete(v.replace(/ \d+$/, ''));
       }
+      if (key === 'date') {
+        for (const v of found) if (v.length === 19) found.delete(v.slice(0,16));
+      }
       if (found.size === 1) h[key] = found.values().next().value;
-      else h.warnings.push('conflict:' + key);
+      else if (key !== 'date') h.warnings.push('conflict:' + key);
     }
     if (h.event) h.targetId = h.event.startsWith('Air Rifle') ? 'ar10' : 'ap10';
     return h;
@@ -55,7 +58,7 @@
   }
 
 /*
- * SIUS 固定字寬的本機灰階字形比對，含熱感及點陣筆畫。
+ * SIUS 固定字寬的本機灰階字形比對，含熱感紙淡印與斷墨。
  * read(strip, 384, 32, null, 'event' | 'name', {fine: optional768x64}).
  * Input is one straightened row. Missing claims return empty text;
  * quality is a ranking heuristic, not a calibrated probability.
@@ -821,9 +824,24 @@
     }
     return out;
   }
+  function faintBand(g,w,h) {
+    // Expand a weak ink cluster only when it separates from background noise.
+    var counts=new Uint32Array(256), n=0;
+    for(var y=h>>2;y<.75*h;y+=2)
+      for(var x=Math.floor(.025*w);x<.4*w;x+=2){counts[g[y*w+x]]++;n++;}
+    var hi=lev(counts,n*.87), low=lev(counts,n*.012), range=hi-low;
+    if(range<11||range>=30||hi-lev(counts,n*.56)>range*.24)return null;
+    var gain=72/range, a=new Uint8Array(g.length);
+    for(var k=0;k<g.length;k++)a[k]=clip(Math.round(230+(g[k]-hi)*gain),0,255);
+    return a;
+  }
   function numCells(g,w,h,end,clipRight,clean=true) {
     if(clean)g=cleanBand(g,w,h);
     var b=focus(g,w,h,'event');
+    if(!b&&clean){
+      var boosted=faintBand(g,w,h);
+      if(boosted)return numCells(boosted,w,h,end,clipRight,false);
+    }
     if(!b)return null;
     b.x1=Math.min(w,Math.floor(w*(clipRight||(end ? .595 : .49))));
     var R=extract(g,w,h,b);
@@ -996,7 +1014,7 @@
       // Read the complete independent run, or keep just the event.
       var start=end+1;
       while(start<c.length&&!c[start])start++;
-      if(start===c.length||start>end+4)return word;
+      if(start===c.length||start>end+7)return word;
       var count='';
       for(var k=start;k<c.length&&c[k];k++)count+=digit(c[k]);
       if(!/^[1-9]\d{0,2}$/.test(count)||k!==c.length)return;
@@ -1039,10 +1057,12 @@
       }
     }
     for(var start=0;start+9<cells.length && start<=6;start++) {
-      if(!cells[start] || cells[start+6] || !cells[start+7] ||
+      if(!cells[start] || cells[start+6] ||
           (labelCost(cells,start,'Target')>.267 && signature(cells,start,'Target')>.07))continue;
       var suffix='', end=start+7;
-      while(cells[end]&&end-start<14){
+      while(end<cells.length&&!cells[end]&&end-start<12)end++;
+      var first=end;
+      while(cells[end]&&end-first<6){
         var cc=cells[end++],shift=stemShift(cc);
         suffix+=shift>.432 && !topBar(cc) && cc.b-cc.a>.71 && cc.width>.41?'/':digit(cc);
       }
@@ -1101,12 +1121,43 @@
       token:m?{score:m[1],inner:m[3],separator:dash,star:star}:null};
   }
 
+  // Recover weak edges at the paper margin. The native grid, label and
+  // punctuation checks are unchanged. Require two different spatial views
+  // of the same line to yield one complete, unambiguous printed value.
+  function edgeRead(a,w,h,end) {
+    var g=cleanBand(a,w,h), r=w/384, found=null, key='', count=0;
+    for(var step of [r,2*r,3*r]) {
+      var view=new Uint8Array(g);
+      for(var y=step;y<h-step;y++)for(var i=y*w+step;i<(y+1)*w-step;i++) {
+        var s=(g[i-step]+g[i+step]+g[i-step*w]+g[i+step*w])*.25;
+        view[i]=clip(Math.round(g[i]+(g[i]-s)*1.25),0,255);
+      }
+      var grid=numCells(view,w,h,end,end?1:.73,false);
+      var v=end?printing(grid):topNumber(grid);
+      if(!v||(end&&(!v.token||v.clipped)))continue;
+      var k=end?v.token.score+'|'+v.token.inner:v.join('|');
+      if(key&&key!==k)return;
+      key=k;count++;
+      if(!found||end&&v.token.star)found=v;
+    }
+    if(count>=2)return found;
+  }
+
   function readTop(r) {
     var high=r.fine, a=high||r.strip, w=high?768:384, h=high?64:32;
     var grid=numCells(a,w,h,false), stamp=topNumber(grid);
-    if(stamp)return stamp;
-    var printed=printedEvent(grid);
-    if(printed)return ['event',printed];
+    var printed=stamp?null:printedEvent(grid);
+    if(stamp||printed) {
+      var tail=grid.cells[grid.cells.length-1];
+      if(tail.x+grid.R.ox+grid.pitch>w*.475 || (printed&&!/\d$/.test(printed))){
+        var extra=numCells(a,w,h,false,.73);
+        if(stamp){
+          var more=topNumber(extra);
+          if(more&&more[0]===stamp[0]&&more[1].startsWith(stamp[1]))return more;
+        }else printed=printedEvent(extra)||printed;
+      }
+      return stamp||['event',printed];
+    }
     var eventText=read(r.strip,384,32,null,'event',r);
     if(eventText.text)return ['event',eventText.text];
     var athlete=read(r.strip,384,32,null,'name',r);
@@ -1127,8 +1178,12 @@
         stamp=topNumber(numCells(a,w,h,false,.65));
         if(stamp)return stamp;
       }
-      if(high)return topNumber(numCells(r.strip,384,32,false,.65));
+      if(high){
+        stamp=topNumber(numCells(r.strip,384,32,false,.65));
+        if(stamp)return stamp;
+      }
     }
+    if(r.row<10&&(!grid||grid.cells.length>=7))return edgeRead(a,w,h,false);
   }
   function footerSpan(g,w,h) {
     // Only expand when ink survives beyond the standard right margin.
@@ -1141,7 +1196,7 @@
         if(c>hi)hi=c;
         if(c<lo)lo=c;
       }
-      if(hi-lo>=24&&++hits>=2)return 1;
+      if(hi-lo>=12&&++hits>=2)return 1;
     }
     return .595;
   }
@@ -1152,7 +1207,12 @@
     var span=footerSpan(a,w,h);
     var v=printing(numCells(a,w,h,true,span));
     if(!v||!v.token)v=printing(numCells(a,w,h,true,span,false))||v;
-    if(!v&&high)v=printing(numCells(r.strip,384,32,true,span));
+    if((!v||!v.token)&&high)v=printing(numCells(r.strip,384,32,true,span))||v;
+    if(!v||!v.token){
+      var boost=faintBand(cleanBand(a,w,h),w,h);
+      if(boost)v=printing(numCells(boost,w,h,true,1,false))||v;
+    }
+    if(!v||!v.token)v=edgeRead(a,w,h,true)||v;
     if(!v)return;
     var suffix=/^(\d{1,4}(?:\.\d)?)-(\d{1,3})\*$/.exec(r.suffix||'');
     var t=v.token;
