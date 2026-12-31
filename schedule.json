@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-28",
+ "updated": "2027-01-01",
  "note": "WRbeta 賽程佈告（v4.4.0 起；v4.5.0 排名賽各站分開、讀 PDF 補日期）。只放查得到官方出處的賽事；每天由例行工作更新。欄位：title, start(YYYY-MM-DD), end, place, url(https), src。",
  "dom": [
   {"title": "115年1月份全國射擊排名賽－東區", "start": "2026-01-16", "end": "2026-01-16", "place": "臺東體中", "url": "https://www.shootingsport.org.tw/m/404-1713-124681.php?Lang=zh-tw", "src": "CTSA"},
@@ -223,6 +223,28 @@
   {"title": "Oceania Championship Rifle/Pistol", "start": "2027-11-25", "end": "2027-11-30", "place": "Brisbane, Australia", "url": "https://www.issf-sports.org/competitions/3564", "src": "ISSF"},
   {"title": "Asian Championship Rifle / Pistol", "start": "2027-12-01", "end": "2027-12-10", "place": "New Delhi, India", "url": "https://www.issf-sports.org/competitions/3527", "src": "ISSF"},
   {"title": "2027 Oman International Open Shooting Championship", "start": "2027-12-07", "end": "2027-12-18", "place": "Muscat, Oman", "url": "https://www.issf-sports.org/competitions/3598", "src": "ISSF"},
-  {"title": "RIAC 2027", "start": "2027-12-08", "end": "2027-12-11", "place": "Strassen, Luxembourg", "url": "https://www.issf-sports.org/competitions/3607", "src": "ISSF"}
+  {"title": "RIAC 2027", "start": "2027-12-08", "end": "2027-12-11", "place": "Strassen, Luxembourg", "url": "https://www.issf-sports.org/competitions/3607", "src": "ISSF"},
+  {"title": "17th Asian Championship All Events", "start": "2028-01-05", "end": "2028-01-18", "place": "Doha, Qatar", "url": "https://www.issf-sports.org/competitions/3534", "src": "ISSF"},
+  {"title": "ISSF Grand Prix 10m", "start": "2028-01-09", "end": "2028-01-14", "place": "Ruse, Slovenia", "url": "https://www.issf-sports.org/competitions/3478", "src": "ISSF"},
+  {"title": "ISSF World Cup Rifle / Pistol", "start": "2028-01-18", "end": "2028-01-26", "place": "Cairo, Egypt", "url": "https://www.issf-sports.org/competitions/3479", "src": "ISSF"},
+  {"title": "H&N Cup", "start": "2028-01-25", "end": "2028-01-30", "place": "Munich, Germany", "url": "https://www.issf-sports.org/competitions/3497", "src": "ISSF"},
+  {"title": "European Championship Junior 10m", "start": "2028-02-22", "end": "2028-02-28", "place": "Gyor, Hungary", "url": "https://www.issf-sports.org/competitions/3539", "src": "ISSF"},
+  {"title": "European Championship 10m", "start": "2028-02-27", "end": "2028-03-04", "place": "Gyor, Hungary", "url": "https://www.issf-sports.org/competitions/3540", "src": "ISSF"},
+  {"title": "ISSF World Cup Shotgun", "start": "2028-03-01", "end": "2028-03-10", "place": "Lima, Peru", "url": "https://www.issf-sports.org/competitions/3480", "src": "ISSF"},
+  {"title": "European Championship Shotgun", "start": "2028-03-12", "end": "2028-03-27", "place": "Nicosia, Cyprus", "url": "https://www.issf-sports.org/competitions/3541", "src": "ISSF"},
+  {"title": "ISSF World Cup Rifle / Pistol", "start": "2028-03-14", "end": "2028-03-24", "place": "Guadalajara, Mexico", "url": "https://www.issf-sports.org/competitions/3481", "src": "ISSF"},
+  {"title": "Asian Championship Shotgun", "start": "2028-03-16", "end": "2028-03-28", "place": "Kuwait City, Kuwait", "url": "https://www.issf-sports.org/competitions/3560", "src": "ISSF"},
+  {"title": "ISSF World Cup Shotgun", "start": "2028-04-01", "end": "2028-04-10", "place": "Larnaca, Cyprus", "url": "https://www.issf-sports.org/competitions/3482", "src": "ISSF"},
+  {"title": "ISSF Junior World Cup Shotgun", "start": "2028-04-16", "end": "2028-04-24", "place": "Tangier, Morocco", "url": "https://www.issf-sports.org/competitions/3483", "src": "ISSF"},
+  {"title": "Asian Championship Rifle / Pistol", "start": "2028-04-16", "end": "2028-04-29", "place": "Shymkent, Kazakhstan", "url": "https://www.issf-sports.org/competitions/3561", "src": "ISSF"},
+  {"title": "European Championship 25m / 50m / 300m", "start": "2028-04-26", "end": "2028-05-07", "place": "Osijek, Croatia", "url": "https://www.issf-sports.org/competitions/3542", "src": "ISSF"},
+  {"title": "ISSF World Cup Rifle / Pistol / Shotgun", "start": "2028-05-01", "end": "2028-05-10", "place": "Baku, Azerbaijan", "url": "https://www.issf-sports.org/competitions/3484", "src": "ISSF"},
+  {"title": "ISSF Junior World Cup Rifle / Pistol / Shotgun", "start": "2028-05-16", "end": "2028-05-24", "place": "Suhl, Germany", "url": "https://www.issf-sports.org/competitions/3485", "src": "ISSF"},
+  {"title": "ISSF World Cup Shotgun", "start": "2028-05-28", "end": "2028-06-07", "place": "Lonato, Italy", "url": "https://www.issf-sports.org/competitions/3486", "src": "ISSF"},
+  {"title": "ISSF World Cup Rifle / Pistol", "start": "2028-06-11", "end": "2028-06-18", "place": "Munich, Germany", "url": "https://www.issf-sports.org/competitions/3487", "src": "ISSF"},
+  {"title": "XXXIV Olympic Games (Shooting: 14.-24.07.)", "start": "2028-07-14", "end": "2028-07-30", "place": "Los Angeles, United States of America", "url": "https://www.issf-sports.org/competitions/3488", "src": "ISSF"},
+  {"title": "FISU World University Championship", "start": "2028-09-05", "end": "2028-09-09", "place": "Bydgoszcz, Poland", "url": "https://www.issf-sports.org/competitions/3614", "src": "ISSF"},
+  {"title": "ISSF Junior World Cup Rifle / Pistol / Shotgun", "start": "2028-09-21", "end": "2028-09-30", "place": "Buenos Aires, Argentina", "url": "https://www.issf-sports.org/competitions/3489", "src": "ISSF"},
+  {"title": "ISSF Junior World Championship Rifle / Pistol / Shotgun", "start": "2028-10-25", "end": "2028-11-05", "place": "New Delhi, India", "url": "https://www.issf-sports.org/competitions/3490", "src": "ISSF"}
  ]
 }
